@@ -97,6 +97,8 @@ var _expansion_panel: ProgressionExpansionPanel
 var _competitive_panel: CompetitivePanel
 var _raid_mgr: RaidInstanceManager
 var _raid_hud: RaidHud
+var _char_profile_panel: CharacterProfilePanel
+var _tutorial_overlay: BeginnerTutorialOverlay
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -882,6 +884,8 @@ func _build_ui() -> void:
 			{"label": "Daily & Shop", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("daily")},
 			{"label": "Arena & Guild 5v5", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("arena")},
 			{"label": "World Boss & Raid", "fn": func() -> void: close_nav_menu(); if _raid_hud != null: _raid_hud.open_lobby()},
+			{"label": "Character & Gear", "fn": func() -> void: close_nav_menu(); if _char_profile_panel != null: _char_profile_panel.open_profile(0)},
+			{"label": "Beginner Guide", "fn": func() -> void: close_nav_menu(); if _tutorial_overlay != null: _tutorial_overlay.replay_tutorial()},
 			{"label": "Mail & Redeem", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("mail")},
 			{"label": "Skills (V)", "fn": func() -> void: close_nav_menu(); toggle_skill_book()},
 		]},
@@ -1146,6 +1150,11 @@ func _build_ui() -> void:
 	_raid_hud = RaidHud.new()
 	root.add_child(_raid_hud)
 	_raid_hud.bind_manager(_raid_mgr, 1, "Adventurer", "Warrior")
+	_char_profile_panel = CharacterProfilePanel.new()
+	root.add_child(_char_profile_panel)
+	_tutorial_overlay = BeginnerTutorialOverlay.new()
+	_tutorial_overlay.visible = false
+	root.add_child(_tutorial_overlay)
 
 	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
 	_monster_target_box = PanelContainer.new()
@@ -1283,6 +1292,14 @@ func get_raid_hud() -> RaidHud:
 
 func get_raid_manager() -> RaidInstanceManager:
 	return _raid_mgr
+
+
+func get_character_profile_panel() -> CharacterProfilePanel:
+	return _char_profile_panel
+
+
+func get_tutorial_overlay() -> BeginnerTutorialOverlay:
+	return _tutorial_overlay
 
 
 func bind_quest_navigator(nav: QuestAutoNavigator) -> void:

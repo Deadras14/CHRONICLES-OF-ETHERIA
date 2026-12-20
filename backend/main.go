@@ -72,6 +72,7 @@ func main() {
 	charSvc.RegisterRoutes(mux)
 	progSvc.RegisterRoutes(mux)
 	invSvc.RegisterRoutes(mux)
+	invSvc.RegisterPhase46Routes(mux)
 	profSvc.RegisterRoutes(mux)
 	dungSvc.RegisterRoutes(mux)
 	socSvc.RegisterRoutes(mux)
