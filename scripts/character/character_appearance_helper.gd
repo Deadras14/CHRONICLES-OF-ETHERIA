@@ -33,9 +33,58 @@ static func apply_to_player(player: PlayerController, char_data: Dictionary) -> 
 				visual.add_child(new_model)
 				visual.set("_initialized", false)
 				visual.setup()
+				_apply_customization(new_model, class_id, app, cdef.get("default_appearance", {}))
 
 	player.set_character_identity(
 		str(char_data.get("name", "Adventurer")),
 		maxi(int(char_data.get("level", 1)), 1),
 		str(cdef.get("display_name", class_id.capitalize()))
 	)
+
+
+static func _apply_customization(model: Node3D, class_id: String, app: Dictionary, default_app: Dictionary) -> void:
+	var skel := model.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+	if skel == null:
+		return
+	var show_head := bool(app.get("show_headgear", default_app.get("show_headgear", true)))
+	var show_cape := bool(app.get("show_cape", default_app.get("show_cape", true)))
+	var head_attach := skel.find_child("head", true, false)
+	if head_attach != null:
+		head_attach.visible = show_head
+	var chest_attach := skel.find_child("chest", true, false)
+	if chest_attach != null:
+		chest_attach.visible = show_cape
+
+	var weapon_style := str(app.get("weapon_style", default_app.get("weapon_style", "")))
+	var visible_r: Array = []
+	var visible_l: Array = []
+	match class_id:
+		"warrior":
+			if weapon_style == "greatsword":
+				visible_r = ["2H_Sword"]
+			elif weapon_style == "axe_shield":
+				visible_r = ["1H_Axe"]
+				visible_l = ["Round_Shield", "Barbarian_Round_Shield"]
+			else:
+				visible_r = ["1H_Sword"]
+				visible_l = ["Round_Shield"]
+		"mage":
+			visible_r = ["1H_Wand"] if weapon_style == "wand_tome" else ["2H_Staff"]
+			visible_l = ["Spellbook_open", "Spellbook"] if weapon_style == "wand_tome" else []
+		"archer":
+			visible_r = ["1H_Crossbow"] if weapon_style == "hand_crossbow" else ["2H_Crossbow"]
+		"thief":
+			visible_r = ["Knife"]
+			visible_l = ["Knife_Offhand"] if weapon_style != "single_dagger" else []
+		"cleric":
+			visible_r = ["2H_Staff"] if weapon_style == "holy_staff" else ["1H_Wand"]
+			visible_l = ["Spellbook_open", "Spellbook"] if weapon_style != "holy_staff" else []
+
+	for slot_pair in [["handslot_r", visible_r], ["handslot_l", visible_l]]:
+		var attach := skel.find_child(slot_pair[0], true, false)
+		if attach == null:
+			continue
+		var allowed: Array = slot_pair[1]
+		for child in attach.get_children():
+			if child is MeshInstance3D:
+				child.visible = allowed.has(String(child.name))

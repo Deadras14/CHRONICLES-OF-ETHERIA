@@ -23,9 +23,9 @@ func bind_manager(sm: SocialManager) -> void:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	offset_left = 18
-	offset_right = 430
-	offset_top = -230
-	offset_bottom = -16
+	offset_right = 380
+	offset_top = -295
+	offset_bottom = -95
 	add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
 	_build_ui()
 

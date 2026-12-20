@@ -941,6 +941,9 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 			OS.set_environment("ETHERIA_SERVER_ADDRESS", str(reg["ip"]))
 			OS.set_environment("ETHERIA_SERVER_PORT", str(reg["port"]))
 			OS.set_environment("ETHERIA_CONNECT", "1")
+		else:
+			OS.set_environment("ETHERIA_SERVER_ADDRESS", "")
+			OS.set_environment("ETHERIA_CONNECT", "0")
 		OS.set_environment("ETHERIA_PLAYER_NAME", str(handoff_data.get("name", "Adventurer")))
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Entering world as %s..." % str(handoff_data.get("name", "")), "success")
 	if _audio != null:

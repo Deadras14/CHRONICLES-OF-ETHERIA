@@ -31,14 +31,22 @@ var _is_showing_auth = true
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
 	_player_hud = get_node_or_null("UILayer/PlayerHUD") as PlayerHud
+	if _player_hud != null:
+		_player_hud.visible = false
 	_setup_multiplayer_ui()
 	_connect_network_signals()
+
+	var gw := get_node_or_null("/root/AuthGateway")
+	var char_data: Dictionary = gw.get("selected_character") if gw != null and gw.get("selected_character") is Dictionary else {}
+	print("[ENTER_WORLD] MainScene._ready() selected_character=%s" % [str(char_data.get("name", "<none>"))])
 
 	# Show auth screen first
 	show_auth_screen()
 
 	if ClientConfig.should_auto_connect_from_process() and _network != null:
 		var cfg := ClientConfig.from_process()
+		if not char_data.is_empty():
+			cfg.display_name = str(char_data.get("name", cfg.display_name))
 		if _connect_panel != null:
 			_connect_panel.set_fields(cfg.server_address, cfg.port, cfg.display_name)
 		_start_multiplayer_client(cfg)
@@ -87,17 +95,29 @@ func _on_disconnect_requested() -> void:
 
 func _start_multiplayer_client(cfg: ClientConfig) -> void:
 	if _network == null:
+		spawn_local_player()
 		return
 	var world := get_node_or_null("World") as Node3D
 	if world == null:
-		push_error("MainScene: world node not found")
+		push_error("[ENTER_WORLD] MainScene: world node not found")
 		return
 	_despawn_offline_player()
 	_online_mode = true
+	print("[ENTER_WORLD] Attempting ENet connection to %s:%d..." % [cfg.server_address, cfg.port])
 	var err: Error = _network.start_client(cfg, world)
 	if err != OK:
 		_online_mode = false
 		_network_status_detail = "Failed to start client (error=%d)" % err
+		push_warning("[ENTER_WORLD] ENet start_client failed (%d); falling back to local world." % err)
+		spawn_local_player()
+		return
+	get_tree().create_timer(2.2).timeout.connect(func() -> void:
+		if is_inside_tree() and _online_mode and _player == null:
+			push_warning("[ENTER_WORLD] ENet server unreachable within 2.2s; falling back to local exploration.")
+			_network.stop_client("connect_timeout")
+			_online_mode = false
+			spawn_local_player()
+	)
 
 
 func _despawn_offline_player() -> void:
@@ -140,6 +160,8 @@ func _on_connection_failed(reason: String, detail: String) -> void:
 	_online_mode = false
 	_network_status_detail = reason if not reason.is_empty() else detail
 	_player = null
+	push_warning("[ENTER_WORLD] Connection failed (%s); falling back to local world." % _network_status_detail)
+	spawn_local_player()
 
 
 func _on_server_disconnected(reason: String, detail: String) -> void:
@@ -172,32 +194,39 @@ func spawn_local_player() -> PlayerController:
 		return _player
 	var player_scene := load(PLAYER_SCENE_PATH) as PackedScene
 	if player_scene == null:
-		push_error("MainScene: failed to load player scene")
+		push_error("[ENTER_WORLD] MainScene: failed to load player scene at %s" % PLAYER_SCENE_PATH)
 		return null
-	var world := get_node_or_null("World")
+	var world := get_node_or_null("World") as Node3D
 	if world == null:
-		push_error("MainScene: world node not found")
+		push_error("[ENTER_WORLD] MainScene: world node not found")
 		return null
+	world.visible = true
 	var inserted_player := player_scene.instantiate() as PlayerController
 	if inserted_player == null:
-		push_error("MainScene: player scene root is not a PlayerController")
+		push_error("[ENTER_WORLD] MainScene: player scene root is not a PlayerController")
 		return null
-	var world_node = get_node("World")
-	if world_node != null:
-		world_node.add_child(inserted_player)
+	world.add_child(inserted_player)
 	var spawn := get_node_or_null("World/PlayerSpawn") as Marker3D
 	if spawn != null:
 		inserted_player.global_position = spawn.global_position
 		inserted_player.rotation.y = spawn.global_rotation.y
+	else:
+		inserted_player.global_position = Vector3(0.0, 0.2, 11.0)
+	inserted_player.visible = true
 	var assigned_id := _network_ids.allocate()
 	inserted_player.assign_network_id(assigned_id)
 	_spawned_players[assigned_id] = inserted_player
 	inserted_player.acquire_local_authority()
+	if inserted_player.get_camera_rig() != null:
+		inserted_player.get_camera_rig().set_camera_active(true)
 	_player = inserted_player
 	var gw := get_node_or_null("/root/AuthGateway")
 	var char_data: Dictionary = gw.get("selected_character") if gw != null and gw.get("selected_character") is Dictionary else {}
 	if not char_data.is_empty():
 		CharacterAppearanceHelper.apply_to_player(_player, char_data)
+		print("[ENTER_WORLD] Spawned '%s' (%s Lv.%d) at %s" % [str(char_data.get("name", "")), str(char_data.get("class_id", "")), int(char_data.get("level", 1)), str(_player.global_position)])
+	else:
+		push_warning("[ENTER_WORLD] AuthGateway.selected_character is empty; ensure character selection completed.")
 	if _player_hud != null:
 		_player_hud.bind_player(_player)
 		_player_hud.visible = false
