@@ -26,6 +26,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/security/validate_combat", s.validateCombatHandler)
 	mux.HandleFunc("/api/security/events", s.eventsHandler)
 	mux.HandleFunc("/api/security/enforce", s.enforceHandler)
+	s.RegisterPhase47Routes(mux)
 }
 
 func (s *Service) getAccountRole(r *http.Request, accountID int) string {

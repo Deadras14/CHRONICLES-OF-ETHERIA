@@ -63,6 +63,7 @@ const ANIM_MAP := {
 @export var attack_cooldown: float = 1.8
 
 var current_hp: int = 90
+static var _monster_scene_cache: Dictionary = {}
 var current_mp: int = 40
 var ai_state: String = "IDLE"
 var _alive: bool = true
@@ -179,31 +180,34 @@ func _build_collision_and_visuals() -> void:
 	add_child(col)
 
 	var path := str(MONSTER_SCENES.get(monster_type, MONSTER_SCENES["slime"]))
-	if ResourceLoader.exists(path):
-		var sc := load(path) as PackedScene
+	var sc: PackedScene = _monster_scene_cache.get(path, null) as PackedScene
+	if sc == null and ResourceLoader.exists(path):
+		sc = load(path) as PackedScene
 		if sc != null:
-			_model = sc.instantiate() as Node3D
-			if _model != null:
-				var scl := 2.35 if is_boss else (1.28 if is_elite else 1.0)
-				_model.scale = Vector3.ONE * scl
-				if monster_type == "bat":
-					_model.position.y = 1.45
-				elif monster_type == "wasp":
-					_model.position.y = 1.15
-				elif monster_type == "dragon":
-					_model.position.y = 0.65
-				add_child(_model)
-				_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-				var enhance_tint := _custom_tint if _has_custom_tint else (Color(1.0, 0.25, 0.15) if is_boss else (Color(1.0, 0.72, 0.22) if is_elite else Color.WHITE))
-				MonsterVisualOverhaul.enhance_monster_model(_model, monster_type, classification, enhance_tint)
-				if ANIM_MAP.get(monster_type, {}).has("spawn"):
-					_play_anim("spawn", false)
-					get_tree().create_timer(0.85).timeout.connect(func() -> void:
-						if _alive and is_instance_valid(self) and ai_state == "IDLE":
-							_play_anim("idle", true)
-					)
-				else:
-					_play_anim("idle", true)
+			_monster_scene_cache[path] = sc
+	if sc != null:
+		_model = sc.instantiate() as Node3D
+		if _model != null:
+			var scl := 2.35 if is_boss else (1.28 if is_elite else 1.0)
+			_model.scale = Vector3.ONE * scl
+			if monster_type == "bat":
+				_model.position.y = 1.45
+			elif monster_type == "wasp":
+				_model.position.y = 1.15
+			elif monster_type == "dragon":
+				_model.position.y = 0.65
+			add_child(_model)
+			_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			var enhance_tint := _custom_tint if _has_custom_tint else (Color(1.0, 0.25, 0.15) if is_boss else (Color(1.0, 0.72, 0.22) if is_elite else Color.WHITE))
+			MonsterVisualOverhaul.enhance_monster_model(_model, monster_type, classification, enhance_tint)
+			if ANIM_MAP.get(monster_type, {}).has("spawn"):
+				_play_anim("spawn", false)
+				get_tree().create_timer(0.85).timeout.connect(func() -> void:
+					if _alive and is_instance_valid(self) and ai_state == "IDLE":
+						_play_anim("idle", true)
+				)
+			else:
+				_play_anim("idle", true)
 
 	var bar_y := 4.4 if is_boss else (2.7 if monster_type == "bat" else 2.2)
 	_name_label = Label3D.new()
@@ -298,6 +302,23 @@ func _apply_tint(col: Color, rim_energy: float = 0.45) -> void:
 func _physics_process(delta: float) -> void:
 	if not _alive:
 		return
+	# Phase 47: Distance-based AI throttling for distant idle monsters (preserves full 60Hz combat nearby)
+	if not is_boss and ai_state in ["IDLE", "PATROL"] and _player_ref != null and is_instance_valid(_player_ref):
+		var d2 := global_position.distance_squared_to(_player_ref.global_position)
+		if d2 > 1600.0: # > 40m away
+			_ai_throttle_accum += delta
+			if _ai_throttle_accum < 0.25:
+				return
+			delta = _ai_throttle_accum
+			_ai_throttle_accum = 0.0
+		elif d2 > 576.0: # 24m..40m away
+			_ai_throttle_accum += delta
+			if _ai_throttle_accum < 0.066:
+				return
+			delta = _ai_throttle_accum
+			_ai_throttle_accum = 0.0
+		else:
+			_ai_throttle_accum = 0.0
 	_atk_timer = maxf(_atk_timer - delta, 0.0)
 	_idle_sfx_cd = maxf(_idle_sfx_cd - delta, 0.0)
 	_move_sfx_cd = maxf(_move_sfx_cd - delta, 0.0)

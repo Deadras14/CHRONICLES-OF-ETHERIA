@@ -1,0 +1,9 @@
+DROP INDEX IF EXISTS idx_raid_instances_state;
+DROP INDEX IF EXISTS idx_characters_account_id;
+DROP INDEX IF EXISTS idx_ban_appeals_status;
+DROP INDEX IF EXISTS idx_enforcements_account_status;
+DROP INDEX IF EXISTS idx_ac_risk_account_time;
+DROP TABLE IF EXISTS admin_review_logs;
+DROP TABLE IF EXISTS ban_appeals;
+DROP TABLE IF EXISTS account_enforcements;
+DROP TABLE IF EXISTS anti_cheat_risk_assessments;
