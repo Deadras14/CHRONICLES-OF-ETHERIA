@@ -41,3 +41,34 @@ func TestDailyCalendarAndFairShop(t *testing.T) {
 		t.Fatalf("expected gameplay shop items")
 	}
 }
+
+func TestJob3And4LockedFutureContent(t *testing.T) {
+	for _, c := range []string{"warrior", "mage", "archer", "thief", "cleric"} {
+		tree := GetJobTree(c)
+		if !tree[0].Available || !tree[1].Available {
+			t.Fatalf("expected Job 1 and Job 2 available for %s", c)
+		}
+		if tree[2].Available || tree[3].Available {
+			t.Fatalf("expected Job 3 and Job 4 locked future content for %s", c)
+		}
+	}
+}
+
+func TestStatAllocationManualAndAuto(t *testing.T) {
+	st := StatBlock{STR: 5, AGI: 5, VIT: 5, INT: 5, DEX: 5, LUK: 5, Unspent: 10}
+	if StatIncreaseCost(5) != 2 || StatIncreaseCost(11) != 3 {
+		t.Fatalf("unexpected stat threshold costs")
+	}
+	if ok, rsn := AllocateSingleStat(&st, "str"); !ok || st.STR != 6 || st.Unspent != 8 {
+		t.Fatalf("manual allocate failed: %v %s", ok, rsn)
+	}
+	// Auto allocate must preserve STR=6 and spend remaining 8 points
+	inc, okP := AutoAllocateStats(&st, "tank")
+	if !okP || inc != 4 || st.STR < 6 || st.VIT <= 5 {
+		t.Fatalf("auto allocate failed: inc=%d st=%+v", inc, st)
+	}
+	jlv, _, gained := ApplyJobXP(1, 0, 500)
+	if jlv <= 1 || gained < 1 {
+		t.Fatalf("expected Job EXP level up, got jlv=%d gained=%d", jlv, gained)
+	}
+}

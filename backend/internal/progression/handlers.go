@@ -371,14 +371,22 @@ func (s *Service) claimQuest(w http.ResponseWriter, r *http.Request, accountID, 
 
 	newLevel, newXP, levelsGained := ApplyXP(charLevel, charXP, def.XPReward)
 	newGold := charGold + def.GoldReward
+	statPtsGained := levelsGained * 5
 
 	_, err = tx.ExecContext(r.Context(),
-		`UPDATE characters SET level = $1, experience = $2, gold = $3 WHERE id = $4`,
-		newLevel, newXP, newGold, charID,
+		`UPDATE characters SET level = $1, experience = $2, gold = $3, unspent_stat_points = unspent_stat_points + $4 WHERE id = $5`,
+		newLevel, newXP, newGold, statPtsGained, charID,
 	)
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "database error")
 		return
+	}
+	if levelsGained > 0 {
+		_, _ = tx.ExecContext(r.Context(),
+			`INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2)
+			 ON CONFLICT (character_id) DO UPDATE SET unspent_points = character_skill_trees.unspent_points + $2`,
+			charID, levelsGained*3,
+		)
 	}
 
 	_, err = tx.ExecContext(r.Context(),

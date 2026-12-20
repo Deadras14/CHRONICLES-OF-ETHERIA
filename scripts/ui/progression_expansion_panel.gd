@@ -9,6 +9,8 @@ const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark F
 const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 signal advance_job_requested()
+signal stat_allocate_requested(stat_key: String)
+signal stat_auto_requested(preset: String)
 signal hatch_pet_requested()
 signal summon_pet_requested(pet_id: int)
 signal daily_claim_requested()
@@ -21,6 +23,11 @@ var _active_tab: String = "jobs"
 var _class_id: String = "warrior"
 var _char_level: int = 1
 var _job_stage: int = 1
+var _job_level: int = 1
+var _job_exp: int = 0
+var _skill_points: int = 0
+var _stats: Dictionary = {"str": 5, "agi": 5, "vit": 5, "int": 5, "dex": 5, "luk": 5, "unspent_stat_points": 0, "stat_preset": "manual"}
+var _derived: Dictionary = {"max_hp": 234, "max_mp": 140, "patk": 34, "matk": 34, "def": 18, "accuracy": 88, "crit_pct": 7.8, "aspd": 112}
 var _pets: Array = []
 var _materials: Dictionary = {"eggs": 0, "catalysts": 0, "treats": 0}
 var _daily_day: int = 1
@@ -42,6 +49,16 @@ func set_character_context(class_id: String, level: int, job_stage: int, gold: i
 	_job_stage = clampi(job_stage, 1, 4)
 	_gold = maxi(gold, 0)
 	if visible:
+		_render_tab()
+
+
+func set_stats_state(stats_dict: Dictionary, derived_dict: Dictionary, job_lv: int = 1, job_xp: int = 0, sp: int = 0) -> void:
+	_stats = stats_dict
+	_derived = derived_dict
+	_job_level = maxi(job_lv, 1)
+	_job_exp = maxi(job_xp, 0)
+	_skill_points = maxi(sp, 0)
+	if visible and _active_tab == "stats":
 		_render_tab()
 
 
@@ -119,15 +136,16 @@ func _build_ui() -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	vbox.add_child(tabs)
 	for td in [
-		{"id": "jobs", "lbl": "JOB ADVANCEMENT (1–4)"},
-		{"id": "pets", "lbl": "PETS & HATCHING"},
+		{"id": "stats", "lbl": "STATS & BUILD"},
+		{"id": "jobs", "lbl": "JOBS (1–2 / 3–4 LOCKED)"},
+		{"id": "pets", "lbl": "PETS & HATCH"},
 		{"id": "daily", "lbl": "DAILY & WEEKLY"},
-		{"id": "shop", "lbl": "GAMEPLAY SHOP (GOLD)"},
-		{"id": "achievements", "lbl": "COLLECTIONS"},
+		{"id": "shop", "lbl": "GOLD SHOP"},
+		{"id": "achievements", "lbl": "JOURNAL"},
 	]:
 		var b := Button.new()
 		b.text = td["lbl"]
-		b.custom_minimum_size = Vector2(150, 32)
+		b.custom_minimum_size = Vector2(128, 32)
 		EtheriaAuthTheme.style_secondary_button(b)
 		var tid: String = td["id"]
 		b.pressed.connect(func() -> void:
@@ -158,11 +176,78 @@ func _render_tab() -> void:
 	for c in _content_box.get_children():
 		c.queue_free()
 	match _active_tab:
+		"stats": _render_stats()
 		"jobs": _render_jobs()
 		"pets": _render_pets()
 		"daily": _render_daily()
 		"shop": _render_shop()
 		"achievements": _render_achievements()
+
+
+func _render_stats() -> void:
+	var jinfo := JobAdvancementCatalog.get_stage(_class_id, _job_stage)
+	var unspent := int(_stats.get("unspent_stat_points", 0))
+	var hdr := Label.new()
+	hdr.text = "Base Lv.%d | Job: %s (Job Lv.%d • Job EXP: %d) | Unspent Stat Pts: %d (5/Base Lv) | Skill Pts: %d (3/Base Lv)" % [
+		_char_level, str(jinfo.get("title", _class_id.capitalize())), _job_level, _job_exp, unspent, _skill_points
+	]
+	hdr.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content_box.add_child(hdr)
+
+	var der := Label.new()
+	der.text = "Derived — Max HP: %d | Max MP: %d | PATK: %d | MATK: %d | DEF: %d | ACC: %d | CRIT: %.1f%% | ASPD: %d" % [
+		int(_derived.get("max_hp", 200)), int(_derived.get("max_mp", 120)), int(_derived.get("patk", 30)),
+		int(_derived.get("matk", 30)), int(_derived.get("def", 15)), int(_derived.get("accuracy", 85)),
+		float(_derived.get("crit_pct", 5.0)), int(_derived.get("aspd", 110))
+	]
+	der.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+	_content_box.add_child(der)
+
+	for sd in [
+		{"k": "str", "lbl": "STR (Physical Attack & Carry)"},
+		{"k": "agi", "lbl": "AGI (Attack Speed & Evasion)"},
+		{"k": "vit", "lbl": "VIT (Max HP & Physical Defense)"},
+		{"k": "int", "lbl": "INT (Magic Attack & Max MP)"},
+		{"k": "dex", "lbl": "DEX (Accuracy, Ranged & Cast Speed)"},
+		{"k": "luk", "lbl": "LUK (Critical Chance & Fortune)"},
+	]:
+		var k: String = sd["k"]
+		var val := int(_stats.get(k, 5))
+		var cost := 2 + int((val - 1) / 10)
+		var row := HBoxContainer.new()
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "%s:  %d   (Next Cost: %d pts)" % [str(sd["lbl"]), val, cost]
+		row.add_child(lbl)
+		var btn := Button.new()
+		btn.text = "+1 (%d pts)" % cost
+		btn.custom_minimum_size = Vector2(110, 30)
+		btn.disabled = unspent < cost or val >= 99
+		EtheriaAuthTheme.style_primary_button(btn)
+		btn.pressed.connect(func() -> void: stat_allocate_requested.emit(k))
+		row.add_child(btn)
+		_content_box.add_child(row)
+
+	var auto_row := HBoxContainer.new()
+	auto_row.add_theme_constant_override("separation", 8)
+	var albl := Label.new()
+	albl.text = "Auto-Allocation Preset (spends unspent points only):"
+	auto_row.add_child(albl)
+	var opt := OptionButton.new()
+	for p in ["physical", "tank", "magic", "ranged", "critical", "support"]:
+		opt.add_item(p.capitalize())
+	auto_row.add_child(opt)
+	var abtn := Button.new()
+	abtn.text = "APPLY AUTO PRESET"
+	abtn.disabled = unspent < 2
+	EtheriaAuthTheme.style_secondary_button(abtn)
+	abtn.pressed.connect(func() -> void:
+		var pname := opt.get_item_text(opt.selected).to_lower()
+		stat_auto_requested.emit(pname)
+	)
+	auto_row.add_child(abtn)
+	_content_box.add_child(auto_row)
 
 
 func _render_jobs() -> void:
@@ -188,8 +273,12 @@ func _render_jobs() -> void:
 		row.add_child(info)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(130, 36)
-		if st <= _job_stage:
+		btn.custom_minimum_size = Vector2(165, 36)
+		if st >= 3:
+			btn.text = "FUTURE CONTENT (LOCKED)"
+			btn.disabled = true
+			EtheriaAuthTheme.style_secondary_button(btn)
+		elif st <= _job_stage:
 			btn.text = "UNLOCKED"
 			btn.disabled = true
 			EtheriaAuthTheme.style_secondary_button(btn)
@@ -198,7 +287,7 @@ func _render_jobs() -> void:
 			EtheriaAuthTheme.style_primary_button(btn)
 			btn.pressed.connect(func() -> void: advance_job_requested.emit())
 		else:
-			btn.text = "REQ LV.%d" % int(j["min_level"])
+			btn.text = "REQ LV.%d & JOB QUEST" % int(j["min_level"])
 			btn.disabled = true
 			EtheriaAuthTheme.style_secondary_button(btn)
 		row.add_child(btn)

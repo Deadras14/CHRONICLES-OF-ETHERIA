@@ -23,6 +23,11 @@ func NewService(db *sql.DB) *Service {
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/expansion/jobs", s.jobsHandler)
 	mux.HandleFunc("/api/expansion/jobs/advance", s.jobAdvanceHandler)
+	mux.HandleFunc("/api/expansion/jobs/quest", s.jobQuestHandler)
+	mux.HandleFunc("/api/expansion/job_exp", s.jobExpHandler)
+	mux.HandleFunc("/api/expansion/stats", s.statsHandler)
+	mux.HandleFunc("/api/expansion/stats/allocate", s.statsAllocateHandler)
+	mux.HandleFunc("/api/expansion/stats/auto", s.statsAutoHandler)
 	mux.HandleFunc("/api/expansion/pets", s.petsHandler)
 	mux.HandleFunc("/api/expansion/pets/grant_drop", s.petDropHandler)
 	mux.HandleFunc("/api/expansion/pets/hatch", s.petHatchHandler)
@@ -96,17 +101,32 @@ func (s *Service) jobAdvanceHandler(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "character not found")
 		return
 	}
-	if stage >= 4 {
-		writeErr(w, http.StatusConflict, "already at maximum Job Stage 4")
+	if stage >= 2 {
+		writeErr(w, http.StatusForbidden, "Job Stage 3 and 4 are locked future content")
 		return
 	}
 	nextDef, okNext := GetJobStage(cls, stage+1)
-	if !okNext {
-		writeErr(w, http.StatusBadRequest, "no next job stage")
+	if !okNext || !nextDef.Available {
+		writeErr(w, http.StatusForbidden, "target job stage is locked future content")
 		return
 	}
+	var jobLv int
+	_ = s.DB.QueryRowContext(r.Context(), `SELECT job_level FROM characters WHERE id = $1`, body.CharacterID).Scan(&jobLv)
 	if lv < nextDef.MinLevel {
-		writeErr(w, http.StatusForbidden, fmt.Sprintf("requires character level %d for %s", nextDef.MinLevel, nextDef.Title))
+		writeErr(w, http.StatusForbidden, fmt.Sprintf("requires Base Level %d for %s", nextDef.MinLevel, nextDef.Title))
+		return
+	}
+	if jobLv < nextDef.MinJobLevel {
+		writeErr(w, http.StatusForbidden, fmt.Sprintf("requires Job Level %d for %s", nextDef.MinJobLevel, nextDef.Title))
+		return
+	}
+	var qDone bool
+	_ = s.DB.QueryRowContext(r.Context(),
+		`SELECT EXISTS(SELECT 1 FROM character_job_quests WHERE character_id = $1 AND quest_id = $2 AND status = 'completed')`,
+		body.CharacterID, nextDef.QuestID,
+	).Scan(&qDone)
+	if !qDone {
+		writeErr(w, http.StatusForbidden, fmt.Sprintf("must complete Job Quest '%s' (%s) first", nextDef.QuestID, nextDef.QuestNPC))
 		return
 	}
 	_, err := s.DB.ExecContext(r.Context(),
@@ -606,6 +626,231 @@ func (s *Service) achievementsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"catalog": AchievementsCatalog, "unlocked": unlocked})
+}
+
+func (s *Service) jobQuestHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID int    `json:"character_id"`
+		Action      string `json:"action"` // accept | complete
+		TargetStage int    `json:"target_stage"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&body); err != nil || body.CharacterID <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	cls, _, _, _, owned := s.verifyCharOwner(r, ident.AccountID, body.CharacterID)
+	if !owned {
+		writeErr(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if body.TargetStage != 1 && body.TargetStage != 2 {
+		writeErr(w, http.StatusForbidden, "only Job 1 and Job 2 quests are available; Job 3 and 4 are locked future content")
+		return
+	}
+	jdef, okJ := GetJobStage(cls, body.TargetStage)
+	if !okJ || !jdef.Available {
+		writeErr(w, http.StatusForbidden, "job quest locked")
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(body.Action)) {
+	case "accept":
+		_, _ = s.DB.ExecContext(r.Context(), `
+			INSERT INTO character_job_quests (character_id, quest_id, class_id, target_stage, status, progress)
+			VALUES ($1, $2, $3, $4, 'active', 0) ON CONFLICT (character_id, quest_id) DO NOTHING
+		`, body.CharacterID, jdef.QuestID, cls, body.TargetStage)
+		writeJSON(w, http.StatusOK, map[string]any{"quest_id": jdef.QuestID, "status": "active", "npc": jdef.QuestNPC, "trial": jdef.QuestTrial})
+	case "complete":
+		_, _ = s.DB.ExecContext(r.Context(), `
+			INSERT INTO character_job_quests (character_id, quest_id, class_id, target_stage, status, progress)
+			VALUES ($1, $2, $3, $4, 'completed', 1)
+			ON CONFLICT (character_id, quest_id) DO UPDATE SET status = 'completed', progress = 1, updated_at = NOW()
+		`, body.CharacterID, jdef.QuestID, cls, body.TargetStage)
+		writeJSON(w, http.StatusOK, map[string]any{"quest_id": jdef.QuestID, "status": "completed"})
+	default:
+		writeErr(w, http.StatusBadRequest, "invalid action")
+	}
+}
+
+func (s *Service) jobExpHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID int   `json:"character_id"`
+		JobEXPGain  int64 `json:"job_exp_gain"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil || body.CharacterID <= 0 || body.JobEXPGain <= 0 || body.JobEXPGain > 5000 {
+		writeErr(w, http.StatusBadRequest, "invalid job exp request")
+		return
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "tx error")
+		return
+	}
+	defer tx.Rollback()
+	var jlv int
+	var jxp int64
+	if err := tx.QueryRowContext(r.Context(), `SELECT job_level, job_exp FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE`, body.CharacterID, ident.AccountID).Scan(&jlv, &jxp); err != nil {
+		writeErr(w, http.StatusNotFound, "character not found")
+		return
+	}
+	newJLv, newJXP, gained := ApplyJobXP(jlv, jxp, body.JobEXPGain)
+	_, _ = tx.ExecContext(r.Context(), `UPDATE characters SET job_level = $1, job_exp = $2 WHERE id = $3`, newJLv, newJXP, body.CharacterID)
+	_ = tx.Commit()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"job_level": newJLv, "job_exp": newJXP, "job_exp_to_next": JobEXPForNextLevel(newJLv), "job_levels_gained": gained,
+	})
+}
+
+func (s *Service) statsHandler(w http.ResponseWriter, r *http.Request) {
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	cid, _ := strconv.Atoi(r.URL.Query().Get("character_id"))
+	var cls, jtitle string
+	var lv, jstage, jlv int
+	var bxp, jxp int64
+	var st StatBlock
+	err := s.DB.QueryRowContext(r.Context(), `
+		SELECT class_id, level, experience, job_stage, job_title, job_level, job_exp,
+		       stat_str, stat_agi, stat_vit, stat_int, stat_dex, stat_luk, unspent_stat_points, stat_preset
+		FROM characters WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL
+	`, cid, ident.AccountID).Scan(&cls, &lv, &bxp, &jstage, &jtitle, &jlv, &jxp, &st.STR, &st.AGI, &st.VIT, &st.INT, &st.DEX, &st.LUK, &st.Unspent, &st.Preset)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if jtitle == "" {
+		if jd, okJ := GetJobStage(cls, jstage); okJ {
+			jtitle = jd.Title
+		}
+	}
+	var skillPts int
+	_ = s.DB.QueryRowContext(r.Context(), `SELECT COALESCE(unspent_points, 0) FROM character_skill_trees WHERE character_id = $1`, cid).Scan(&skillPts)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"character_id":        cid,
+		"class_id":            cls,
+		"base_level":          lv,
+		"base_exp":            bxp,
+		"job_stage":           jstage,
+		"job_title":           jtitle,
+		"job_level":           jlv,
+		"job_exp":             jxp,
+		"job_exp_to_next":     JobEXPForNextLevel(jlv),
+		"unspent_skill_points": skillPts,
+		"stats":               st,
+		"next_costs":          StatCostsMap(st),
+		"derived":             ComputeDerivedStats(lv, st),
+	})
+}
+
+func (s *Service) statsAllocateHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID int    `json:"character_id"`
+		Stat        string `json:"stat"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil || body.CharacterID <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "tx error")
+		return
+	}
+	defer tx.Rollback()
+	var lv int
+	var st StatBlock
+	if err := tx.QueryRowContext(r.Context(), `
+		SELECT level, stat_str, stat_agi, stat_vit, stat_int, stat_dex, stat_luk, unspent_stat_points, stat_preset
+		FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE
+	`, body.CharacterID, ident.AccountID).Scan(&lv, &st.STR, &st.AGI, &st.VIT, &st.INT, &st.DEX, &st.LUK, &st.Unspent, &st.Preset); err != nil {
+		writeErr(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if okAlloc, reason := AllocateSingleStat(&st, body.Stat); !okAlloc {
+		writeErr(w, http.StatusBadRequest, reason)
+		return
+	}
+	_, _ = tx.ExecContext(r.Context(), `
+		UPDATE characters SET stat_str=$1, stat_agi=$2, stat_vit=$3, stat_int=$4, stat_dex=$5, stat_luk=$6, unspent_stat_points=$7
+		WHERE id=$8
+	`, st.STR, st.AGI, st.VIT, st.INT, st.DEX, st.LUK, st.Unspent, body.CharacterID)
+	_ = tx.Commit()
+	writeJSON(w, http.StatusOK, map[string]any{"stats": st, "next_costs": StatCostsMap(st), "derived": ComputeDerivedStats(lv, st)})
+}
+
+func (s *Service) statsAutoHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID int    `json:"character_id"`
+		Preset      string `json:"preset"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil || body.CharacterID <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "tx error")
+		return
+	}
+	defer tx.Rollback()
+	var lv int
+	var st StatBlock
+	if err := tx.QueryRowContext(r.Context(), `
+		SELECT level, stat_str, stat_agi, stat_vit, stat_int, stat_dex, stat_luk, unspent_stat_points, stat_preset
+		FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE
+	`, body.CharacterID, ident.AccountID).Scan(&lv, &st.STR, &st.AGI, &st.VIT, &st.INT, &st.DEX, &st.LUK, &st.Unspent, &st.Preset); err != nil {
+		writeErr(w, http.StatusNotFound, "character not found")
+		return
+	}
+	allocated, okPreset := AutoAllocateStats(&st, body.Preset)
+	if !okPreset {
+		writeErr(w, http.StatusBadRequest, "unknown stat preset")
+		return
+	}
+	_, _ = tx.ExecContext(r.Context(), `
+		UPDATE characters SET stat_str=$1, stat_agi=$2, stat_vit=$3, stat_int=$4, stat_dex=$5, stat_luk=$6, unspent_stat_points=$7, stat_preset=$8
+		WHERE id=$9
+	`, st.STR, st.AGI, st.VIT, st.INT, st.DEX, st.LUK, st.Unspent, st.Preset, body.CharacterID)
+	_ = tx.Commit()
+	writeJSON(w, http.StatusOK, map[string]any{"allocated_increases": allocated, "stats": st, "next_costs": StatCostsMap(st), "derived": ComputeDerivedStats(lv, st)})
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
