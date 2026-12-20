@@ -71,6 +71,9 @@ var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
 var _hud_hidden: bool = false
+var _minimap_bg: ColorRect
+var _minimap_expanded: bool = false
+var _minimap_size: float = 136.0
 var _hud_prefs: Dictionary = {
 	"show_char_panel": true,
 	"show_minimap": true,
@@ -89,11 +92,20 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _player != null and is_instance_valid(_player) and _minimap_dot != null:
 		var p := _player.global_position
-		var nx := clampf((p.x + 62.0) / 124.0, 0.04, 0.96)
-		var nz := clampf((p.z + 62.0) / 124.0, 0.04, 0.96)
-		_minimap_dot.position = Vector2(nx * 136.0 - 4.0, nz * 136.0 - 4.0)
+		var nx := clampf((p.x + 55.0) / 110.0, 0.04, 0.96)
+		var nz := clampf((p.z + 55.0) / 100.0, 0.04, 0.96)
+		_minimap_dot.position = Vector2(nx * _minimap_size - 4.0, nz * _minimap_size - 4.0)
+		_minimap_dot.pivot_offset = Vector2(4, 4)
+		_minimap_dot.rotation = -_player.rotation.y
 		if _coords_label != null:
 			_coords_label.text = "Pos: (%.0f, %.0f)" % [p.x, p.z]
+
+
+func toggle_minimap_size() -> void:
+	_minimap_expanded = not _minimap_expanded
+	_minimap_size = 190.0 if _minimap_expanded else 136.0
+	if _minimap_bg != null:
+		_minimap_bg.custom_minimum_size = Vector2(_minimap_size, _minimap_size)
 
 
 func bind_world_state(player: PlayerController, char_data: Dictionary, location_name: String, status_text: String) -> void:
@@ -656,17 +668,40 @@ func _build_ui() -> void:
 	loc_box.add_child(_status_label)
 
 	var map_bg := ColorRect.new()
-	map_bg.color = Color(0.06, 0.10, 0.18, 0.95)
+	_minimap_bg = map_bg
+	map_bg.color = Color(0.10, 0.20, 0.15, 0.96)
 	map_bg.custom_minimum_size = Vector2(136, 136)
+	map_bg.clip_contents = true
 	map_bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	loc_box.add_child(map_bg)
 
+	# Northern river & road on minimap
+	var mriv := ColorRect.new()
+	mriv.color = Color(0.15, 0.45, 0.72, 0.90)
+	mriv.size = Vector2(190, 8)
+	mriv.position = Vector2(0, 14)
+	map_bg.add_child(mriv)
+
+	var mroad := ColorRect.new()
+	mroad.color = Color(0.48, 0.43, 0.34, 0.78)
+	mroad.size = Vector2(6, 190)
+	mroad.position = Vector2(65, 0)
+	map_bg.add_child(mroad)
+
 	# Town square marker in minimap center
 	var town_mark := ColorRect.new()
-	town_mark.color = Color(0.84, 0.70, 0.42, 0.35)
-	town_mark.size = Vector2(30, 30)
-	town_mark.position = Vector2(53, 53)
+	town_mark.color = Color(0.84, 0.70, 0.42, 0.42)
+	town_mark.size = Vector2(34, 34)
+	town_mark.position = Vector2(51, 56)
 	map_bg.add_child(town_mark)
+
+	# Dungeon & NPC dots
+	for mpos in [Vector3(-22, 0, -34), Vector3(0, 0, -7), Vector3(6.5, 0, -7), Vector3(-3, 0, 14.5)]:
+		var nd := ColorRect.new()
+		nd.color = Color(0.95, 0.35, 0.42) if mpos.z < -20 else Color(0.96, 0.82, 0.36)
+		nd.size = Vector2(4, 4)
+		nd.position = Vector2(clampf((mpos.x + 55.0) / 110.0, 0.04, 0.96) * 136.0 - 2.0, clampf((mpos.z + 55.0) / 100.0, 0.04, 0.96) * 136.0 - 2.0)
+		map_bg.add_child(nd)
 
 	_minimap_dot = ColorRect.new()
 	_minimap_dot.color = Color(0.32, 0.92, 1.0, 1.0)
@@ -674,13 +709,25 @@ func _build_ui() -> void:
 	_minimap_dot.position = Vector2(64, 64)
 	map_bg.add_child(_minimap_dot)
 
+	var mm_row := HBoxContainer.new()
+	mm_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mm_row.add_theme_constant_override("separation", 6)
+	loc_box.add_child(mm_row)
+
 	_coords_label = Label.new()
 	_coords_label.text = "Pos: (0, 11)"
 	_coords_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if f_body != null:
 		_coords_label.add_theme_font_override("font", f_body)
 	_coords_label.add_theme_font_size_override("font_size", 11)
-	loc_box.add_child(_coords_label)
+	mm_row.add_child(_coords_label)
+
+	var mm_exp_btn := Button.new()
+	mm_exp_btn.text = "±"
+	mm_exp_btn.custom_minimum_size = Vector2(22, 20)
+	EtheriaAuthTheme.style_secondary_button(mm_exp_btn)
+	mm_exp_btn.pressed.connect(toggle_minimap_size)
+	mm_row.add_child(mm_exp_btn)
 
 	var _nav_toggle := Button.new()
 	_nav_toggle_btn = _nav_toggle

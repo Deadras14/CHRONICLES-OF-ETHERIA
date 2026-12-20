@@ -14,6 +14,7 @@ const BARREL_DECOR := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Asset
 
 const HOUSE_MED := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/house_medium_01.glb"
 const HOUSE_SMALL := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/house_small_01.glb"
+const WELL_01 := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/well_01.glb"
 const MARKET_STALL := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/market_stall_fruit_01.glb"
 const LAMP_POST := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/lamp_post_01.glb"
 const TREE_APPLE := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/tree_apple_01.glb"
@@ -154,6 +155,8 @@ func _build_buildings_and_districts() -> void:
 
 	_spawn_asset(FENCE_WOOD, Vector3(-9.5, 0.0, 11.0))
 	_spawn_asset(FENCE_WOOD, Vector3(-12.5, 0.0, 11.0))
+	_spawn_asset(WELL_01, Vector3(-10.5, 0.0, 2.5))
+	_add_box_collider(Vector3(-10.5, 1.0, 2.5), Vector3(1.8, 2.0, 1.8))
 
 	# MERCHANT MARKET (East-North side)
 	_spawn_asset(HOUSE_MED, Vector3(13.5, 0.0, -5.0), Vector3(0.0, deg_to_rad(-90.0), 0.0), Vector3(1.2, 1.2, 1.2))
@@ -161,6 +164,13 @@ func _build_buildings_and_districts() -> void:
 
 	_spawn_asset(MARKET_STALL, Vector3(8.5, 0.0, 1.5), Vector3(0.0, deg_to_rad(-115.0), 0.0), Vector3(1.15, 1.15, 1.15))
 	_add_box_collider(Vector3(8.5, 1.2, 1.5), Vector3(3.0, 2.4, 2.4))
+	_spawn_asset(MARKET_STALL, Vector3(9.2, 0.0, -1.8), Vector3(0.0, deg_to_rad(-75.0), 0.0), Vector3(1.1, 1.1, 1.1))
+	_add_box_collider(Vector3(9.2, 1.2, -1.8), Vector3(2.8, 2.4, 2.2))
+
+	# TRAINING GROUNDS (North-West Asteria)
+	_spawn_asset(FENCE_WOOD, Vector3(-8.5, 0.0, -12.5), Vector3(0.0, deg_to_rad(90.0), 0.0))
+	_spawn_asset(TORCH, Vector3(-6.2, 0.0, -11.5))
+	_spawn_asset(SHIELD_PROP, Vector3(-7.0, 0.9, -11.2))
 	_spawn_asset(CRATE_APPLES, Vector3(6.8, 0.0, 3.8))
 	_spawn_asset(BARREL, Vector3(7.4, 0.0, 4.8))
 	_spawn_asset(CART, Vector3(9.8, 0.0, 7.5), Vector3(0.0, deg_to_rad(-35.0), 0.0))
@@ -221,13 +231,13 @@ func _build_vegetation() -> void:
 
 func _build_npc_placeholders() -> void:
 	var npcs := [
-		{"name": "Innkeeper Mara", "model": "mage", "pos": Vector3(-8.5, 0.0, -2.5), "yaw": deg_to_rad(75.0)},
-		{"name": "Merchant Pip", "model": "rogue_hooded", "pos": Vector3(6.8, 0.0, 1.2), "yaw": deg_to_rad(-100.0)},
-		{"name": "Blacksmith Doran", "model": "knight", "pos": Vector3(8.0, 0.0, 9.8), "yaw": deg_to_rad(-120.0)},
+		{"name": "Innkeeper Mara", "model": "mage", "pos": Vector3(-9.2, 0.0, -3.2), "yaw": deg_to_rad(75.0)},
+		{"name": "Merchant Pip", "model": "rogue_hooded", "pos": Vector3(7.2, 0.0, 1.5), "yaw": deg_to_rad(-100.0)},
+		{"name": "Blacksmith Doran", "model": "knight", "pos": Vector3(8.5, 0.0, 10.2), "yaw": deg_to_rad(-120.0)},
 		{"name": "Alchemist Lyra", "model": "mage", "pos": Vector3(-6.2, 0.0, 4.2), "yaw": deg_to_rad(45.0)},
-		{"name": "Guard Captain Rhea", "model": "knight", "pos": Vector3(-2.6, 0.0, 14.5), "yaw": deg_to_rad(15.0)},
-		{"name": "Grand Elder Aurelion", "model": "mage", "pos": Vector3(0.0, 0.0, -6.5), "yaw": deg_to_rad(0.0)},
-		{"name": "Scholar Eldrin", "model": "mage", "pos": Vector3(4.2, 0.0, -4.8), "yaw": deg_to_rad(-35.0)},
+		{"name": "Guard Captain Rhea", "model": "knight", "pos": Vector3(-3.2, 0.0, 14.5), "yaw": deg_to_rad(15.0)},
+		{"name": "Grand Elder Aurelion", "model": "mage", "pos": Vector3(0.0, 0.0, -7.2), "yaw": deg_to_rad(0.0)},
+		{"name": "Scholar Eldrin", "model": "mage", "pos": Vector3(6.5, 0.0, -7.2), "yaw": deg_to_rad(-35.0)},
 		{"name": "Kaelen, the Veiled Wanderer", "model": "rogue_hooded", "pos": Vector3(-11.0, 0.0, 9.5), "yaw": deg_to_rad(60.0)},
 	]
 	for npc in npcs:

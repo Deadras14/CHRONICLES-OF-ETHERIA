@@ -87,6 +87,24 @@ func _build_terrain_and_bounds() -> void:
 	grass.material_override = gmat
 	add_child(grass)
 
+	# Dirt/Stone Frontier Roads & Grassland Variation Patches
+	for rdef in [
+		{"pos": Vector3(0.0, 0.015, -36.0), "size": Vector2(5.2, 34.0), "col": Color(0.44, 0.38, 0.29)},
+		{"pos": Vector3(-11.0, 0.014, -30.0), "size": Vector2(22.0, 3.8), "col": Color(0.40, 0.36, 0.28)},
+		{"pos": Vector3(-26.0, 0.012, 8.0), "size": Vector2(26.0, 22.0), "col": Color(0.18, 0.36, 0.21)},
+		{"pos": Vector3(26.0, 0.012, -16.0), "size": Vector2(28.0, 26.0), "col": Color(0.20, 0.38, 0.22)},
+	]:
+		var patch := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = rdef["size"]
+		patch.mesh = pm
+		patch.position = rdef["pos"]
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = rdef["col"]
+		pmat.roughness = 0.94
+		patch.material_override = pmat
+		add_child(patch)
+
 	# Perimeter world boundaries so players cannot walk off the edge
 	var walls := [
 		[Vector3(0.0, 4.0, -WORLD_HALF_EXTENT), Vector3(130.0, 10.0, 2.0)],
