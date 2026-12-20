@@ -181,7 +181,7 @@ func refresh() -> void:
 		row.add_child(info)
 
 		var nl := Label.new()
-		nl.text = "[%d] %s  (Rank %d)" % [i + 1, sk.skill_name, maxi(1, _player_level / 5 + 1)]
+		nl.text = "[%d] %s  (Rank %d)" % [i + 1, sk.skill_name, maxi(1, floori(float(_player_level) / 5.0) + 1)]
 		nl.add_theme_font_size_override("font_size", 14)
 		nl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 		info.add_child(nl)

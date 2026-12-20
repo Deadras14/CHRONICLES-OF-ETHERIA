@@ -10,6 +10,11 @@ extends Node3D
 @export var default_pitch_degrees: float = 16.0
 @export var default_yaw: float = 0.0
 @export var mouse_sensitivity: float = 0.0025
+@export var horizontal_sensitivity: float = 0.25
+@export var vertical_sensitivity: float = 0.20
+@export var smooth_rotation: bool = true
+@export var rotation_smoothing: float = 18.0
+@export var invert_y: bool = false
 var _sens_multiplier: float = 1.0
 @export var zoom_smoothing: float = 12.0
 @export var collision_margin: float = 0.25
@@ -19,6 +24,8 @@ var _target: Node3D
 var _camera: Camera3D
 var _yaw: float = 0.0
 var _pitch: float = 0.0
+var _target_yaw: float = 0.0
+var _target_pitch: float = 0.0
 var _target_distance: float = 5.5
 var _current_distance: float = 5.5
 var _active: bool = false
@@ -33,6 +40,8 @@ func _ready() -> void:
 	_camera = get_node_or_null("Camera3D") as Camera3D
 	_yaw = default_yaw
 	_pitch = deg_to_rad(default_pitch_degrees)
+	_target_yaw = _yaw
+	_target_pitch = _pitch
 	_target_distance = clampf(default_distance, min_distance, max_distance)
 	_current_distance = _target_distance
 	set_process(false)
@@ -84,14 +93,25 @@ func set_sensitivity_multiplier(mult: float) -> void:
 
 
 func orbit(pixel_delta: Vector2) -> void:
-	var s := mouse_sensitivity * _sens_multiplier
-	_yaw = wrapf(_yaw - pixel_delta.x * s, -PI, PI)
-	_pitch = clampf(_pitch + pixel_delta.y * s, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
+	var hx := mouse_sensitivity * _sens_multiplier * (horizontal_sensitivity / 0.25)
+	var vy := mouse_sensitivity * _sens_multiplier * (vertical_sensitivity / 0.25)
+	var y_sign := -1.0 if invert_y else 1.0
+	_target_yaw = wrapf(_target_yaw - pixel_delta.x * hx, -PI, PI)
+	_target_pitch = clampf(_target_pitch + pixel_delta.y * vy * y_sign, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
+	if not smooth_rotation or not _active:
+		_yaw = _target_yaw
+		_pitch = _target_pitch
+
+
+func apply_look_delta(pixel_delta: Vector2) -> void:
+	orbit(pixel_delta)
 
 
 func set_orbit(yaw_radians: float, pitch_radians: float) -> void:
-	_yaw = wrapf(yaw_radians, -PI, PI)
-	_pitch = clampf(pitch_radians, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
+	_target_yaw = wrapf(yaw_radians, -PI, PI)
+	_target_pitch = clampf(pitch_radians, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
+	_yaw = _target_yaw
+	_pitch = _target_pitch
 	if _active:
 		_update_camera(0.0)
 
@@ -123,6 +143,13 @@ func add_shake(strength: float, duration: float = 0.16) -> void:
 func _process(delta: float) -> void:
 	if not _active or _target == null:
 		return
+	if smooth_rotation:
+		var rot_t := clampf(rotation_smoothing * delta, 0.0, 1.0)
+		_yaw = lerp_angle(_yaw, _target_yaw, rot_t)
+		_pitch = lerpf(_pitch, _target_pitch, rot_t)
+	else:
+		_yaw = _target_yaw
+		_pitch = _target_pitch
 	_current_distance = lerpf(_current_distance, _target_distance, clampf(zoom_smoothing * delta, 0.0, 1.0))
 	if _shake_strength > 0.001:
 		_shake_elapsed += delta

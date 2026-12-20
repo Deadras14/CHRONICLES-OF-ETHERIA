@@ -1158,6 +1158,16 @@ func _build_ui() -> void:
 	_tutorial_overlay.visible = false
 	root.add_child(_tutorial_overlay)
 
+	for modal_node in [
+		_social_panel, _death_modal, _dialogue_modal, _world_map_panel,
+		_skill_book_panel, _skill_tree_panel, _settings_panel, _boutique_panel,
+		_teleport_modal, _admin_panel, _expansion_panel, _competitive_panel,
+		_char_profile_panel, _inventory_panel, _quest_journal,
+		_enhancement_panel, _profession_panel
+	]:
+		if modal_node != null and not modal_node.is_in_group("blocking_ui_modals"):
+			modal_node.add_to_group("blocking_ui_modals")
+
 	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
 	_monster_target_box = PanelContainer.new()
 	_monster_target_box.visible = false

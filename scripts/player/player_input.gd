@@ -8,10 +8,11 @@ signal manual_movement_detected()
 var _auto_move_world_dir: Vector3 = Vector3.ZERO
 
 @export var zoom_step: float = 0.75
-@export var capture_mouse_on_enable: bool = true
+@export var capture_mouse_on_enable: bool = false
 
 var _enabled: bool = false
 var _mouse_captured: bool = false
+var _rmb_orbiting: bool = false
 var _camera_rig: PlayerCameraRig
 
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 func set_input_enabled(enabled: bool) -> void:
 	_enabled = enabled
 	if not enabled:
+		_rmb_orbiting = false
 		clear_mouse_capture()
 	elif capture_mouse_on_enable:
 		capture_mouse()
@@ -96,40 +98,58 @@ func sample_input(state: PlayerInputState, camera_rig: PlayerCameraRig) -> Playe
 func _unhandled_input(event: InputEvent) -> void:
 	if not _enabled:
 		return
+	var focus_owner := get_viewport().gui_get_focus_owner()
+	var typing_text := focus_owner is LineEdit or focus_owner is TextEdit
+	var modal_open := _is_blocking_modal_open()
+
+	if modal_open or typing_text:
+		if _rmb_orbiting:
+			_rmb_orbiting = false
+			if not _mouse_captured and is_inside_tree() and DisplayServer.get_name() != "headless":
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			if mb.pressed and not modal_open and not typing_text:
+				_rmb_orbiting = true
+				if is_inside_tree() and DisplayServer.get_name() != "headless":
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				get_viewport().set_input_as_handled()
+				return
+			elif not mb.pressed and _rmb_orbiting:
+				_rmb_orbiting = false
+				if not _mouse_captured and is_inside_tree() and DisplayServer.get_name() != "headless":
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				get_viewport().set_input_as_handled()
+				return
+
 	if event is InputEventMouseMotion:
-		var motion := event as InputEventMouseMotion
-		if is_mouse_captured() and _camera_rig != null:
-			_camera_rig.orbit(motion.relative)
-		get_viewport().set_input_as_handled()
+		if (_rmb_orbiting or is_mouse_captured()) and not modal_open and not typing_text:
+			var motion := event as InputEventMouseMotion
+			if _camera_rig != null:
+				_camera_rig.orbit(motion.relative)
+			get_viewport().set_input_as_handled()
 		return
+
 	if event.is_action_pressed("ui_cancel"):
+		_rmb_orbiting = false
 		clear_mouse_capture()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
-		interact_requested.emit()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("attack"):
-		var focus_owner := get_viewport().gui_get_focus_owner()
-		if focus_owner is LineEdit or focus_owner is TextEdit or focus_owner is Button:
-			return
-		if _is_blocking_modal_open():
-			return
-		if event is InputEventMouseButton and not is_mouse_captured():
-			capture_mouse()
+		if not modal_open and not typing_text:
+			interact_requested.emit()
 			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("attack"):
+		if typing_text or focus_owner is Button or modal_open:
 			return
 		attack_requested.emit()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("camera_zoom_in"):
-		if _camera_rig != null:
+		if not modal_open and _camera_rig != null:
 			_camera_rig.zoom_by(-zoom_step)
-		get_viewport().set_input_as_handled()
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("camera_zoom_out"):
-		if _camera_rig != null:
+		if not modal_open and _camera_rig != null:
 			_camera_rig.zoom_by(zoom_step)
-		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton:
-		var button := event as InputEventMouseButton
-		if button.pressed and button.button_index == MOUSE_BUTTON_LEFT and not is_mouse_captured():
-			capture_mouse()
 			get_viewport().set_input_as_handled()

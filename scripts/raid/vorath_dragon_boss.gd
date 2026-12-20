@@ -165,7 +165,7 @@ func apply_interrupt(interrupter: Node3D = null) -> bool:
 	_state_timer = 3.5
 	_play_anim(ANIM_HIT)
 	_play_roar_sfx(1.25)
-	var iname: String = interrupter.name if interrupter != null else "Raider"
+	var iname: String = String(interrupter.name) if interrupter != null else "Raider"
 	boss_staggered.emit(3.5, iname)
 	return true
 
