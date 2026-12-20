@@ -451,6 +451,8 @@ func toggle_nav_menu() -> void:
 		return
 	_nav_open = not _nav_open
 	_nav_drawer.visible = _nav_open
+	if _quest_tracker_panel != null:
+		_quest_tracker_panel.visible = not _nav_open and not _hud_hidden and bool(_hud_prefs.get("show_quest_tracker", true))
 	if _nav_open:
 		EtheriaAuthTheme.animate_panel_open(_nav_drawer)
 
@@ -459,6 +461,8 @@ func close_nav_menu() -> void:
 	_nav_open = false
 	if _nav_drawer != null:
 		_nav_drawer.visible = false
+	if _quest_tracker_panel != null:
+		_quest_tracker_panel.visible = not _hud_hidden and bool(_hud_prefs.get("show_quest_tracker", true))
 
 
 func get_nav_drawer_open() -> bool:
@@ -836,17 +840,12 @@ func _build_ui() -> void:
 
 	_nav_drawer = PanelContainer.new()
 	_nav_drawer.visible = false
-	_nav_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_nav_drawer.offset_right = -236
-	_nav_drawer.offset_left = -468
-	_nav_drawer.offset_top = 14
-	_nav_drawer.offset_bottom = 410
 	_nav_drawer.add_theme_stylebox_override("panel", _panel_style())
-	root.add_child(_nav_drawer)
+	tr_vbox.add_child(_nav_drawer)
 
 	var nav_scroll := ScrollContainer.new()
 	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	nav_scroll.custom_minimum_size = Vector2(210, 368)
+	nav_scroll.custom_minimum_size = Vector2(204, 240)
 	_nav_drawer.add_child(nav_scroll)
 
 	var nav_vbox := VBoxContainer.new()

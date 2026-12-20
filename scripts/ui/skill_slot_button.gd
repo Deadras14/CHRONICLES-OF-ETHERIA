@@ -91,12 +91,25 @@ func _build_ui(compact: bool, circular: bool = false) -> void:
 		_key_label = Label.new()
 		_key_label.text = slot_key
 		_key_label.position = Vector2(2, 1)
-		_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_key_label.add_theme_font_size_override("font_size", 11)
+		_key_label.add_theme_font_size_override("font_size", 10)
 		_key_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 		_key_label.add_theme_color_override("font_outline_color", Color.BLACK)
 		_key_label.add_theme_constant_override("outline_size", 3)
+		_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon_box.add_child(_key_label)
+
+	if skill != null and skill.mana_cost > 0:
+		var mana_lbl := Label.new()
+		mana_lbl.text = "%d" % skill.mana_cost
+		mana_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		mana_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		mana_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		mana_lbl.add_theme_font_size_override("font_size", 9)
+		mana_lbl.add_theme_color_override("font_color", Color(0.42, 0.84, 1.0))
+		mana_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		mana_lbl.add_theme_constant_override("outline_size", 3)
+		mana_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_box.add_child(mana_lbl)
 
 	# Skill Name + Ready/Cooldown sublabel (hidden in minimalist circular hotbar mode)
 	var txt_col := VBoxContainer.new()
