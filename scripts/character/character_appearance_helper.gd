@@ -14,8 +14,10 @@ static func apply_to_player(player: PlayerController, char_data: Dictionary) -> 
 	if app.is_empty():
 		app = cdef.get("default_appearance", {})
 
-	var variant := str(app.get("model_variant", cdef.get("default_appearance", {}).get("model_variant", "knight")))
-	var model_path := ClassCatalog.get_model_path(variant)
+	var gender := str(app.get("appearance_type", "male")).to_lower()
+	var resolved := CharacterModelRegistry.resolve(class_id, gender, str(app.get("model_variant", "")))
+	var variant := str(resolved.get("variant", "knight"))
+	var model_path := str(resolved.get("path", ClassCatalog.get_model_path(variant)))
 
 	var visual := player.get_node_or_null("Visual") as PlayerPresentation
 	if visual != null and ResourceLoader.exists(model_path):

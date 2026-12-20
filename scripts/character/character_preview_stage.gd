@@ -165,13 +165,13 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 	var cdef := ClassCatalog.get_class_def(class_id)
 	var default_app: Dictionary = cdef.get("default_appearance", {})
 	var gender := str(appearance.get("appearance_type", "male")).to_lower()
-	var variant := str(appearance.get("model_variant", default_app.get("model_variant", "knight")))
-	var model_path := ClassCatalog.get_model_path(variant)
+	var resolved := CharacterModelRegistry.resolve(class_id, gender, str(appearance.get("model_variant", "")))
+	var variant := str(resolved.get("variant", default_app.get("model_variant", "knight")))
+	var model_path := str(resolved.get("path", ClassCatalog.get_model_path(variant)))
 
 	if _current_model == null or _current_variant != variant or _current_gender != gender:
 		_clear_model()
-		_cam_pullback = 0.35
-		_zoom_offset = 0.0
+		# Preserve user's camera zoom & rotation when switching Male <-> Female or class!
 		var scene: PackedScene = _scene_cache.get(model_path, null) as PackedScene
 		if scene == null:
 			scene = load(model_path) as PackedScene

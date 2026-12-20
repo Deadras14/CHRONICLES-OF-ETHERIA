@@ -3,8 +3,10 @@ package characters
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"chronicles-backend/backend/internal/auth"
@@ -99,5 +101,34 @@ func TestCharacterSlotAllocationAlternatingAndFull(t *testing.T) {
 	code, _ = createChar("SeventhHero", "warrior", "male", 0)
 	if code != http.StatusConflict {
 		t.Fatalf("expected 409 Conflict when all 6 slots occupied, got %d", code)
+	}
+
+	// 6. Delete Slot 2 character -> verify Slot 2 is freed & reused on next create while Slot 1 & 3 remain intact
+	var slot2ID int
+	if err := db.QueryRow(`SELECT id FROM characters WHERE account_id = (SELECT id FROM accounts WHERE email = $1) AND slot_index = 2 AND deleted_at IS NULL`, email).Scan(&slot2ID); err != nil {
+		t.Fatalf("failed to find Slot 2 character: %v", err)
+	}
+	delReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/characters/%d", slot2ID), nil)
+	delReq.Header.Set("Authorization", "Bearer "+token)
+	delRec := httptest.NewRecorder()
+	mux.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("delete Slot 2 failed: %d %s", delRec.Code, delRec.Body.String())
+	}
+
+	// 7. Simultaneous race for freed Slot 2: exactly ONE must succeed (201) and the other MUST fail (409)!
+	var wg sync.WaitGroup
+	codes := make([]int, 2)
+	for g := 0; g < 2; g++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			c, _ := createChar(fmt.Sprintf("RaceHero%d", idx), "thief", "female", 2)
+			codes[idx] = c
+		}(g)
+	}
+	wg.Wait()
+	if !((codes[0] == http.StatusCreated && codes[1] == http.StatusConflict) || (codes[1] == http.StatusCreated && codes[0] == http.StatusConflict)) {
+		t.Fatalf("expected exactly one 201 and one 409 on simultaneous slot-2 race, got %v", codes)
 	}
 }
