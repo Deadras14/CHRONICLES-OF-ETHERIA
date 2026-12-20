@@ -13,6 +13,7 @@ type CosmeticProduct struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Category    string   `json:"category"`
+	Rarity      string   `json:"rarity"`
 	Slot        string   `json:"slot"`
 	AssetRef    string   `json:"asset_ref"`
 	Currency    string   `json:"currency"` // ether_gems, etherian_marks, ether_coins
@@ -65,8 +66,15 @@ var ProductCatalog = map[string]CosmeticProduct{
 	"cos_wings_seraph": {
 		ProductID: "cos_wings_seraph", Name: "Echoes of Dawn Wings",
 		Description: "Translucent golden spirit wings earned with Etherian Marks or Gems.",
-		Category: "Wings and Auras", Slot: "wings", AssetRef: "wings_dawn",
+		Category: "Wings and Auras", Rarity: "Epic", Slot: "wings", AssetRef: "wings_dawn",
 		Currency: "etherian_marks", Price: 50, Classes: []string{"all"}, Available: true, Featured: true,
+	},
+	"cosmetic_devil_wings": {
+		ProductID: "cosmetic_devil_wings", Name: "Devil Wings",
+		Description: "Crimson abyssal wings forged in the Outer Veil. Permanent cosmetic unlock with zero stat bonuses.",
+		Category: "Cosmetic Wings", Rarity: "Legendary", Slot: "wings",
+		AssetRef: "res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb",
+		Currency: "ether_gems", Price: 450, Classes: []string{"all"}, Available: true, Featured: true,
 	},
 	"cos_mount_frost_steed": {
 		ProductID: "cos_mount_frost_steed", Name: "Asteria Crest Steed Skin",

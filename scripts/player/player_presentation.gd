@@ -175,6 +175,48 @@ func play_skill_action(anim_name: String, blend_in: float = 0.10, max_dur: float
 	return dur
 
 
+var _cosmetic_wings_node: Node3D
+
+
+func equip_cosmetic_wings(asset_path: String = "res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb") -> bool:
+	unequip_cosmetic_wings()
+	if asset_path.is_empty() or not ResourceLoader.exists(asset_path):
+		return false
+	var scn := load(asset_path) as PackedScene
+	if scn == null:
+		return false
+	var inst := scn.instantiate() as Node3D
+	if inst == null:
+		return false
+	inst.name = "EquippedCosmeticWings"
+	inst.scale = Vector3.ONE * 1.9
+	inst.position = Vector3(0.0, 0.15, -0.25)
+	inst.rotation_degrees = Vector3.ZERO
+	if _skeleton != null:
+		var ba: BoneAttachment3D = null
+		for candidate: String in ["chest", "Chest", "spine", "Spine", "torso", "Torso"]:
+			var idx := _skeleton.find_bone(candidate)
+			if idx >= 0:
+				ba = BoneAttachment3D.new()
+				ba.name = "CosmeticWingsAttachment"
+				ba.bone_name = _skeleton.get_bone_name(idx)
+				_skeleton.add_child(ba)
+				ba.add_child(inst)
+				_cosmetic_wings_node = ba
+				return true
+		_skeleton.add_child(inst)
+	else:
+		add_child(inst)
+	_cosmetic_wings_node = inst
+	return true
+
+
+func unequip_cosmetic_wings() -> void:
+	if _cosmetic_wings_node != null and is_instance_valid(_cosmetic_wings_node):
+		_cosmetic_wings_node.queue_free()
+	_cosmetic_wings_node = null
+
+
 func get_weapon_muzzle_position(slot_name: String = "handslot_r") -> Vector3:
 	if _skeleton != null:
 		var ba := _skeleton.find_child(slot_name, true, false) as BoneAttachment3D

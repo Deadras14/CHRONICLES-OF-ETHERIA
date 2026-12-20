@@ -216,6 +216,11 @@ func select_tab(tab_name: String) -> void:
 	refresh()
 
 
+func _process(delta: float) -> void:
+	if visible and _preview_root != null:
+		_preview_root.rotation.y += delta * 0.45
+
+
 func set_preview_class(class_id: String) -> void:
 	var cid := class_id.to_lower()
 	if _preview_root == null or cid == _preview_class:
@@ -237,6 +242,17 @@ func set_preview_class(class_id: String) -> void:
 					if anim != null:
 						anim.loop_mode = Animation.LOOP_LINEAR
 					ap.play("Idle")
+				var wpath := "res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb"
+				if ResourceLoader.exists(wpath):
+					var wscn := load(wpath) as PackedScene
+					if wscn != null:
+						var winst := wscn.instantiate() as Node3D
+						if winst != null:
+							winst.name = "PreviewDevilWings"
+							winst.scale = Vector3.ONE * 1.9
+							winst.position = Vector3(0.0, 0.85, -0.25)
+							winst.rotation_degrees = Vector3.ZERO
+							inst.add_child(winst)
 
 
 func _on_wallet(coins: int, gems: int, marks: int) -> void:

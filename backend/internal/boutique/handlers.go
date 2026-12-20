@@ -34,6 +34,8 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/boutique/preset", s.presetHandler)
 	mux.HandleFunc("/api/boutique/order", s.orderHandler)
 	mux.HandleFunc("/api/boutique/webhook", s.webhookHandler)
+	mux.HandleFunc("/api/boutique/product-order", s.cosmeticOrderHandler)
+	mux.HandleFunc("/api/boutique/product-webhook", s.cosmeticWebhookHandler)
 	mux.HandleFunc("/api/boutique/season", s.seasonHandler)
 	mux.HandleFunc("/api/boutique/admin/analytics", s.adminAnalyticsHandler)
 }
@@ -105,9 +107,47 @@ func (s *Service) walletHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Service) ensureGMDevilWingsGrant(ctx context.Context, accountID int) {
+	var role string
+	if err := s.DB.QueryRowContext(ctx, `SELECT role FROM accounts WHERE id = $1`, accountID).Scan(&role); err != nil {
+		return
+	}
+	r := strings.ToLower(strings.TrimSpace(role))
+	if r != "gm" && r != "game_master" {
+		return
+	}
+	res, err := s.DB.ExecContext(ctx, `
+		INSERT INTO cosmetic_ownership (account_id, product_id, acquired_via)
+		VALUES ($1, 'cosmetic_devil_wings', 'gm_grant')
+		ON CONFLICT (account_id, product_id) DO NOTHING
+	`, accountID)
+	if err == nil {
+		if aff, _ := res.RowsAffected(); aff > 0 {
+			_, _ = s.DB.ExecContext(ctx, `
+				INSERT INTO purchase_audit_logs (actor_account_id, action, target_id, details)
+				VALUES ($1, 'gm_cosmetic_grant', 'cosmetic_devil_wings', '{"grant_type":"automatic_gm_unlock"}'::jsonb)
+			`, accountID)
+		}
+	}
+}
+
 func (s *Service) catalogHandler(w http.ResponseWriter, r *http.Request) {
+	if ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r); ok {
+		s.ensureGMDevilWingsGrant(r.Context(), ident.AccountID)
+	}
 	products := make([]CosmeticProduct, 0, len(ProductCatalog))
 	for _, p := range ProductCatalog {
+		if p.Rarity == "" {
+			p.Rarity = "Rare"
+		}
+		var dbPrice int64
+		var dbAvail bool
+		if err := s.DB.QueryRowContext(r.Context(), `
+			SELECT price_amount, available FROM cosmetic_products WHERE product_id = $1
+		`, p.ProductID).Scan(&dbPrice, &dbAvail); err == nil {
+			p.Price = dbPrice
+			p.Available = dbAvail
+		}
 		if p.Available {
 			products = append(products, p)
 		}
@@ -117,7 +157,7 @@ func (s *Service) catalogHandler(w http.ResponseWriter, r *http.Request) {
 		pkgs = append(pkgs, pk)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"products": products, "packages": pkgs, "payment_mode": "sandbox",
+		"products": products, "packages": pkgs, "payment_mode": "sandbox", "providers": ListProviderInfos(),
 	})
 }
 
@@ -442,6 +482,170 @@ func (s *Service) webhookHandler(w http.ResponseWriter, r *http.Request) {
 			INSERT INTO premium_wallet_transactions (tx_id, idempotency_key, account_id, currency_type, amount_delta, balance_after, reason, source_ref)
 			VALUES ($1, $2, $3, 'ether_gems', $4, $5, $6, $7)
 		`, "tx_"+randomHex(12), "wh_"+ev.EventID, acctID, -deduct, newBal, "order_"+ev.Status, ev.OrderID)
+	}
+
+	if err := tx.Commit(); err != nil {
+		writeErr(w, http.StatusInternalServerError, "commit error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "order_id": ev.OrderID, "status": ev.Status})
+}
+
+func (s *Service) cosmeticOrderHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		ProductID      string `json:"product_id"`
+		Provider       string `json:"provider"`
+		Platform       string `json:"platform"`
+		IdempotencyKey string `json:"idempotency_key"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	prod, okProd := ProductCatalog[body.ProductID]
+	if !okProd || !prod.Available {
+		writeErr(w, http.StatusBadRequest, "product unavailable")
+		return
+	}
+	provName := strings.ToLower(strings.TrimSpace(body.Provider))
+	if provName == "" {
+		provName = "sandbox"
+	}
+	prov, okProv := PaymentProviders[provName]
+	if !okProv {
+		writeErr(w, http.StatusBadRequest, "unknown payment provider")
+		return
+	}
+	if !prov.Info().Configured {
+		writeErr(w, http.StatusNotImplemented, "payment provider "+provName+" is NOT CONFIGURED")
+		return
+	}
+	var alreadyOwned bool
+	_ = s.DB.QueryRowContext(r.Context(), `
+		SELECT EXISTS(SELECT 1 FROM cosmetic_ownership WHERE account_id = $1 AND product_id = $2)
+	`, ident.AccountID, prod.ProductID).Scan(&alreadyOwned)
+	if alreadyOwned {
+		writeErr(w, http.StatusConflict, "cosmetic already owned")
+		return
+	}
+	idem := strings.TrimSpace(body.IdempotencyKey)
+	if idem == "" {
+		idem = "idem_" + randomHex(12)
+	}
+	var existingOID string
+	if err := s.DB.QueryRowContext(r.Context(), `
+		SELECT order_id FROM cosmetic_purchase_orders WHERE idempotency_key = $1
+	`, idem).Scan(&existingOID); err == nil && existingOID != "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "order_id": existingOID, "duplicate": true, "status": "pending"})
+		return
+	}
+	oid := "cord_" + randomHex(12)
+	plat := strings.ToLower(strings.TrimSpace(body.Platform))
+	if plat == "" {
+		plat = "pc"
+	}
+	if _, err := s.DB.ExecContext(r.Context(), `
+		INSERT INTO cosmetic_purchase_orders (order_id, idempotency_key, account_id, product_id, provider, platform, currency, price_amount, status)
+		VALUES ($1, $2, $3, $4, $5, $6, 'PHP', $7, 'pending')
+	`, oid, idem, ident.AccountID, prod.ProductID, provName, plat, prod.Price); err != nil {
+		writeErr(w, http.StatusInternalServerError, "order creation failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"order_id":   oid,
+		"product_id": prod.ProductID,
+		"provider":   provName,
+		"status":     "pending",
+		"price":      prod.Price,
+	})
+}
+
+func (s *Service) cosmeticWebhookHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 16384))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "unreadable body")
+		return
+	}
+	provName := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Payment-Provider")))
+	if provName == "" {
+		provName = "sandbox"
+	}
+	prov, okProv := PaymentProviders[provName]
+	if !okProv || !prov.Info().Configured {
+		writeErr(w, http.StatusNotImplemented, "payment provider is NOT CONFIGURED")
+		return
+	}
+	ev, err := prov.VerifyNotification(raw, r.Header.Get("X-Boutique-Signature"))
+	if err != nil {
+		writeErr(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "tx error")
+		return
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(r.Context(), `
+		INSERT INTO payment_webhook_events (event_id, provider, order_id, signature_valid, processed)
+		VALUES ($1, $2, $3, TRUE, TRUE) ON CONFLICT (event_id) DO NOTHING
+	`, ev.EventID, provName, ev.OrderID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "webhook record error")
+		return
+	}
+	if aff, _ := res.RowsAffected(); aff == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "duplicate": true})
+		return
+	}
+
+	var acctID int
+	var prodID, curStatus string
+	if err := tx.QueryRowContext(r.Context(), `
+		SELECT account_id, product_id, status FROM cosmetic_purchase_orders WHERE order_id = $1 FOR UPDATE
+	`, ev.OrderID).Scan(&acctID, &prodID, &curStatus); err != nil {
+		writeErr(w, http.StatusNotFound, "order not found")
+		return
+	}
+
+	if ev.Status == "verified" && curStatus == "pending" {
+		_, _ = tx.ExecContext(r.Context(), `
+			INSERT INTO cosmetic_ownership (account_id, product_id, acquired_via)
+			VALUES ($1, $2, $3) ON CONFLICT (account_id, product_id) DO NOTHING
+		`, acctID, prodID, provName)
+		_, _ = tx.ExecContext(r.Context(), `
+			UPDATE cosmetic_purchase_orders SET status = 'verified', provider_tx_id = $1, verified_at = NOW() WHERE order_id = $2
+		`, ev.ProviderTxID, ev.OrderID)
+		_, _ = tx.ExecContext(r.Context(), `
+			INSERT INTO purchase_audit_logs (actor_account_id, action, target_id, details)
+			VALUES ($1, 'cosmetic_provider_verified', $2, $3::jsonb)
+		`, acctID, prodID, `{"order_id":"`+ev.OrderID+`","provider":"`+provName+`"}`)
+	} else if (ev.Status == "refunded" || ev.Status == "chargeback") && curStatus == "verified" {
+		_, _ = tx.ExecContext(r.Context(), `DELETE FROM cosmetic_ownership WHERE account_id = $1 AND product_id = $2`, acctID, prodID)
+		_, _ = tx.ExecContext(r.Context(), `
+			DELETE FROM equipped_cosmetics ec USING characters c
+			WHERE ec.character_id = c.id AND c.account_id = $1 AND ec.product_id = $2
+		`, acctID, prodID)
+		_, _ = tx.ExecContext(r.Context(), `UPDATE cosmetic_purchase_orders SET status = $1 WHERE order_id = $2`, ev.Status, ev.OrderID)
+		_, _ = tx.ExecContext(r.Context(), `
+			INSERT INTO purchase_audit_logs (actor_account_id, action, target_id, details)
+			VALUES ($1, $2, $3, $4::jsonb)
+		`, acctID, "cosmetic_"+ev.Status, prodID, `{"order_id":"`+ev.OrderID+`","provider":"`+provName+`"}`)
 	}
 
 	if err := tx.Commit(); err != nil {

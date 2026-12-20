@@ -4,7 +4,7 @@ extends RefCounted
 ## PHP Gem packages, and Season 1 Reward Pass tiers. Zero combat stats.
 
 const CATEGORIES: Array[String] = [
-	"Featured", "Outfits", "Weapon Skins", "Mounts", "Pets",
+	"Featured", "Cosmetic Wings", "Outfits", "Weapon Skins", "Mounts", "Pets",
 	"Wings and Auras", "Emotes", "Hairstyles and Appearance", "Wardrobe", "Bundles",
 ]
 
@@ -21,7 +21,8 @@ const PRODUCTS: Array[Dictionary] = [
 	{"product_id": "cos_outfit_astral_mage", "name": "Astral Archmage Vestments", "description": "Sapphire-woven arcane robes for Mages & Clerics. Purely cosmetic.", "category": "Outfits", "slot": "outfit", "currency": "ether_gems", "price": 260, "classes": ["mage", "cleric"], "featured": true, "tint": Color(0.32, 0.55, 0.95)},
 	{"product_id": "cos_wpn_dawn_skin", "name": "Dawnforged Weapon Illusion", "description": "Bathes your equipped weapon in warm golden starlight. Zero stat bonus.", "category": "Weapon Skins", "slot": "weapon_skin", "currency": "ether_gems", "price": 180, "classes": ["all"], "featured": true, "tint": Color(0.98, 0.82, 0.35)},
 	{"product_id": "cos_aura_sapphire", "name": "Sapphire Veil Aura", "description": "Subtle floating sapphire motes around your character.", "category": "Wings and Auras", "slot": "aura", "currency": "ether_gems", "price": 220, "classes": ["all"], "featured": false, "tint": Color(0.38, 0.72, 1.0)},
-	{"product_id": "cos_wings_seraph", "name": "Echoes of Dawn Wings", "description": "Translucent golden spirit wings earned with Etherian Marks.", "category": "Wings and Auras", "slot": "wings", "currency": "etherian_marks", "price": 50, "classes": ["all"], "featured": true, "tint": Color(1.0, 0.88, 0.42)},
+	{"product_id": "cos_wings_seraph", "name": "Echoes of Dawn Wings", "description": "Translucent golden spirit wings earned with Etherian Marks.", "category": "Wings and Auras", "rarity": "Epic", "slot": "wings", "currency": "etherian_marks", "price": 50, "classes": ["all"], "featured": true, "tint": Color(1.0, 0.88, 0.42)},
+	{"product_id": "cosmetic_devil_wings", "name": "Devil Wings", "description": "Crimson abyssal wings forged in the Outer Veil. Permanent cosmetic unlock with zero stat bonuses.", "category": "Cosmetic Wings", "rarity": "Legendary", "slot": "wings", "asset_ref": "res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb", "currency": "ether_gems", "price": 450, "classes": ["all"], "featured": true, "tint": Color(0.92, 0.18, 0.24)},
 	{"product_id": "cos_mount_frost_steed", "name": "Asteria Crest Steed Skin", "description": "Ceremonial mount appearance for open-world travel.", "category": "Mounts", "slot": "mount", "currency": "ether_gems", "price": 320, "classes": ["all"], "featured": false, "tint": Color(0.75, 0.85, 0.98)},
 	{"product_id": "cos_pet_wisp", "name": "Ethereal Wisp Companion", "description": "A friendly miniature Core wisp that floats beside you.", "category": "Pets", "slot": "pet", "currency": "ether_gems", "price": 150, "classes": ["all"], "featured": false, "tint": Color(0.55, 0.88, 1.0)},
 	{"product_id": "cos_emote_salute", "name": "Guardian's Salute Emote", "description": "Perform the ancient salute of the Five Guardians.", "category": "Emotes", "slot": "emote", "currency": "ether_coins", "price": 120, "classes": ["all"], "featured": false, "tint": Color(0.92, 0.77, 0.49)},
