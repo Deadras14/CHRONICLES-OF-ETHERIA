@@ -24,6 +24,7 @@ signal player_death_respawn_synced(network_id: int, is_dead: bool, pos: Vector3)
 signal dungeon_boss_state_synced(instance_id: String, boss_name: String, hp: int, max_hp: int, phase: int, warning_text: String)
 signal world_event_synced(snapshot: Dictionary)
 signal world_boss_synced(boss_name: String, hp: int, max_hp: int, phase: int)
+signal cosmetic_appearance_synced(network_id: int, cosmetics: Dictionary)
 
 enum Mode {
 	NONE,
@@ -747,3 +748,24 @@ func _rpc_server_world_boss(boss_name: String, hp: int, max_hp: int, phase: int)
 @rpc("authority", "call_remote", "unreliable", 0)
 func _rpc_client_world_boss(boss_name: String, hp: int, max_hp: int, phase: int) -> void:
 	world_boss_synced.emit(boss_name, hp, max_hp, phase)
+
+
+func broadcast_cosmetic_appearance(network_id: int, cosmetics: Dictionary) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_cosmetic_appearance.rpc(network_id, cosmetics)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_cosmetic_appearance.rpc_id(1, network_id, cosmetics)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_cosmetic_appearance(network_id: int, cosmetics: Variant) -> void:
+	if mode != Mode.SERVER or not (cosmetics is Dictionary):
+		return
+	cosmetic_appearance_synced.emit(network_id, cosmetics as Dictionary)
+	_rpc_client_cosmetic_appearance.rpc(network_id, cosmetics)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_cosmetic_appearance(network_id: int, cosmetics: Variant) -> void:
+	if cosmetics is Dictionary:
+		cosmetic_appearance_synced.emit(network_id, cosmetics as Dictionary)

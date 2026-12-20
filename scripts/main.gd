@@ -30,6 +30,7 @@ var _is_showing_auth = true
 var _cinematic_director: CinematicDirector
 var _played_ch1_intro: bool = false
 var _public_event_mgr: PublicEventManager
+var _boutique_mgr: BoutiqueManager
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -251,6 +252,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_world_hud.toggle_world_map()
 		elif ke.keycode == KEY_V and _world_hud != null:
 			_world_hud.toggle_skill_book()
+		elif ke.keycode == KEY_B and _world_hud != null:
+			_world_hud.toggle_boutique()
 		elif event.is_action_pressed("toggle_inventory") and _world_hud != null:
 			_world_hud.toggle_inventory()
 		elif _skill_ctrl != null:
@@ -348,6 +351,13 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 	if not _played_ch1_intro:
 		_played_ch1_intro = true
 		_cinematic_director.play_sequence("ch1_intro", "CHAPTER 1: THE FORGOTTEN CALLING", "Asteria — The Echoes of Etheria", 3.2)
+	if _boutique_mgr == null:
+		_boutique_mgr = BoutiqueManager.new()
+		_boutique_mgr.name = "BoutiqueManager"
+		add_child(_boutique_mgr)
+		_boutique_mgr.setup(char_data, _player, _quest_manager)
+		if _world_hud != null and _world_hud.get_boutique_panel() != null:
+			_world_hud.get_boutique_panel().bind_manager(_boutique_mgr, str(char_data.get("class_id", "warrior")))
 	if _public_event_mgr == null:
 		_public_event_mgr = PublicEventManager.new()
 		_public_event_mgr.name = "PublicEventManager"
@@ -630,6 +640,10 @@ func get_cinematic_director() -> CinematicDirector:
 
 func get_public_event_manager() -> PublicEventManager:
 	return _public_event_mgr
+
+
+func get_boutique_manager() -> BoutiqueManager:
+	return _boutique_mgr
 
 
 func _on_public_event_changed(snap: Dictionary) -> void:

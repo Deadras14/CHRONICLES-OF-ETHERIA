@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS purchase_audit_logs;
+DROP TABLE IF EXISTS seasonal_pass_progress;
+DROP TABLE IF EXISTS wardrobe_presets;
+DROP TABLE IF EXISTS equipped_cosmetics;
+DROP TABLE IF EXISTS cosmetic_ownership;
+DROP TABLE IF EXISTS payment_webhook_events;
+DROP TABLE IF EXISTS payment_orders;
+DROP TABLE IF EXISTS premium_wallet_transactions;
+DROP TABLE IF EXISTS premium_wallets;

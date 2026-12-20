@@ -51,6 +51,7 @@ var _world_map_panel: WorldMapPanel
 var _skill_book_panel: SkillBookPanel
 var _settings_panel: SettingsPanel
 var _event_hud: WorldEventHud
+var _boutique_panel: BoutiquePanel
 var _crafting_panel: CraftingPanel
 var _profession_manager: ProfessionManager
 var _gather_box: PanelContainer
@@ -636,6 +637,13 @@ func _build_ui() -> void:
 	set_btn.pressed.connect(toggle_settings)
 	tr_vbox.add_child(set_btn)
 
+	var btq_btn := Button.new()
+	btq_btn.text = "BOUTIQUE (B)"
+	EtheriaAuthTheme.style_primary_button(btq_btn)
+	btq_btn.custom_minimum_size = Vector2(220, 34)
+	btq_btn.pressed.connect(toggle_boutique)
+	tr_vbox.add_child(btq_btn)
+
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
 	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -757,9 +765,24 @@ func _build_ui() -> void:
 	_event_hud = WorldEventHud.new()
 	root.add_child(_event_hud)
 
+	_boutique_panel = BoutiquePanel.new()
+	root.add_child(_boutique_panel)
+
 
 func get_event_hud() -> WorldEventHud:
 	return _event_hud
+
+
+func toggle_boutique() -> void:
+	if _boutique_panel != null:
+		if _boutique_panel.visible:
+			_boutique_panel.visible = false
+		else:
+			_boutique_panel.open_boutique()
+
+
+func get_boutique_panel() -> BoutiquePanel:
+	return _boutique_panel
 
 
 func get_dialogue_modal() -> NpcDialogueModal:
