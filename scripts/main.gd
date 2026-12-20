@@ -483,6 +483,14 @@ func enter_dungeon(dungeon_id: String) -> void:
 		if _world_hud != null and _world_hud.get_dungeon_hud() != null:
 			_world_hud.get_dungeon_hud().update_boss_hp(bname, c, mx)
 	)
+	_active_dungeon.boss_phase_changed.connect(func(ph: int, pt: String) -> void:
+		if _world_hud != null and _world_hud.get_dungeon_hud() != null:
+			_world_hud.get_dungeon_hud().update_boss_phase(ph, pt)
+	)
+	_active_dungeon.boss_telegraph_warning.connect(func(wt: String, dur: float) -> void:
+		if _world_hud != null and _world_hud.get_dungeon_hud() != null:
+			_world_hud.get_dungeon_hud().show_boss_warning(wt, dur)
+	)
 	_active_dungeon.trap_damaged_player.connect(_on_dungeon_player_damaged)
 
 	_player.global_position = _active_dungeon.get_spawn_position()

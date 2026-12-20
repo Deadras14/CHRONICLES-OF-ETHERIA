@@ -21,6 +21,7 @@ signal chat_message_synced(msg: Dictionary)
 signal party_dungeon_entry_synced(party_id: String, dungeon_id: String, instance_id: String, member_ids: Array)
 signal player_vitals_synced(network_id: int, hp: int, max_hp: int, sp: int, max_sp: int)
 signal player_death_respawn_synced(network_id: int, is_dead: bool, pos: Vector3)
+signal dungeon_boss_state_synced(instance_id: String, boss_name: String, hp: int, max_hp: int, phase: int, warning_text: String)
 
 enum Mode {
 	NONE,
@@ -683,3 +684,23 @@ func _rpc_server_player_death_respawn(network_id: int, is_dead: bool, pos: Vecto
 @rpc("authority", "call_remote", "reliable", 0)
 func _rpc_client_player_death_respawn(network_id: int, is_dead: bool, pos: Vector3) -> void:
 	player_death_respawn_synced.emit(network_id, is_dead, pos)
+
+
+func broadcast_dungeon_boss_state(instance_id: String, boss_name: String, hp: int, max_hp: int, phase: int, warning_text: String) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_dungeon_boss_state.rpc(instance_id, boss_name, hp, max_hp, phase, warning_text)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_dungeon_boss_state.rpc_id(1, instance_id, boss_name, hp, max_hp, phase, warning_text)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_dungeon_boss_state(instance_id: String, boss_name: String, hp: int, max_hp: int, phase: int, warning_text: String) -> void:
+	if mode != Mode.SERVER:
+		return
+	dungeon_boss_state_synced.emit(instance_id, boss_name, hp, max_hp, phase, warning_text)
+	_rpc_client_dungeon_boss_state.rpc(instance_id, boss_name, hp, max_hp, phase, warning_text)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_dungeon_boss_state(instance_id: String, boss_name: String, hp: int, max_hp: int, phase: int, warning_text: String) -> void:
+	dungeon_boss_state_synced.emit(instance_id, boss_name, hp, max_hp, phase, warning_text)

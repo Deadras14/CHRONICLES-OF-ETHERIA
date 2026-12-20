@@ -8,6 +8,8 @@ extends Node3D
 
 signal monster_defeated(monster: DungeonMonster)
 signal boss_hp_changed(boss_name: String, cur_hp: int, max_hp: int)
+signal boss_phase_changed(phase: int, phase_title: String)
+signal boss_telegraph_warning(warning_text: String, duration: float)
 signal trap_damaged_player(amount: int, trap_name: String)
 
 const GLTF_DIR := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/"
@@ -300,8 +302,8 @@ func _spawn_encounters() -> void:
 		# Stage 3: Elite Ossuary
 		{"type": "skeleton", "name": "Elite Skeleton Warden", "stage": 3, "elite": true, "hp": 260, "atk": 20, "speed": 3.2, "pos": Vector3(0.0, 0.0, -57.0)},
 		{"type": "skeleton", "name": "Crypt Guard", "stage": 3, "hp": 130, "atk": 12, "speed": 2.9, "pos": Vector3(-4.0, 0.0, -58.0)},
-		# Stage 4: Final Boss Sanctum (Dragon)
-		{"type": "dragon", "name": "Ignis, the Catacomb Wyrm", "stage": 4, "boss": true, "hp": 520, "atk": 24, "speed": 3.1, "pos": Vector3(0.0, 0.0, -80.0)},
+		# Stage 4: Final Boss Sanctum (Dragon — The Catacomb Warden)
+		{"type": "dragon", "name": "The Catacomb Warden (Ignis)", "stage": 4, "boss": true, "hp": 600, "atk": 24, "speed": 3.1, "pos": Vector3(0.0, 0.0, -80.0)},
 	]
 	for cfg in spawns:
 		var m := DungeonMonster.new()
@@ -312,6 +314,8 @@ func _spawn_encounters() -> void:
 		if m.is_boss:
 			_boss = m
 			m.hp_changed.connect(func(c: int, mx: int) -> void: boss_hp_changed.emit(m.target_name, c, mx))
+			m.boss_phase_changed.connect(func(ph: int, pt: String) -> void: boss_phase_changed.emit(ph, pt))
+			m.boss_telegraph_started.connect(func(wt: String, dur: float) -> void: boss_telegraph_warning.emit(wt, dur))
 		_monsters.append(m)
 
 

@@ -11,7 +11,10 @@ var _title_lbl: Label
 var _obj_lbl: Label
 var _boss_box: PanelContainer
 var _boss_name_lbl: Label
+var _boss_phase_lbl: Label
 var _boss_bar: ProgressBar
+var _warn_banner: PanelContainer
+var _warn_lbl: Label
 var _complete_banner: PanelContainer
 var _complete_lbl: Label
 
@@ -31,19 +34,19 @@ func _build_ui() -> void:
 	_boss_box = PanelContainer.new()
 	_boss_box.visible = false
 	_boss_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_boss_box.offset_left = -240
-	_boss_box.offset_right = 240
+	_boss_box.offset_left = -260
+	_boss_box.offset_right = 260
 	_boss_box.offset_top = 18
-	_boss_box.offset_bottom = 86
+	_boss_box.offset_bottom = 112
 	_boss_box.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
 	add_child(_boss_box)
 
 	var bv := VBoxContainer.new()
-	bv.add_theme_constant_override("separation", 4)
+	bv.add_theme_constant_override("separation", 3)
 	_boss_box.add_child(bv)
 
 	_boss_name_lbl = Label.new()
-	_boss_name_lbl.text = "IGNIS, THE CATACOMB WYRM"
+	_boss_name_lbl.text = "THE CATACOMB WARDEN (IGNIS)"
 	_boss_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if f_title != null:
 		_boss_name_lbl.add_theme_font_override("font", f_title)
@@ -51,10 +54,44 @@ func _build_ui() -> void:
 	_boss_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.25))
 	bv.add_child(_boss_name_lbl)
 
+	_boss_phase_lbl = Label.new()
+	_boss_phase_lbl.text = "Phase I — Ancient Guardian"
+	_boss_phase_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_body != null:
+		_boss_phase_lbl.add_theme_font_override("font", f_body)
+	_boss_phase_lbl.add_theme_font_size_override("font_size", 12)
+	_boss_phase_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	bv.add_child(_boss_phase_lbl)
+
 	_boss_bar = ProgressBar.new()
 	_boss_bar.show_percentage = true
 	_boss_bar.custom_minimum_size = Vector2(0, 18)
+	_boss_bar.add_theme_stylebox_override("fill", EtheriaAuthTheme.make_bar_style(Color(0.84, 0.22, 0.26, 0.96)))
 	bv.add_child(_boss_bar)
+
+	# Boss Attack Telegraph Warning Banner
+	_warn_banner = PanelContainer.new()
+	_warn_banner.visible = false
+	_warn_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_warn_banner.offset_left = -210
+	_warn_banner.offset_right = 210
+	_warn_banner.offset_top = 124
+	_warn_banner.offset_bottom = 166
+	var wsb := StyleBoxFlat.new()
+	wsb.bg_color = Color(0.28, 0.04, 0.06, 0.90)
+	wsb.border_color = Color(1.0, 0.35, 0.22, 0.95)
+	wsb.set_border_width_all(2)
+	wsb.set_corner_radius_all(6)
+	_warn_banner.add_theme_stylebox_override("panel", wsb)
+	add_child(_warn_banner)
+
+	_warn_lbl = Label.new()
+	_warn_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_title != null:
+		_warn_lbl.add_theme_font_override("font", f_title)
+	_warn_lbl.add_theme_font_size_override("font_size", 14)
+	_warn_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	_warn_banner.add_child(_warn_lbl)
 
 	# Left-side: Dungeon Objectives Tracker
 	var tracker := PanelContainer.new()
@@ -119,18 +156,40 @@ func update_instance_state(inst: Dictionary) -> void:
 	visible = true
 	var stg := int(inst.get("stage", 0))
 	var boss_dead := bool(inst.get("boss_defeated", false))
+	var mems: Array = inst.get("members", [1])
 	_obj_lbl.text = (
-		"%s 1. Clear Crypt Hall\n"
+		"Party Members: %d  •  Instance: %s\n"
+		+ "%s 1. Clear Crypt Hall\n"
 		+ "%s 2. Clear Bone Gallery\n"
 		+ "%s 3. Defeat Elite Skeleton Warden\n"
-		+ "%s 4. Slay Ignis, the Catacomb Wyrm"
+		+ "%s 4. Slay The Catacomb Warden (Ignis)"
 	) % [
+		mems.size(), str(inst.get("instance_id", "")),
 		"[DONE]" if stg >= 1 else "[ ]",
 		"[DONE]" if stg >= 2 else "[ ]",
 		"[DONE]" if stg >= 3 else "[ ]",
 		"[DONE]" if boss_dead else "[ ]",
 	]
 	_boss_box.visible = stg >= 3 and not boss_dead
+
+
+func update_boss_phase(phase: int, phase_title: String) -> void:
+	if _boss_phase_lbl != null:
+		_boss_phase_lbl.text = phase_title
+		_boss_phase_lbl.add_theme_color_override("font_color", Color(0.76, 0.48, 1.0) if phase == 2 else (Color(1.0, 0.30, 0.28) if phase >= 3 else EtheriaAuthTheme.COL_GOLD_BRIGHT))
+
+
+func show_boss_warning(warning_text: String, duration: float = 0.8) -> void:
+	if _warn_banner == null or _warn_lbl == null:
+		return
+	_warn_lbl.text = warning_text
+	_warn_banner.visible = true
+	var tw := create_tween()
+	tw.tween_interval(maxf(duration, 0.5))
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(_warn_banner):
+			_warn_banner.visible = false
+	)
 
 
 func update_boss_hp(bname: String, cur_hp: int, max_hp: int) -> void:

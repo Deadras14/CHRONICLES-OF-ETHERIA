@@ -7,6 +7,8 @@ extends CharacterBody3D
 signal hp_changed(current_hp: int, max_hp: int)
 signal died(monster: DungeonMonster)
 signal dealt_damage(amount: int, source_name: String)
+signal boss_phase_changed(new_phase: int, phase_title: String)
+signal boss_telegraph_started(warning_text: String, duration: float)
 
 const MONSTER_SCENES := {
 	"slime": "res://extracted_assets/FBX/Slime.fbx",
@@ -57,7 +59,10 @@ var _player_ref: Node3D
 var _atk_timer: float = 0.0
 var _patrol_phase: float = 0.0
 var _boss_pattern_idx: int = 0
+var _boss_phase: int = 1
 var _telegraph_active: bool = false
+var _base_speed: float = 2.6
+var _base_cooldown: float = 1.8
 
 
 func configure(cfg: Dictionary) -> void:
@@ -70,6 +75,8 @@ func configure(cfg: Dictionary) -> void:
 	current_hp = max_hp
 	attack_damage = int(cfg.get("atk", 8))
 	move_speed = float(cfg.get("speed", 2.6))
+	_base_speed = move_speed
+	_base_cooldown = attack_cooldown
 	aggro_range = float(cfg.get("aggro", 14.0 if is_boss else 10.5))
 	attack_range = float(cfg.get("range", 4.2 if is_boss else 2.2))
 	position = cfg.get("pos", Vector3.ZERO)
@@ -175,34 +182,74 @@ func _physics_process(delta: float) -> void:
 					_perform_attack()
 		move_and_slide()
 	else:
-		velocity = Vector3.ZERO
-		if not _telegraph_active:
-			_play_anim("idle", true)
+		# Return toward designated spawn area if far away
+		var to_home := _spawn_pos - global_position
+		to_home.y = 0.0
+		if not _telegraph_active and to_home.length() > 1.8:
+			var hdir := to_home.normalized()
+			rotation.y = lerp_angle(rotation.y, atan2(hdir.x, hdir.z), clampf(delta * 5.0, 0.0, 1.0))
+			velocity.x = hdir.x * (move_speed * 0.75)
+			velocity.z = hdir.z * (move_speed * 0.75)
+			_play_anim("move", true)
+			move_and_slide()
+		else:
+			velocity = Vector3.ZERO
+			if not _telegraph_active:
+				_play_anim("idle", true)
+
+
+func _has_line_of_sight(target_node: Node3D) -> bool:
+	if target_node == null or not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var from := global_position + Vector3(0.0, 1.0, 0.0)
+	var to := target_node.global_position + Vector3(0.0, 1.0, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return true
+	var col_obj: Object = hit.get("collider")
+	return col_obj == target_node
+
+
+func get_boss_phase() -> int:
+	return _boss_phase
 
 
 func _perform_attack() -> void:
 	_atk_timer = attack_cooldown
 	if is_boss:
 		_boss_pattern_idx = (_boss_pattern_idx + 1) % 3
-		if _boss_pattern_idx == 1:
-			# Crimson Breath Cone with telegraph
-			_telegraph_attack("attack2", 0.65, 4.8, int(round(attack_damage * 1.4)), Color(1.0, 0.32, 0.12))
-			return
-		elif _boss_pattern_idx == 2:
-			# Cataclysm Nova AoE with telegraph
-			_telegraph_attack("attack2", 0.80, 5.5, int(round(attack_damage * 1.65)), Color(1.0, 0.68, 0.16))
-			return
+		if _boss_phase == 1:
+			if _boss_pattern_idx == 1:
+				_telegraph_attack("attack2", 0.75, 4.6, int(round(attack_damage * 1.35)), Color(1.0, 0.65, 0.18), "⚠ GROUND SLAM INCOMING!")
+				return
+		elif _boss_phase == 2:
+			if _boss_pattern_idx == 1:
+				_telegraph_attack("attack2", 0.65, 5.2, int(round(attack_damage * 1.50)), Color(0.62, 0.25, 0.96), "⚠ VOID AWAKENING NOVA!")
+				return
+			elif _boss_pattern_idx == 2:
+				_telegraph_attack("attack2", 0.60, 4.5, int(round(attack_damage * 1.35)), Color(0.45, 0.20, 0.85), "⚠ VOID CLEAVE!")
+				return
+		else: # Phase 3 — Final Stand
+			if _boss_pattern_idx >= 1:
+				_telegraph_attack("attack2", 0.55, 5.8, int(round(attack_damage * 1.75)), Color(1.0, 0.22, 0.24), "⚠ FINAL STAND: CATACLYSM!")
+				return
 
 	_play_anim("attack", false)
 	if _player_ref != null and is_instance_valid(_player_ref):
 		var d := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
-		if d <= attack_range + 0.6:
+		if d <= attack_range + 0.6 and _has_line_of_sight(_player_ref):
 			dealt_damage.emit(attack_damage, target_name)
 
 
-func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg: int, col: Color) -> void:
+func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg: int, col: Color, warn_text: String = "⚠ BOSS ATTACK!") -> void:
 	_telegraph_active = true
 	_play_anim("idle", true)
+	boss_telegraph_started.emit(warn_text, warn_sec)
 	if get_parent() is Node3D:
 		CombatVfxDirector._spawn_rune_circle(get_parent() as Node3D, global_position, col, Color.WHITE, hit_radius * 1.4, warn_sec + 0.25, 0.0)
 	get_tree().create_timer(warn_sec).timeout.connect(func() -> void:
@@ -214,7 +261,7 @@ func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg
 			CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, col, hit_radius, 0.45, 0.0)
 		if _player_ref != null and is_instance_valid(_player_ref):
 			var d := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
-			if d <= hit_radius:
+			if d <= hit_radius and _has_line_of_sight(_player_ref):
 				dealt_damage.emit(dmg, target_name)
 	)
 
@@ -225,6 +272,23 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
 	current_hp = maxi(current_hp - amount, 0)
 	hp_changed.emit(current_hp, max_hp)
 	_spawn_damage_popup(amount, hit_color)
+
+	if is_boss and current_hp > 0:
+		var pct := float(current_hp) / float(maxi(max_hp, 1))
+		if _boss_phase < 2 and pct <= 0.65:
+			_boss_phase = 2
+			move_speed = _base_speed * 1.20
+			attack_cooldown = _base_cooldown * 0.85
+			if get_parent() is Node3D:
+				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, Color(0.62, 0.25, 0.96), 5.0, 0.6, 0.0)
+			boss_phase_changed.emit(2, "Phase II — Void Awakening")
+		elif _boss_phase < 3 and pct <= 0.30:
+			_boss_phase = 3
+			move_speed = _base_speed * 1.35
+			attack_cooldown = _base_cooldown * 0.72
+			if get_parent() is Node3D:
+				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, Color(1.0, 0.22, 0.24), 5.5, 0.65, 0.0)
+			boss_phase_changed.emit(3, "Phase III — Final Stand")
 
 	if current_hp <= 0:
 		_die()

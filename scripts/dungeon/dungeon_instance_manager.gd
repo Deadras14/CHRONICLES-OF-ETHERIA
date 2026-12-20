@@ -67,6 +67,20 @@ func get_character_instance_id(char_id: int) -> String:
 	return str(_char_to_instance.get(char_id, ""))
 
 
+func can_join_instance(instance_id: String, char_id: int) -> bool:
+	if not _instances.has(instance_id) or char_id <= 0:
+		return false
+	var inst: Dictionary = _instances[instance_id]
+	if str(inst.get("state", "")) == "closed":
+		return false
+	var members: Array = inst.get("members", [])
+	return members.has(char_id)
+
+
+func get_active_instance_count() -> int:
+	return _instances.size()
+
+
 func can_enter_stage(instance_id: String, stage: int) -> bool:
 	if not _instances.has(instance_id):
 		return false
@@ -134,8 +148,18 @@ func claim_reward(instance_id: String, char_id: int, claim_key: String, inv: Inv
 	match claim_key:
 		"boss":
 			if inv != null:
-				inv.add_item("wpn_dawn_greatsword", 1)
-				inv.add_item("mat_protect_stone", 1)
+				if inv.can_add_item("wpn_dawn_greatsword", 1):
+					inv.add_item("wpn_dawn_greatsword", 1)
+				if inv.can_add_item("mat_protect_stone", 1):
+					inv.add_item("mat_protect_stone", 1)
+				# Server-controlled rarity roll
+				var roll := randf()
+				var bonus_id := "mat_legendary_core" if roll < 0.15 else ("mat_enhance_stone" if roll < 0.60 else "potion_health_minor")
+				if inv.can_add_item(bonus_id, 1):
+					inv.add_item(bonus_id, 1)
+					var bitem := ItemCatalog.get_item(bonus_id)
+					if bitem != null:
+						granted.append("%s (%s Roll)" % [bitem.item_name, bitem.rarity.capitalize()])
 			granted.append("Dawnbreaker Greatsword")
 			granted.append("Enhancement Protection Stone")
 		"treasure":
@@ -150,6 +174,23 @@ func claim_reward(instance_id: String, char_id: int, claim_key: String, inv: Inv
 				quest_mgr.grant_rewards(350, 150)
 			granted.append("+350 XP & 150 Gold")
 	return granted
+
+
+func handle_disconnect(char_id: int) -> void:
+	if not _char_to_instance.has(char_id):
+		return
+	var inst_id := str(_char_to_instance[char_id])
+	if _instances.has(inst_id):
+		var inst: Dictionary = _instances[inst_id]
+		var disc: Array = inst.get("disconnected", [])
+		if not disc.has(char_id):
+			disc.append(char_id)
+		inst["disconnected"] = disc
+		var members: Array = inst.get("members", [])
+		if disc.size() >= members.size():
+			for m in members:
+				_char_to_instance.erase(m)
+			_instances.erase(inst_id)
 
 
 func exit_instance(char_id: int) -> void:
