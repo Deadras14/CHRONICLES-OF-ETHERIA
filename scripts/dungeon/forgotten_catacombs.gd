@@ -102,6 +102,10 @@ func _build_atmosphere() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.06, 0.08, 0.16)
 	env.fog_density = 0.018
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.ssao_enabled = true
+	env.ssao_radius = 1.0
+	env.ssao_intensity = 1.15
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_hdr_threshold = 1.0
@@ -111,7 +115,8 @@ func _build_atmosphere() -> void:
 	var dir_light := DirectionalLight3D.new()
 	dir_light.rotation_degrees = Vector3(-55.0, 25.0, 0.0)
 	dir_light.light_color = Color(0.55, 0.66, 0.92)
-	dir_light.light_energy = 0.75
+	dir_light.light_energy = 0.78
+	dir_light.shadow_enabled = true
 	add_child(dir_light)
 
 	# Atmospheric dust particles

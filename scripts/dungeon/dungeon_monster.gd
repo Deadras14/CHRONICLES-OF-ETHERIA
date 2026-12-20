@@ -126,6 +126,8 @@ func _build_collision_and_visuals() -> void:
 				_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 				if is_elite or is_boss:
 					_apply_tint(Color(1.0, 0.25, 0.15) if is_boss else Color(1.0, 0.72, 0.22))
+				else:
+					_apply_tint(Color(0.92, 0.95, 1.0), 0.0)
 				_play_anim("idle", true)
 
 	_name_label = Label3D.new()
@@ -138,17 +140,30 @@ func _build_collision_and_visuals() -> void:
 	add_child(_name_label)
 
 
-func _apply_tint(col: Color) -> void:
+func _apply_tint(col: Color, rim_energy: float = 0.45) -> void:
 	if _model == null:
 		return
 	for m in _model.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = col.lerp(Color.WHITE, 0.45)
-		mat.emission_enabled = true
-		mat.emission = col
-		mat.emission_energy_multiplier = 0.45
-		mi.material_override = mat
+		if mi == null or mi.mesh == null:
+			continue
+		if rim_energy <= 0.0:
+			for s in mi.mesh.get_surface_count():
+				var am := mi.get_active_material(s)
+				if am is StandardMaterial3D:
+					var dup := am.duplicate() as StandardMaterial3D
+					dup.roughness = 0.60
+					dup.metallic = 0.08
+					mi.set_surface_override_material(s, dup)
+		else:
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = col.lerp(Color.WHITE, 0.45)
+			mat.roughness = 0.48
+			mat.metallic = 0.22
+			mat.emission_enabled = true
+			mat.emission = col
+			mat.emission_energy_multiplier = rim_energy
+			mi.material_override = mat
 
 
 func _physics_process(delta: float) -> void:

@@ -410,6 +410,8 @@ func apply_hud_preferences(prefs: Dictionary) -> void:
 	for k in _hud_prefs.keys():
 		if prefs.has(k):
 			_hud_prefs[k] = prefs[k]
+	if _player != null and is_instance_valid(_player) and _player.get_camera_rig() != null and prefs.has("camera_sens"):
+		_player.get_camera_rig().set_sensitivity_multiplier(float(prefs["camera_sens"]))
 	_apply_visibility_state()
 
 

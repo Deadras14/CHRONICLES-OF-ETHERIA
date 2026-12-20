@@ -94,16 +94,34 @@ static func _apply_customization(model: Node3D, class_id: String, app: Dictionar
 static func _polish_character_materials(model: Node3D, class_id: String) -> void:
 	var rough := 0.58
 	var metal := 0.12
+	var rim_col := Color(0.0, 0.0, 0.0)
+	var rim_energy := 0.0
 	match class_id:
 		"warrior":
-			rough = 0.42
-			metal = 0.35
-		"mage", "cleric":
-			rough = 0.68
-			metal = 0.08
-		"archer", "thief":
-			rough = 0.55
+			rough = 0.40
+			metal = 0.38
+			rim_col = Color(0.95, 0.78, 0.40)
+			rim_energy = 0.10
+		"mage":
+			rough = 0.66
+			metal = 0.10
+			rim_col = Color(0.38, 0.65, 1.0)
+			rim_energy = 0.14
+		"cleric":
+			rough = 0.64
+			metal = 0.16
+			rim_col = Color(1.0, 0.90, 0.52)
+			rim_energy = 0.14
+		"archer":
+			rough = 0.54
 			metal = 0.18
+			rim_col = Color(0.36, 0.78, 0.48)
+			rim_energy = 0.08
+		"thief":
+			rough = 0.50
+			metal = 0.22
+			rim_col = Color(0.58, 0.40, 0.92)
+			rim_energy = 0.10
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null:
@@ -114,4 +132,8 @@ static func _polish_character_materials(model: Node3D, class_id: String) -> void
 				var dup := mat.duplicate() as StandardMaterial3D
 				dup.roughness = rough
 				dup.metallic = metal
+				if rim_energy > 0.0:
+					dup.emission_enabled = true
+					dup.emission = rim_col
+					dup.emission_energy_multiplier = rim_energy
 				mi.set_surface_override_material(s, dup)

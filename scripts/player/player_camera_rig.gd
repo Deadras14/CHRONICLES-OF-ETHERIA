@@ -1,15 +1,16 @@
 class_name PlayerCameraRig
 extends Node3D
 
-@export var pivot_height: float = 1.45
-@export var min_distance: float = 2.5
-@export var max_distance: float = 9.0
-@export var default_distance: float = 5.5
+@export var pivot_height: float = 1.38
+@export var min_distance: float = 3.2
+@export var max_distance: float = 9.5
+@export var default_distance: float = 5.6
 @export var min_pitch_degrees: float = -10.0
 @export var max_pitch_degrees: float = 65.0
-@export var default_pitch_degrees: float = 20.0
+@export var default_pitch_degrees: float = 16.0
 @export var default_yaw: float = 0.0
 @export var mouse_sensitivity: float = 0.0025
+var _sens_multiplier: float = 1.0
 @export var zoom_smoothing: float = 12.0
 @export var collision_margin: float = 0.25
 @export var collision_mask: int = 1
@@ -78,9 +79,14 @@ func get_pivot_position() -> Vector3:
 	return _target.global_position + Vector3(0.0, pivot_height, 0.0)
 
 
+func set_sensitivity_multiplier(mult: float) -> void:
+	_sens_multiplier = clampf(mult, 0.3, 2.5)
+
+
 func orbit(pixel_delta: Vector2) -> void:
-	_yaw = wrapf(_yaw - pixel_delta.x * mouse_sensitivity, -PI, PI)
-	_pitch = clampf(_pitch + pixel_delta.y * mouse_sensitivity, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
+	var s := mouse_sensitivity * _sens_multiplier
+	_yaw = wrapf(_yaw - pixel_delta.x * s, -PI, PI)
+	_pitch = clampf(_pitch + pixel_delta.y * s, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
 
 
 func set_orbit(yaw_radians: float, pitch_radians: float) -> void:

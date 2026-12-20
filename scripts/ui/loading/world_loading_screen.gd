@@ -23,6 +23,7 @@ var _timeout_sec: float = 25.0
 
 var _dest_lbl: Label
 var _char_lbl: Label
+var _preview_root: Node3D
 var _status_lbl: Label
 var _bar: ProgressBar
 var _tip_lbl: Label
@@ -77,6 +78,31 @@ func _build_ui() -> void:
 	_dest_lbl.add_theme_font_size_override("font_size", 15)
 	_dest_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
 	vbox.add_child(_dest_lbl)
+
+	var pvc := SubViewportContainer.new()
+	pvc.custom_minimum_size = Vector2(200, 160)
+	pvc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pvc.stretch = true
+	vbox.add_child(pvc)
+
+	var svp := SubViewport.new()
+	svp.size = Vector2i(200, 160)
+	svp.own_world_3d = true
+	svp.transparent_bg = true
+	svp.msaa_3d = Viewport.MSAA_2X
+	pvc.add_child(svp)
+
+	var pcam := Camera3D.new()
+	svp.add_child(pcam)
+	pcam.look_at_from_position(Vector3(0.0, 1.05, 2.75), Vector3(0.0, 0.9, 0.0), Vector3.UP)
+
+	var plight := DirectionalLight3D.new()
+	plight.rotation_degrees = Vector3(-35, 35, 0)
+	plight.light_energy = 1.6
+	svp.add_child(plight)
+
+	_preview_root = Node3D.new()
+	svp.add_child(_preview_root)
 
 	_char_lbl = Label.new()
 	_char_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -157,6 +183,23 @@ func start_world_load(target_scene_path: String, char_data: Dictionary, destinat
 		var ccls := str(_char_data.get("class_id", "")).capitalize()
 		var clv := int(_char_data.get("level", 1))
 		_char_lbl.text = "Entering as %s  •  Lv. %d %s" % [cname, clv, ccls] if not cname.is_empty() else ""
+	if _preview_root != null:
+		for c in _preview_root.get_children():
+			c.queue_free()
+		var mpath := ClassCatalog.get_model_path(str(_char_data.get("class_id", "warrior")).to_lower())
+		if not mpath.is_empty() and ResourceLoader.exists(mpath):
+			var scn := load(mpath) as PackedScene
+			if scn != null:
+				var inst := scn.instantiate() as Node3D
+				if inst != null:
+					inst.rotation.y = deg_to_rad(18.0)
+					_preview_root.add_child(inst)
+					var ap := inst.get_node_or_null("AnimationPlayer") as AnimationPlayer
+					if ap != null and ap.has_animation("Idle"):
+						var anim := ap.get_animation("Idle")
+						if anim != null:
+							anim.loop_mode = Animation.LOOP_LINEAR
+						ap.play("Idle")
 	_start_threaded_load()
 
 
