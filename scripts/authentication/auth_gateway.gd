@@ -28,10 +28,36 @@ var selected_region: Dictionary = {}
 var selected_character: Dictionary = {}
 var _tls_options: TLSOptions
 var _auto_detect: bool = true
+var _local_server_pid: int = -1
 
 
 func _ready() -> void:
 	configure_from_environment()
+	_ensure_local_auth_server_running()
+
+
+func _exit_tree() -> void:
+	if _local_server_pid > 0:
+		OS.kill(_local_server_pid)
+		_local_server_pid = -1
+
+
+func _ensure_local_auth_server_running() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not base_url.contains("127.0.0.1") and not base_url.contains("localhost"):
+		return
+	var script_path := ProjectSettings.globalize_path("res://start_auth_server.sh")
+	var bin_path := ProjectSettings.globalize_path("res://backend/backend")
+	if not FileAccess.file_exists(script_path) or not FileAccess.file_exists(bin_path):
+		return
+	var out: Array = []
+	var code := OS.execute("pgrep", ["-f", "backend/backend"], out, false)
+	if code == 0 and not str(out[0]).strip_edges().is_empty():
+		return
+	var pid := OS.create_process("/bin/bash", [script_path], false)
+	if pid > 0:
+		_local_server_pid = pid
 
 
 func configure_from_environment() -> void:
