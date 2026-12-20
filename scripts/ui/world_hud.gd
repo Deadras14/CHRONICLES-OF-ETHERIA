@@ -93,6 +93,7 @@ var _quest_nav: QuestAutoNavigator
 var _teleport_modal: TeleportModal
 var _admin_panel: AdminPanel
 var _admin_mgr: AdminToolsManager
+var _expansion_panel: ProgressionExpansionPanel
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -866,6 +867,8 @@ func _build_ui() -> void:
 			{"label": "Inventory & Gear (I)", "fn": func() -> void: close_nav_menu(); toggle_inventory()},
 			{"label": "Enhance Forge (K)", "fn": func() -> void: close_nav_menu(); toggle_enhancement()},
 			{"label": "Skill Tree (T)", "fn": func() -> void: close_nav_menu(); toggle_skill_tree()},
+			{"label": "Jobs & Pets", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("jobs")},
+			{"label": "Daily & Shop", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("daily")},
 			{"label": "Skills (V)", "fn": func() -> void: close_nav_menu(); toggle_skill_book()},
 		]},
 		{"hdr": "WORLD", "items": [
@@ -1118,6 +1121,9 @@ func _build_ui() -> void:
 	_admin_panel = AdminPanel.new()
 	root.add_child(_admin_panel)
 
+	_expansion_panel = ProgressionExpansionPanel.new()
+	root.add_child(_expansion_panel)
+
 	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
 	_monster_target_box = PanelContainer.new()
 	_monster_target_box.visible = false
@@ -1238,6 +1244,10 @@ func bind_admin_manager(adm: AdminToolsManager, stm: SkillTreeManager) -> void:
 
 func get_admin_panel() -> AdminPanel:
 	return _admin_panel
+
+
+func get_expansion_panel() -> ProgressionExpansionPanel:
+	return _expansion_panel
 
 
 func bind_quest_navigator(nav: QuestAutoNavigator) -> void:

@@ -13,6 +13,7 @@ import (
 	"chronicles-backend/backend/internal/boutique"
 	"chronicles-backend/backend/internal/characters"
 	"chronicles-backend/backend/internal/dungeon"
+	"chronicles-backend/backend/internal/expansion"
 	"chronicles-backend/backend/internal/inventory"
 	"chronicles-backend/backend/internal/liveops"
 	"chronicles-backend/backend/internal/professions"
@@ -60,6 +61,7 @@ func main() {
 	liveSvc := liveops.NewService(db)
 	srvSvc := servers.NewService(db)
 	secSvc := security.NewService(db)
+	expSvc := expansion.NewService(db)
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
 	charSvc.RegisterRoutes(mux)
@@ -72,6 +74,7 @@ func main() {
 	liveSvc.RegisterRoutes(mux)
 	srvSvc.RegisterRoutes(mux)
 	secSvc.RegisterRoutes(mux)
+	expSvc.RegisterRoutes(mux)
 
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))

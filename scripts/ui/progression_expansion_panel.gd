@@ -1,0 +1,304 @@
+class_name ProgressionExpansionPanel
+extends Control
+
+## Classic Dark Fantasy MMORPG Progression Expansion Hub:
+## Tabs: Job Advancement (Jobs 1-4), Pet Companions & Hatching (75/23/2%),
+## Daily 28-Day Login Calendar & Weekly, Fair Gameplay Shop (Earned Gold), and Achievements.
+
+const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
+const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
+
+signal advance_job_requested()
+signal hatch_pet_requested()
+signal summon_pet_requested(pet_id: int)
+signal daily_claim_requested()
+signal shop_buy_requested(item_id: String)
+
+var _panel: PanelContainer
+var _content_box: VBoxContainer
+var _status_lbl: Label
+var _active_tab: String = "jobs"
+var _class_id: String = "warrior"
+var _char_level: int = 1
+var _job_stage: int = 1
+var _pets: Array = []
+var _materials: Dictionary = {"eggs": 0, "catalysts": 0, "treats": 0}
+var _daily_day: int = 1
+var _daily_claimed: bool = false
+var _gold: int = 0
+
+
+func _ready() -> void:
+	if ResourceLoader.exists(CLASSIC_THEME_PATH):
+		theme = load(CLASSIC_THEME_PATH) as Theme
+	visible = false
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_ui()
+
+
+func set_character_context(class_id: String, level: int, job_stage: int, gold: int) -> void:
+	_class_id = class_id.to_lower()
+	_char_level = maxi(level, 1)
+	_job_stage = clampi(job_stage, 1, 4)
+	_gold = maxi(gold, 0)
+	if visible:
+		_render_tab()
+
+
+func set_pet_state(pets: Array, materials: Dictionary) -> void:
+	_pets = pets
+	_materials = materials
+	if visible and _active_tab == "pets":
+		_render_tab()
+
+
+func set_daily_state(next_day: int, claimed_today: bool) -> void:
+	_daily_day = clampi(next_day, 1, 28)
+	_daily_claimed = claimed_today
+	if visible and _active_tab == "daily":
+		_render_tab()
+
+
+func set_status_message(msg: String) -> void:
+	if _status_lbl != null:
+		_status_lbl.text = msg
+
+
+func open_tab(tab_id: String = "jobs") -> void:
+	_active_tab = tab_id
+	if _panel != null:
+		EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(920, 580), get_viewport_rect().size)
+	_render_tab()
+	visible = true
+	if _panel != null:
+		EtheriaAuthTheme.animate_panel_open(_panel)
+
+
+func _build_ui() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.015, 0.02, 0.05, 0.78)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	_panel = PanelContainer.new()
+	_panel.custom_minimum_size = Vector2(920, 580)
+	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	center.add_child(_panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	_panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	margin.add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	vbox.add_child(hdr)
+	var title := Label.new()
+	title.text = "CHRONICLES OF ETHERIA — PROGRESSION, PETS & REWARDS"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	hdr.add_child(title)
+
+	var close_btn := Button.new()
+	close_btn.text = "CLOSE"
+	EtheriaAuthTheme.style_secondary_button(close_btn)
+	close_btn.pressed.connect(func() -> void: visible = false)
+	hdr.add_child(close_btn)
+
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	vbox.add_child(tabs)
+	for td in [
+		{"id": "jobs", "lbl": "JOB ADVANCEMENT (1–4)"},
+		{"id": "pets", "lbl": "PETS & HATCHING"},
+		{"id": "daily", "lbl": "DAILY & WEEKLY"},
+		{"id": "shop", "lbl": "GAMEPLAY SHOP (GOLD)"},
+		{"id": "achievements", "lbl": "COLLECTIONS"},
+	]:
+		var b := Button.new()
+		b.text = td["lbl"]
+		b.custom_minimum_size = Vector2(150, 32)
+		EtheriaAuthTheme.style_secondary_button(b)
+		var tid: String = td["id"]
+		b.pressed.connect(func() -> void:
+			_active_tab = tid
+			_render_tab()
+		)
+		tabs.add_child(b)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(scroll)
+
+	_content_box = VBoxContainer.new()
+	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_box.add_theme_constant_override("separation", 8)
+	scroll.add_child(_content_box)
+
+	_status_lbl = Label.new()
+	_status_lbl.text = "Fair Play: All gameplay power, jobs, and Legendary pets are earned through gameplay."
+	_status_lbl.add_theme_font_size_override("font_size", 12)
+	_status_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+	vbox.add_child(_status_lbl)
+
+
+func _render_tab() -> void:
+	if _content_box == null:
+		return
+	for c in _content_box.get_children():
+		c.queue_free()
+	match _active_tab:
+		"jobs": _render_jobs()
+		"pets": _render_pets()
+		"daily": _render_daily()
+		"shop": _render_shop()
+		"achievements": _render_achievements()
+
+
+func _render_jobs() -> void:
+	var tree := JobAdvancementCatalog.get_tree(_class_id)
+	var intro := Label.new()
+	intro.text = "Class: %s • Level %d • Current Job Stage: %d / 4" % [_class_id.capitalize(), _char_level, _job_stage]
+	intro.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	_content_box.add_child(intro)
+
+	for j in tree:
+		var st := int(j["stage"])
+		var card := PanelContainer.new()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.add_child(row)
+		var info := Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.text = "Job %d: %s (Req Lv.%d) — %s\nMechanic: %s | Dungeon Synergy: %s | Ultimate: %s" % [
+			st, str(j["title"]), int(j["min_level"]), str(j["role"]),
+			str(j["mechanic"]), str(j["synergy"]), str(j["ultimate"])
+		]
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(info)
+
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(130, 36)
+		if st <= _job_stage:
+			btn.text = "UNLOCKED"
+			btn.disabled = true
+			EtheriaAuthTheme.style_secondary_button(btn)
+		elif st == _job_stage + 1 and _char_level >= int(j["min_level"]):
+			btn.text = "ADVANCE JOB"
+			EtheriaAuthTheme.style_primary_button(btn)
+			btn.pressed.connect(func() -> void: advance_job_requested.emit())
+		else:
+			btn.text = "REQ LV.%d" % int(j["min_level"])
+			btn.disabled = true
+			EtheriaAuthTheme.style_secondary_button(btn)
+		row.add_child(btn)
+		_content_box.add_child(card)
+
+
+func _render_pets() -> void:
+	var hdr := Label.new()
+	hdr.text = "Transparent Egg Hatch Odds (Gameplay Earned Only): Rare 75%% • Epic 23%% • Legendary 2%%\nMaterials — Eggs: %d | Hatch Catalysts: %d | XP Treats: %d" % [
+		int(_materials.get("eggs", 0)), int(_materials.get("catalysts", 0)), int(_materials.get("treats", 0))
+	]
+	hdr.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	_content_box.add_child(hdr)
+
+	var hatch_btn := Button.new()
+	hatch_btn.text = "HATCH PET EGG (1 Egg + 1 Catalyst)"
+	EtheriaAuthTheme.style_primary_button(hatch_btn)
+	hatch_btn.disabled = int(_materials.get("eggs", 0)) < 1 or int(_materials.get("catalysts", 0)) < 1
+	hatch_btn.pressed.connect(func() -> void: hatch_pet_requested.emit())
+	_content_box.add_child(hatch_btn)
+
+	if _pets.is_empty():
+		var empty := Label.new()
+		empty.text = "No pets hatched yet. Defeat Frontier & Catacombs monsters or claim Day 7 Milestone for Pet Eggs!"
+		_content_box.add_child(empty)
+		return
+	for p in _pets:
+		var row := HBoxContainer.new()
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "[%s] %s (Lv.%d/50) • Role: %s • Skill: %s" % [
+			str(p.get("rarity", "rare")).to_upper(), str(p.get("nickname", p.get("name", "Pet"))),
+			int(p.get("level", 1)), str(p.get("role", "")).capitalize(), str(p.get("skill_name", ""))
+		]
+		lbl.add_theme_color_override("font_color", PetCatalog.get_rarity_color(str(p.get("rarity", "rare"))))
+		row.add_child(lbl)
+		var btn := Button.new()
+		var active := bool(p.get("is_active", false))
+		btn.text = "DISMISS" if active else "SUMMON"
+		EtheriaAuthTheme.style_secondary_button(btn)
+		var pid := int(p.get("id", 0))
+		btn.pressed.connect(func() -> void: summon_pet_requested.emit(0 if active else pid))
+		row.add_child(btn)
+		_content_box.add_child(row)
+
+
+func _render_daily() -> void:
+	var lbl := Label.new()
+	lbl.text = "28-Day Fair Login Calendar (No Streak Punishment) — Next Reward: Day %d" % _daily_day
+	lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	_content_box.add_child(lbl)
+
+	var claim := Button.new()
+	claim.text = "CLAIMED TODAY" if _daily_claimed else "CLAIM DAY %d REWARD" % _daily_day
+	claim.disabled = _daily_claimed
+	EtheriaAuthTheme.style_primary_button(claim)
+	claim.pressed.connect(func() -> void: daily_claim_requested.emit())
+	_content_box.add_child(claim)
+
+	var mil := Label.new()
+	mil.text = "Milestones:\n• Day 7: 500 Gold + 1 Pet Egg + 1 Hatch Catalyst + 3 Treats\n• Day 14: 800 Gold + 2 Catalysts + 5 Treats\n• Day 21: 1200 Gold + 2 Pet Eggs + 2 Catalysts + 5 Treats\n• Day 28: 2000 Gold + 3 Pet Eggs + 3 Catalysts + 10 Treats\n\nWeekly Activities: Defeat 25 Monsters • Complete Forgotten Catacombs • Complete 5 Quests • Gather 10 Nodes"
+	mil.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content_box.add_child(mil)
+
+
+func _render_shop() -> void:
+	var hdr := Label.new()
+	hdr.text = "Gameplay Supply Shop (Earned Gold Only — Zero Real-Money Combat Power) • Your Gold: %d" % _gold
+	hdr.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	_content_box.add_child(hdr)
+
+	for it in [
+		{"id": "shop_hp_potion", "name": "Minor Health Potion", "desc": "Restores 120 HP", "cost": 35},
+		{"id": "shop_mp_potion", "name": "Aether Mana Tonic", "desc": "Restores 80 MP", "cost": 40},
+		{"id": "shop_pet_treat", "name": "Companion XP Treat (+150 Pet XP)", "desc": "Earned-gold pet training", "cost": 75},
+		{"id": "shop_hatch_catalyst", "name": "Aether Hatch Catalyst", "desc": "Hatches a Pet Egg", "cost": 180},
+		{"id": "shop_iron_ore", "name": "Refined Iron Ore x2", "desc": "Blacksmithing material", "cost": 60},
+	]:
+		var row := HBoxContainer.new()
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "%s — %s (%d Gold)" % [str(it["name"]), str(it["desc"]), int(it["cost"])]
+		row.add_child(lbl)
+		var b := Button.new()
+		b.text = "BUY"
+		b.disabled = _gold < int(it["cost"])
+		EtheriaAuthTheme.style_primary_button(b)
+		var iid: String = it["id"]
+		b.pressed.connect(func() -> void: shop_buy_requested.emit(iid))
+		row.add_child(b)
+		_content_box.add_child(row)
+
+
+func _render_achievements() -> void:
+	var hdr := Label.new()
+	hdr.text = "Collection Journal & Achievements (Pets, Jobs, Dungeons, Exploration)"
+	hdr.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	_content_box.add_child(hdr)
+
+	var body := Label.new()
+	body.text = "• Second Calling: Advance to Job Stage 2\n• Sovereign Mastery: Reach Job Stage 4 (Lv 70+)\n• First Companion: Hatch your first Pet Egg\n• Mythic Bond: Obtain a Legendary Pet Companion (2% gameplay hatch)\n• Catacombs Conqueror: Clear Forgotten Catacombs with cooperative party synergy\n• Steady Adventurer: Claim the Day 7 Login Milestone"
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content_box.add_child(body)
