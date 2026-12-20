@@ -8,17 +8,29 @@ extends Control
 const FLOOR_TILE := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large.gltf"
 const PILLAR_DECOR := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/pillar_decorated.gltf"
 const WALL_ARCHED := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_arched.gltf"
+const WALL_WINDOW := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_archedwindow_open.gltf"
+const BANNER_TRIPLE := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/banner_triple_blue.gltf"
 const TORCH_STAND := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/torch_stand.glb"
+
+const IDLE_REST_YAW := deg_to_rad(14.0)
 
 var _sub_viewport: SubViewport
 var _world: Node3D
+var _camera: Camera3D
+var _base_cam_pos := Vector3(0.0, 2.05, 5.5)
+var _cam_target := Vector3(0.0, 1.38, 0.0)
+var _cam_pullback: float = 0.0
 var _character_pivot: Node3D
 var _current_model: Node3D
 var _current_variant: String = ""
 var _rune_ring: MeshInstance3D
+var _crystal_pivot: Node3D
+var _torch_lights: Array[OmniLight3D] = []
+var _scene_cache: Dictionary = {}
 var _dragging: bool = false
 var _last_drag_x: float = 0.0
-var _target_yaw: float = deg_to_rad(14.0)
+var _target_yaw: float = IDLE_REST_YAW
+var _idle_return_delay: float = 0.0
 var _time: float = 0.0
 
 
@@ -30,10 +42,26 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _idle_return_delay > 0.0:
+		_idle_return_delay = maxf(_idle_return_delay - delta, 0.0)
+	elif not _dragging:
+		_target_yaw = lerp_angle(_target_yaw, IDLE_REST_YAW, clampf(1.2 * delta, 0.0, 1.0))
 	if _character_pivot != null:
 		_character_pivot.rotation.y = lerp_angle(_character_pivot.rotation.y, _target_yaw, clampf(12.0 * delta, 0.0, 1.0))
 	if _rune_ring != null:
 		_rune_ring.rotation.y += delta * 0.16
+	if _crystal_pivot != null:
+		_crystal_pivot.rotation.y += delta * 0.42
+		_crystal_pivot.position.y = 4.5 + sin(_time * 1.4) * 0.16
+	if _camera != null:
+		_cam_pullback = lerpf(_cam_pullback, 0.0, clampf(4.5 * delta, 0.0, 1.0))
+		var sway := Vector3(sin(_time * 0.35) * 0.12, cos(_time * 0.25) * 0.05, _cam_pullback)
+		_camera.position = _base_cam_pos + sway
+		_camera.look_at(_cam_target, Vector3.UP)
+	for i in _torch_lights.size():
+		var light := _torch_lights[i]
+		if is_instance_valid(light):
+			light.light_energy = 3.8 * (1.0 + sin(_time * 7.1 + float(i) * 2.2) * 0.1)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -42,19 +70,24 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_dragging = mb.pressed
 			_last_drag_x = mb.position.x
+			if not mb.pressed:
+				_idle_return_delay = 3.5
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
 		var dx := mm.position.x - _last_drag_x
 		_last_drag_x = mm.position.x
 		_target_yaw += dx * 0.012
+		_idle_return_delay = 3.5
 
 
 func rotate_by(radians: float) -> void:
 	_target_yaw += radians
+	_idle_return_delay = 4.0
 
 
 func reset_rotation() -> void:
-	_target_yaw = deg_to_rad(14.0)
+	_target_yaw = IDLE_REST_YAW
+	_idle_return_delay = 0.0
 
 
 func show_character(class_id: String, appearance: Dictionary) -> void:
@@ -67,7 +100,12 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 
 	if _current_model == null or _current_variant != variant:
 		_clear_model()
-		var scene := load(model_path) as PackedScene
+		_cam_pullback = 0.45
+		var scene: PackedScene = _scene_cache.get(model_path, null) as PackedScene
+		if scene == null:
+			scene = load(model_path) as PackedScene
+			if scene != null:
+				_scene_cache[model_path] = scene
 		if scene == null:
 			push_warning("CharacterPreviewStage: failed to load model at " + model_path)
 			return
@@ -224,12 +262,12 @@ func _build_stage() -> void:
 	env_node.environment = env
 	_world.add_child(env_node)
 
-	var cam := Camera3D.new()
-	cam.fov = 38.0
-	cam.position = Vector3(0.0, 1.95, 5.2)
-	cam.current = true
-	_world.add_child(cam)
-	cam.look_at(Vector3(0.0, 1.32, 0.0), Vector3.UP)
+	_camera = Camera3D.new()
+	_camera.fov = 38.0
+	_camera.position = _base_cam_pos
+	_camera.current = true
+	_world.add_child(_camera)
+	_camera.look_at(_cam_target, Vector3.UP)
 
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-34.0, -28.0, 0.0)
@@ -251,15 +289,20 @@ func _build_stage() -> void:
 	fill.omni_range = 9.0
 	_world.add_child(fill)
 
-	# Courtyard floor & backdrop arches
-	for gx in range(-2, 3):
-		for gz in range(-2, 2):
+	# Courtyard floor, flanking colonnade, torches & distant fantasy citadel
+	for gx in range(-3, 4):
+		for gz in range(-4, 2):
 			_spawn_gltf(_world, FLOOR_TILE, Vector3(gx * 4.0, 0.0, gz * 4.0))
-	_spawn_gltf(_world, PILLAR_DECOR, Vector3(-3.4, 0.05, -2.5), Vector3.ZERO, Vector3(1.1, 1.35, 1.1))
-	_spawn_gltf(_world, PILLAR_DECOR, Vector3(3.4, 0.05, -2.5), Vector3.ZERO, Vector3(1.1, 1.35, 1.1))
-	_spawn_gltf(_world, WALL_ARCHED, Vector3(0.0, 0.05, -6.5), Vector3.ZERO, Vector3(1.2, 1.4, 1.1))
-	_spawn_gltf(_world, TORCH_STAND, Vector3(-2.4, 0.05, -1.8), Vector3.ZERO, Vector3(1.15, 1.15, 1.15))
-	_spawn_gltf(_world, TORCH_STAND, Vector3(2.4, 0.05, -1.8), Vector3.ZERO, Vector3(1.15, 1.15, 1.15))
+	_spawn_gltf(_world, PILLAR_DECOR, Vector3(-3.6, 0.05, -2.6), Vector3.ZERO, Vector3(1.1, 1.4, 1.1))
+	_spawn_gltf(_world, PILLAR_DECOR, Vector3(3.6, 0.05, -2.6), Vector3.ZERO, Vector3(1.1, 1.4, 1.1))
+	_spawn_gltf(_world, WALL_WINDOW, Vector3(-5.8, 0.05, -9.5), Vector3.ZERO, Vector3(1.2, 1.4, 1.1))
+	_spawn_gltf(_world, WALL_WINDOW, Vector3(5.8, 0.05, -9.5), Vector3.ZERO, Vector3(1.2, 1.4, 1.1))
+	_spawn_gltf(_world, BANNER_TRIPLE, Vector3(-3.6, 2.2, -2.0), Vector3.ZERO, Vector3(0.8, 0.8, 0.8))
+	_spawn_gltf(_world, BANNER_TRIPLE, Vector3(3.6, 2.2, -2.0), Vector3.ZERO, Vector3(0.8, 0.8, 0.8))
+	_add_torch(Vector3(-2.5, 0.05, -1.9))
+	_add_torch(Vector3(2.5, 0.05, -1.9))
+	_build_citadel_backdrop()
+	_build_particles()
 
 	# Dais + gold rim + glowing rune ring
 	var dais := MeshInstance3D.new()
@@ -319,3 +362,148 @@ func _spawn_gltf(parent: Node3D, path: String, pos: Vector3, rot_deg: Vector3 = 
 	inst.rotation_degrees = rot_deg
 	inst.scale = scl
 	parent.add_child(inst)
+
+
+func _add_torch(pos: Vector3) -> void:
+	_spawn_gltf(_world, TORCH_STAND, pos, Vector3.ZERO, Vector3(1.18, 1.18, 1.18))
+	var flame := MeshInstance3D.new()
+	var fm := SphereMesh.new()
+	fm.radius = 0.13
+	fm.height = 0.30
+	flame.mesh = fm
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.albedo_color = Color(1.0, 0.72, 0.28, 1.0)
+	flame.material_override = fmat
+	flame.position = pos + Vector3(0.0, 1.72, 0.0)
+	_world.add_child(flame)
+
+	var light := OmniLight3D.new()
+	light.position = pos + Vector3(0.0, 1.95, 0.0)
+	light.light_color = Color(1.0, 0.66, 0.28, 1.0)
+	light.light_energy = 3.8
+	light.omni_range = 8.0
+	_world.add_child(light)
+	_torch_lights.append(light)
+
+
+func _build_citadel_backdrop() -> void:
+	var stone_dark := StandardMaterial3D.new()
+	stone_dark.albedo_color = Color(0.11, 0.14, 0.24, 1.0)
+	stone_dark.roughness = 0.9
+	var roof_mat := StandardMaterial3D.new()
+	roof_mat.albedo_color = Color(0.09, 0.12, 0.28, 1.0)
+	roof_mat.roughness = 0.65
+	var win_mat := StandardMaterial3D.new()
+	win_mat.albedo_color = Color(1.0, 0.85, 0.55, 1.0)
+	win_mat.emission_enabled = true
+	win_mat.emission = Color(1.0, 0.78, 0.38, 1.0)
+	win_mat.emission_energy_multiplier = 2.6
+
+	for spec in [
+		{"pos": Vector3(-8.5, 0.0, -21.0), "r": 2.0, "h": 11.0, "spire": 5.5},
+		{"pos": Vector3(0.0, 0.0, -25.0), "r": 2.8, "h": 15.0, "spire": 8.0},
+		{"pos": Vector3(8.5, 0.0, -21.0), "r": 2.0, "h": 11.0, "spire": 5.5},
+	]:
+		var t_pos: Vector3 = spec["pos"]
+		var r: float = spec["r"]
+		var h: float = spec["h"]
+		var sh: float = spec["spire"]
+		var shaft := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = r * 0.9
+		sm.bottom_radius = r
+		sm.height = h
+		sm.radial_segments = 8
+		shaft.mesh = sm
+		shaft.material_override = stone_dark
+		shaft.position = t_pos + Vector3(0, h * 0.5, 0)
+		_world.add_child(shaft)
+
+		var spire := MeshInstance3D.new()
+		var spm := CylinderMesh.new()
+		spm.top_radius = 0.08
+		spm.bottom_radius = r * 1.15
+		spm.height = sh
+		spm.radial_segments = 8
+		spire.mesh = spm
+		spire.material_override = roof_mat
+		spire.position = t_pos + Vector3(0, h + sh * 0.5 - 0.1, 0)
+		_world.add_child(spire)
+
+		for yf in [0.45, 0.72]:
+			var win := MeshInstance3D.new()
+			var wm := BoxMesh.new()
+			wm.size = Vector3(0.30, 0.55, 0.16)
+			win.mesh = wm
+			win.material_override = win_mat
+			win.position = t_pos + Vector3(0, h * yf, r * 0.92)
+			_world.add_child(win)
+
+	# Floating arcane crystal behind the character
+	_crystal_pivot = Node3D.new()
+	_crystal_pivot.position = Vector3(0.0, 4.5, -10.5)
+	_world.add_child(_crystal_pivot)
+
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(0.45, 0.72, 1.0, 1.0)
+	cmat.emission_enabled = true
+	cmat.emission = Color(0.32, 0.50, 1.0, 1.0)
+	cmat.emission_energy_multiplier = 2.0
+	for dir_y in [1.0, -1.0]:
+		var half := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.01 if dir_y > 0.0 else 0.40
+		cm.bottom_radius = 0.40 if dir_y > 0.0 else 0.01
+		cm.height = 0.75
+		cm.radial_segments = 6
+		half.mesh = cm
+		half.material_override = cmat
+		half.position = Vector3(0.0, dir_y * 0.375, 0.0)
+		_crystal_pivot.add_child(half)
+
+
+func _build_particles() -> void:
+	var motes := CPUParticles3D.new()
+	motes.position = Vector3(0.0, 0.8, -2.5)
+	motes.amount = 42
+	motes.lifetime = 5.5
+	motes.preprocess = 3.0
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(4.5, 1.0, 4.0)
+	motes.direction = Vector3(0.0, 1.0, 0.0)
+	motes.spread = 28.0
+	motes.gravity = Vector3(0.0, 0.06, 0.0)
+	motes.initial_velocity_min = 0.15
+	motes.initial_velocity_max = 0.40
+	motes.scale_amount_min = 0.45
+	motes.scale_amount_max = 1.15
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.55, 0.80, 1.0, 0.78),
+		Color(0.55, 0.80, 1.0, 0.30),
+		Color(0.55, 0.80, 1.0, 0.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 48
+	tex.height = 48
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = tex
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.disable_fog = true
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.13, 0.13)
+	qm.material = mat
+	motes.mesh = qm
+	_world.add_child(motes)

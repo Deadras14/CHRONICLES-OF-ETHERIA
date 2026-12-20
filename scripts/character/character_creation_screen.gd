@@ -374,6 +374,9 @@ func _on_character_created(success: bool, _ch: Dictionary, err: String) -> void:
 	if not success:
 		EtheriaAuthTheme.set_status_banner(_status_banner, err, "error")
 		return
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.play_sfx("create")
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Character created! Returning to roster...", "success")
 	await get_tree().create_timer(0.5).timeout
 	if is_inside_tree():
@@ -383,6 +386,9 @@ func _on_character_created(success: bool, _ch: Dictionary, err: String) -> void:
 func _on_back_pressed() -> void:
 	if _busy:
 		return
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.play_sfx("click")
 	_transition_to(SELECTION_SCENE_PATH)
 
 

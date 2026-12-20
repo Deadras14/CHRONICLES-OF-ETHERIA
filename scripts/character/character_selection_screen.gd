@@ -8,6 +8,14 @@ const SERVER_SELECT_SCENE_PATH := "res://scenes/ui/login/server_selection_screen
 const LOGIN_SCENE_PATH := "res://scenes/ui/login/login_screen.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 
+const CLASS_CRESTS := {
+	"warrior": {"code": "WAR", "color": Color(0.86, 0.62, 0.30, 1.0)},
+	"mage": {"code": "MAG", "color": Color(0.42, 0.68, 1.0, 1.0)},
+	"archer": {"code": "ARC", "color": Color(0.36, 0.80, 0.54, 1.0)},
+	"thief": {"code": "THF", "color": Color(0.68, 0.52, 0.96, 1.0)},
+	"cleric": {"code": "CLR", "color": Color(0.95, 0.82, 0.48, 1.0)},
+}
+
 var _root: Control
 var _preview: CharacterPreviewStage
 var _roster_vbox: VBoxContainer
@@ -15,7 +23,8 @@ var _slot_buttons: Array[PanelContainer] = []
 var _realm_label: Label
 var _char_name_label: Label
 var _char_meta_label: Label
-var _stats_grid: GridContainer
+var _info_grid: GridContainer
+var _equip_label: Label
 var _dates_label: Label
 var _status_banner: Dictionary = {}
 var _enter_button: Button
@@ -23,19 +32,28 @@ var _create_button: Button
 var _delete_button: Button
 var _delete_modal: Control
 var _delete_prompt_label: Label
+var _audio_drawer: PanelContainer
+var _music_slider: HSlider
+var _sfx_slider: HSlider
+var _mute_check: CheckBox
 
 var _characters: Array[Dictionary] = []
 var _max_slots: int = 6
 var _selected_index: int = -1
 var _busy: bool = false
 var _gateway: Node
+var _audio: Node
 
 
 func _ready() -> void:
 	_gateway = get_node_or_null("/root/AuthGateway")
+	_audio = get_node_or_null("/root/AudioManager")
 	_build_ui()
 	_connect_gateway()
+	_sync_audio_controls()
 	_fade_in()
+	if _audio != null:
+		_audio.play_character_select_music(1.2)
 	_load_characters()
 
 
@@ -50,60 +68,94 @@ func _build_ui() -> void:
 	base_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(base_bg)
 
-	# Fullscreen 3D Character Preview Stage behind HUD panels
 	_preview = PreviewStageScene.instantiate() as CharacterPreviewStage
 	_root.add_child(_preview)
 
-	# Subtle side scrims for crisp text readability
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_theme_constant_override("margin_left", 24)
 	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_bottom", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
 	_root.add_child(margin)
 
 	var main_vbox := VBoxContainer.new()
-	main_vbox.add_theme_constant_override("separation", 12)
+	main_vbox.add_theme_constant_override("separation", 10)
 	main_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(main_vbox)
 
-	# --- TOP BAR ---
+	# --- TOP BAR (with subtle dark translucent pill for crisp readability) ---
+	var top_bar_panel := PanelContainer.new()
+	var top_sb := StyleBoxFlat.new()
+	top_sb.bg_color = Color(0.03, 0.045, 0.09, 0.72)
+	top_sb.border_color = Color(0.85, 0.70, 0.42, 0.25)
+	top_sb.set_border_width_all(1)
+	top_sb.set_corner_radius_all(8)
+	top_sb.content_margin_left = 14
+	top_sb.content_margin_right = 14
+	top_sb.content_margin_top = 8
+	top_sb.content_margin_bottom = 8
+	top_bar_panel.add_theme_stylebox_override("panel", top_sb)
+	main_vbox.add_child(top_bar_panel)
+
 	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 12)
-	main_vbox.add_child(top_bar)
+	top_bar.add_theme_constant_override("separation", 14)
+	top_bar_panel.add_child(top_bar)
 
 	var f_title := EtheriaAuthTheme.font_title()
 	var f_body := EtheriaAuthTheme.font_body()
 
 	var title_col := VBoxContainer.new()
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_col.add_theme_constant_override("separation", 2)
+	title_col.add_theme_constant_override("separation", 1)
 	top_bar.add_child(title_col)
 
 	var hdr := Label.new()
-	hdr.text = "CHRONICLES OF ETHERIA  •  CHARACTER LOBBY"
+	hdr.text = "CHRONICLES OF ETHERIA"
 	if f_title != null:
 		hdr.add_theme_font_override("font", f_title)
-	hdr.add_theme_font_size_override("font_size", 20)
+	hdr.add_theme_font_size_override("font_size", 22)
 	hdr.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
-	hdr.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.92))
+	hdr.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.94))
 	hdr.add_theme_constant_override("outline_size", 4)
 	title_col.add_child(hdr)
 
+	var sub_row := HBoxContainer.new()
+	sub_row.add_theme_constant_override("separation", 12)
+	title_col.add_child(sub_row)
+
+	var sub_lbl := Label.new()
+	sub_lbl.text = "CHOOSE YOUR DESTINY"
+	if f_title != null:
+		sub_lbl.add_theme_font_override("font", f_title)
+	sub_lbl.add_theme_font_size_override("font_size", 11)
+	sub_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	sub_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.9))
+	sub_lbl.add_theme_constant_override("outline_size", 3)
+	sub_row.add_child(sub_lbl)
+
 	_realm_label = Label.new()
-	_realm_label.text = _format_realm_header()
+	_realm_label.text = "•  " + _format_realm_header()
 	if f_body != null:
 		_realm_label.add_theme_font_override("font", f_body)
 	_realm_label.add_theme_font_size_override("font_size", 14)
 	_realm_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
-	title_col.add_child(_realm_label)
+	sub_row.add_child(_realm_label)
+
+	var audio_btn := Button.new()
+	audio_btn.text = "Audio Settings"
+	EtheriaAuthTheme.style_link_button(audio_btn)
+	audio_btn.pressed.connect(_toggle_audio_drawer)
+	top_bar.add_child(audio_btn)
 
 	var change_realm_btn := Button.new()
 	change_realm_btn.text = "Change Realm"
 	EtheriaAuthTheme.style_link_button(change_realm_btn)
-	change_realm_btn.pressed.connect(func() -> void: _transition_to(SERVER_SELECT_SCENE_PATH))
+	change_realm_btn.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_transition_to(SERVER_SELECT_SCENE_PATH)
+	)
 	top_bar.add_child(change_realm_btn)
 
 	var sign_out_btn := Button.new()
@@ -112,7 +164,7 @@ func _build_ui() -> void:
 	sign_out_btn.pressed.connect(_on_sign_out_pressed)
 	top_bar.add_child(sign_out_btn)
 
-	# --- MIDDLE 3-COLUMN AREA (LEFT ROSTER | CENTER PREVIEW | RIGHT DETAILS) ---
+	# --- MIDDLE 3-COLUMN AREA ---
 	var mid_hbox := HBoxContainer.new()
 	mid_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid_hbox.add_theme_constant_override("separation", 16)
@@ -121,7 +173,7 @@ func _build_ui() -> void:
 
 	# LEFT: Character Roster
 	var left_panel := PanelContainer.new()
-	left_panel.custom_minimum_size = Vector2(290, 0)
+	left_panel.custom_minimum_size = Vector2(295, 0)
 	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_panel.add_theme_stylebox_override("panel", _panel_style())
 	mid_hbox.add_child(left_panel)
@@ -152,11 +204,11 @@ func _build_ui() -> void:
 	var left_create_btn := Button.new()
 	left_create_btn.text = "+ NEW CHARACTER"
 	EtheriaAuthTheme.style_secondary_button(left_create_btn)
-	left_create_btn.custom_minimum_size = Vector2(0, 42)
+	left_create_btn.custom_minimum_size = Vector2(0, 40)
 	left_create_btn.pressed.connect(_on_create_pressed)
 	left_vbox.add_child(left_create_btn)
 
-	# CENTER: Transparent spacer over 3D preview + rotation controls
+	# CENTER: Showcase Spacer + Rotation Controls
 	var center_col := VBoxContainer.new()
 	center_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -177,19 +229,25 @@ func _build_ui() -> void:
 	rot_left.text = "<  ROTATE"
 	EtheriaAuthTheme.style_secondary_button(rot_left)
 	rot_left.custom_minimum_size = Vector2(115, 34)
-	rot_left.pressed.connect(func() -> void: _preview.rotate_by(deg_to_rad(-35.0)))
+	rot_left.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_preview.rotate_by(deg_to_rad(-35.0))
+	)
 	rot_row.add_child(rot_left)
 
 	var rot_right := Button.new()
 	rot_right.text = "ROTATE  >"
 	EtheriaAuthTheme.style_secondary_button(rot_right)
 	rot_right.custom_minimum_size = Vector2(115, 34)
-	rot_right.pressed.connect(func() -> void: _preview.rotate_by(deg_to_rad(35.0)))
+	rot_right.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_preview.rotate_by(deg_to_rad(35.0))
+	)
 	rot_row.add_child(rot_right)
 
-	# RIGHT: Character Details & Stats
+	# RIGHT: Character Information Panel (only real backend fields)
 	var right_panel := PanelContainer.new()
-	right_panel.custom_minimum_size = Vector2(290, 0)
+	right_panel.custom_minimum_size = Vector2(300, 0)
 	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_panel.add_theme_stylebox_override("panel", _panel_style())
 	mid_hbox.add_child(right_panel)
@@ -216,13 +274,24 @@ func _build_ui() -> void:
 	_char_meta_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
 	right_vbox.add_child(_char_meta_label)
 
-	right_vbox.add_child(EtheriaAuthTheme.make_gold_divider("ATTRIBUTES"))
+	right_vbox.add_child(EtheriaAuthTheme.make_gold_divider("CHARACTER INFO"))
 
-	_stats_grid = GridContainer.new()
-	_stats_grid.columns = 2
-	_stats_grid.add_theme_constant_override("h_separation", 14)
-	_stats_grid.add_theme_constant_override("v_separation", 6)
-	right_vbox.add_child(_stats_grid)
+	_info_grid = GridContainer.new()
+	_info_grid.columns = 2
+	_info_grid.add_theme_constant_override("h_separation", 12)
+	_info_grid.add_theme_constant_override("v_separation", 5)
+	right_vbox.add_child(_info_grid)
+
+	right_vbox.add_child(EtheriaAuthTheme.make_gold_divider("LOADOUT"))
+
+	_equip_label = Label.new()
+	_equip_label.text = ""
+	_equip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_equip_label.add_theme_font_override("font", f_body)
+	_equip_label.add_theme_font_size_override("font_size", 14)
+	_equip_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
+	right_vbox.add_child(_equip_label)
 
 	var right_spacer := Control.new()
 	right_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -270,7 +339,81 @@ func _build_ui() -> void:
 	_enter_button.pressed.connect(_on_enter_world_pressed)
 	bot_row.add_child(_enter_button)
 
+	_build_audio_drawer()
 	_build_delete_modal()
+
+
+func _build_audio_drawer() -> void:
+	_audio_drawer = PanelContainer.new()
+	_audio_drawer.visible = false
+	_audio_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_audio_drawer.offset_left = -310.0
+	_audio_drawer.offset_top = 64.0
+	_audio_drawer.offset_right = -24.0
+	_audio_drawer.offset_bottom = 250.0
+	_audio_drawer.add_theme_stylebox_override("panel", _panel_style())
+	_root.add_child(_audio_drawer)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_audio_drawer.add_child(box)
+
+	var f_title := EtheriaAuthTheme.font_title()
+	var t := Label.new()
+	t.text = "AUDIO SETTINGS"
+	if f_title != null:
+		t.add_theme_font_override("font", f_title)
+	t.add_theme_font_size_override("font_size", 13)
+	t.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
+	box.add_child(t)
+
+	box.add_child(EtheriaAuthTheme.make_field_label("MUSIC VOLUME"))
+	_music_slider = HSlider.new()
+	_music_slider.min_value = 0.0
+	_music_slider.max_value = 1.0
+	_music_slider.step = 0.05
+	_music_slider.value_changed.connect(func(v: float) -> void:
+		if _audio != null:
+			_audio.set_music_volume(v)
+	)
+	box.add_child(_music_slider)
+
+	box.add_child(EtheriaAuthTheme.make_field_label("SFX VOLUME"))
+	_sfx_slider = HSlider.new()
+	_sfx_slider.min_value = 0.0
+	_sfx_slider.max_value = 1.0
+	_sfx_slider.step = 0.05
+	_sfx_slider.value_changed.connect(func(v: float) -> void:
+		if _audio != null:
+			_audio.set_sfx_volume(v)
+	)
+	box.add_child(_sfx_slider)
+
+	_mute_check = CheckBox.new()
+	_mute_check.text = "Mute All Audio"
+	EtheriaAuthTheme.style_checkbox(_mute_check)
+	_mute_check.toggled.connect(func(b: bool) -> void:
+		if _audio != null:
+			_audio.set_muted(b)
+	)
+	box.add_child(_mute_check)
+
+
+func _sync_audio_controls() -> void:
+	if _audio == null:
+		return
+	if _music_slider != null:
+		_music_slider.set_value_no_signal(float(_audio.get("music_volume")))
+	if _sfx_slider != null:
+		_sfx_slider.set_value_no_signal(float(_audio.get("sfx_volume")))
+	if _mute_check != null:
+		_mute_check.set_pressed_no_signal(bool(_audio.get("muted")))
+
+
+func _toggle_audio_drawer() -> void:
+	_play_sfx("click")
+	if _audio_drawer != null:
+		_audio_drawer.visible = not _audio_drawer.visible
 
 
 func _build_delete_modal() -> void:
@@ -327,7 +470,10 @@ func _build_delete_modal() -> void:
 	cancel_btn.text = "CANCEL"
 	EtheriaAuthTheme.style_secondary_button(cancel_btn)
 	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cancel_btn.pressed.connect(func() -> void: _delete_modal.visible = false)
+	cancel_btn.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_delete_modal.visible = false
+	)
 	row.add_child(cancel_btn)
 
 	var confirm_btn := Button.new()
@@ -340,11 +486,11 @@ func _build_delete_modal() -> void:
 
 func _panel_style() -> StyleBoxFlat:
 	var sb := EtheriaAuthTheme.make_glass_panel_style()
-	sb.bg_color = Color(0.045, 0.062, 0.125, 0.86)
+	sb.bg_color = Color(0.045, 0.062, 0.125, 0.88)
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
 	return sb
 
 
@@ -354,8 +500,8 @@ func _format_realm_header() -> String:
 		var uname := str(_gateway.get("username"))
 		var rname := str(reg.get("server_name", "Local Development"))
 		if not uname.is_empty():
-			return "Account: %s  •  Realm: %s" % [uname, rname]
-	return "Realm: Local Development"
+			return "%s  •  %s" % [uname, rname]
+	return "Local Development"
 
 
 func _connect_gateway() -> void:
@@ -399,7 +545,7 @@ func _on_characters_listed(success: bool, chars: Array, max_slots: int, err: Str
 		EtheriaAuthTheme.set_status_banner(_status_banner, "No characters yet. Click CREATE CHARACTER to forge your first hero.", "info")
 	else:
 		(_status_banner["panel"] as PanelContainer).visible = false
-		_select_character(0)
+		_select_character(0, true)
 
 
 func _render_roster() -> void:
@@ -413,25 +559,61 @@ func _render_roster() -> void:
 	for i in _max_slots:
 		var panel := PanelContainer.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var has_char := i < _characters.size()
 		if has_char:
-			panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			panel.gui_input.connect(func(ev: InputEvent) -> void:
 				if ev is InputEventMouseButton:
 					var mb := ev as InputEventMouseButton
 					if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 						_select_character(i)
 			)
+		else:
+			panel.gui_input.connect(func(ev: InputEvent) -> void:
+				if ev is InputEventMouseButton:
+					var mb := ev as InputEventMouseButton
+					if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+						_on_create_pressed()
+			)
 		_roster_vbox.add_child(panel)
 		_slot_buttons.append(panel)
 
-		var vbox := VBoxContainer.new()
-		vbox.add_theme_constant_override("separation", 2)
-		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		panel.add_child(vbox)
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 10)
+		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(hbox)
 
 		if has_char:
 			var ch := _characters[i]
+			var cid := str(ch.get("class_id", "warrior")).to_lower()
+			var crest: Dictionary = CLASS_CRESTS.get(cid, CLASS_CRESTS["warrior"])
+			var badge := PanelContainer.new()
+			badge.custom_minimum_size = Vector2(40, 34)
+			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var b_sb := StyleBoxFlat.new()
+			b_sb.bg_color = Color(0.06, 0.09, 0.17, 1.0)
+			b_sb.border_color = crest.get("color", EtheriaAuthTheme.COL_GOLD) as Color
+			b_sb.set_border_width_all(1)
+			b_sb.set_corner_radius_all(5)
+			badge.add_theme_stylebox_override("panel", b_sb)
+			hbox.add_child(badge)
+
+			var code_lbl := Label.new()
+			code_lbl.text = str(crest.get("code", "ADV"))
+			code_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			code_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			if f_title != null:
+				code_lbl.add_theme_font_override("font", f_title)
+			code_lbl.add_theme_font_size_override("font_size", 11)
+			code_lbl.add_theme_color_override("font_color", crest.get("color", EtheriaAuthTheme.COL_GOLD) as Color)
+			badge.add_child(code_lbl)
+
+			var vbox := VBoxContainer.new()
+			vbox.add_theme_constant_override("separation", 1)
+			vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hbox.add_child(vbox)
+
 			var name_lbl := Label.new()
 			name_lbl.text = str(ch.get("name", "Adventurer"))
 			if f_title != null:
@@ -441,7 +623,7 @@ func _render_roster() -> void:
 			vbox.add_child(name_lbl)
 
 			var sub_lbl := Label.new()
-			sub_lbl.text = "Lv. %d  %s" % [int(ch.get("level", 1)), str(ch.get("class_name", ch.get("class_id", "")))]
+			sub_lbl.text = "Lv. %d  •  %s" % [int(ch.get("level", 1)), str(ch.get("class_name", cid))]
 			if f_body != null:
 				sub_lbl.add_theme_font_override("font", f_body)
 			sub_lbl.add_theme_font_size_override("font_size", 13)
@@ -449,15 +631,17 @@ func _render_roster() -> void:
 			vbox.add_child(sub_lbl)
 		else:
 			var empty_lbl := Label.new()
-			empty_lbl.text = "Empty Slot %d" % (i + 1)
+			empty_lbl.text = "+  Empty Slot %d  (Create)" % (i + 1)
 			if f_body != null:
 				empty_lbl.add_theme_font_override("font", f_body)
 			empty_lbl.add_theme_font_size_override("font_size", 13)
-			empty_lbl.add_theme_color_override("font_color", Color(0.45, 0.50, 0.62, 0.7))
-			vbox.add_child(empty_lbl)
+			empty_lbl.add_theme_color_override("font_color", Color(0.50, 0.56, 0.68, 0.72))
+			hbox.add_child(empty_lbl)
 
 
-func _select_character(idx: int) -> void:
+func _select_character(idx: int, silent: bool = false) -> void:
+	if not silent and idx >= 0 and idx != _selected_index:
+		_play_sfx("select")
 	_selected_index = idx
 	for i in _slot_buttons.size():
 		var is_sel := i == _selected_index and i < _characters.size()
@@ -472,12 +656,13 @@ func _select_character(idx: int) -> void:
 		sb.content_margin_bottom = 8
 		_slot_buttons[i].add_theme_stylebox_override("panel", sb)
 
-	for c in _stats_grid.get_children():
+	for c in _info_grid.get_children():
 		c.queue_free()
 
 	if _selected_index < 0 or _selected_index >= _characters.size():
 		_char_name_label.text = "No Character Selected"
 		_char_meta_label.text = "Create an adventurer to enter Etheria"
+		_equip_label.text = "None"
 		_dates_label.text = ""
 		_preview.clear_character()
 		_enter_button.disabled = true
@@ -486,35 +671,46 @@ func _select_character(idx: int) -> void:
 
 	var ch := _characters[_selected_index]
 	_char_name_label.text = str(ch.get("name", ""))
-	_char_meta_label.text = "Lv. %d  %s  •  %s" % [
-		int(ch.get("level", 1)),
-		str(ch.get("class_name", "")),
-		str(ch.get("role", "")),
+	_char_meta_label.text = "%s  •  %s" % [str(ch.get("class_name", "")), str(ch.get("role", ""))]
+
+	var region_str := str(ch.get("current_region", "ph-mnl")).to_upper()
+	var info_pairs := [
+		["Level", "Lv. %d" % int(ch.get("level", 1))],
+		["Experience", "%d EXP" % int(ch.get("experience", 0))],
+		["Region", region_str],
+		["Location", "Dawn Spire Sanctuary"],
 	]
-
-	var stats: Dictionary = ch.get("base_stats", {}) if ch.get("base_stats") is Dictionary else {}
 	var f_body := EtheriaAuthTheme.font_body()
-	for k in ["hp", "sp", "str", "agi", "vit", "int", "dex"]:
-		var key_lbl := Label.new()
-		key_lbl.text = k.to_upper()
+	for pair in info_pairs:
+		var kl := Label.new()
+		kl.text = str(pair[0])
 		if f_body != null:
-			key_lbl.add_theme_font_override("font", f_body)
-		key_lbl.add_theme_font_size_override("font_size", 14)
-		key_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_MUTED)
-		_stats_grid.add_child(key_lbl)
+			kl.add_theme_font_override("font", f_body)
+		kl.add_theme_font_size_override("font_size", 14)
+		kl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_MUTED)
+		_info_grid.add_child(kl)
 
-		var val_lbl := Label.new()
-		val_lbl.text = str(int(stats.get(k, 0)))
+		var vl := Label.new()
+		vl.text = str(pair[1])
 		if f_body != null:
-			val_lbl.add_theme_font_override("font", f_body)
-		val_lbl.add_theme_font_size_override("font_size", 14)
-		val_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
-		_stats_grid.add_child(val_lbl)
-
-	var created := str(ch.get("created_at", "")).left(10)
-	_dates_label.text = "Created: %s\nRegion: %s" % [created, str(ch.get("current_region", "ph-mnl")).to_upper()]
+			vl.add_theme_font_override("font", f_body)
+		vl.add_theme_font_size_override("font_size", 14)
+		vl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+		_info_grid.add_child(vl)
 
 	var app: Dictionary = ch.get("appearance", {}) if ch.get("appearance") is Dictionary else {}
+	_equip_label.text = "Style: %s\nWeapon: %s\nTint: %s\nHeadgear: %s  •  Cape: %s" % [
+		str(app.get("model_variant", "knight")).capitalize(),
+		str(app.get("weapon_style", "sword_shield")).replace("_", " ").capitalize(),
+		str(app.get("outfit_tint", "default")).capitalize(),
+		"Shown" if bool(app.get("show_headgear", true)) else "Hidden",
+		"Shown" if bool(app.get("show_cape", true)) else "Hidden",
+	]
+
+	var created := str(ch.get("created_at", "")).left(10)
+	var last_played := str(ch.get("last_played_at", "")) if ch.get("last_played_at") != null else ""
+	_dates_label.text = "Created: %s" % created + ("\nLast Played: %s" % last_played.left(10) if not last_played.is_empty() else "")
+
 	_preview.show_character(str(ch.get("class_id", "warrior")), app)
 	_enter_button.disabled = false
 	_delete_button.disabled = false
@@ -524,6 +720,7 @@ func _select_character(idx: int) -> void:
 func _on_create_pressed() -> void:
 	if _busy:
 		return
+	_play_sfx("click")
 	if _characters.size() >= _max_slots:
 		EtheriaAuthTheme.set_status_banner(_status_banner, "Maximum %d characters reached." % _max_slots, "warn")
 		return
@@ -533,6 +730,7 @@ func _on_create_pressed() -> void:
 func _on_delete_pressed() -> void:
 	if _busy or _selected_index < 0 or _selected_index >= _characters.size():
 		return
+	_play_sfx("click")
 	var ch := _characters[_selected_index]
 	_delete_prompt_label.text = "Permanently delete '%s' (Lv. %d %s)? This cannot be undone." % [
 		str(ch.get("name", "")),
@@ -546,6 +744,7 @@ func _confirm_delete() -> void:
 	_delete_modal.visible = false
 	if _selected_index < 0 or _selected_index >= _characters.size() or _gateway == null:
 		return
+	_play_sfx("delete")
 	var char_id := int(_characters[_selected_index].get("id", 0))
 	_set_busy(true)
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Deleting character...", "info")
@@ -564,6 +763,7 @@ func _on_character_deleted(success: bool, _deleted_id: int, err: String) -> void
 func _on_enter_world_pressed() -> void:
 	if _busy or _selected_index < 0 or _selected_index >= _characters.size() or _gateway == null:
 		return
+	_play_sfx("enter_world")
 	var ch := _characters[_selected_index]
 	var char_id := int(ch.get("id", 0))
 	_set_busy(true)
@@ -585,7 +785,9 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 			OS.set_environment("ETHERIA_CONNECT", "1")
 		OS.set_environment("ETHERIA_PLAYER_NAME", str(handoff_data.get("name", "Adventurer")))
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Entering world as %s..." % str(handoff_data.get("name", "")), "success")
-	await get_tree().create_timer(0.45).timeout
+	if _audio != null:
+		_audio.fade_out_music(0.55)
+	await get_tree().create_timer(0.50).timeout
 	if is_inside_tree():
 		_transition_to(MAIN_SCENE_PATH)
 
@@ -593,9 +795,17 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 func _on_sign_out_pressed() -> void:
 	if _busy:
 		return
+	_play_sfx("click")
+	if _audio != null:
+		_audio.fade_out_music(0.35)
 	if _gateway != null and _gateway.is_authenticated():
 		_gateway.logout()
 	_transition_to(LOGIN_SCENE_PATH)
+
+
+func _play_sfx(sfx_id: String) -> void:
+	if _audio != null:
+		_audio.play_sfx(sfx_id)
 
 
 func _set_busy(busy: bool) -> void:
@@ -613,7 +823,7 @@ func _fade_in() -> void:
 		return
 	_root.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_property(_root, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_root, "modulate:a", 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _transition_to(scene_path: String) -> void:

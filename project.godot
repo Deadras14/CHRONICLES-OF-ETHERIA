@@ -21,6 +21,7 @@ boot_splash/show_image=false
 
 NetworkManager="*res://scripts/networking/network_manager.gd"
 AuthGateway="*res://scripts/authentication/auth_gateway.gd"
+AudioManager="*res://scripts/audio/audio_manager.gd"
 
 [display]
 
