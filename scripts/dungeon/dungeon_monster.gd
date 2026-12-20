@@ -13,6 +13,12 @@ const MONSTER_SCENES := {
 	"skeleton": "res://extracted_assets/FBX/Skeleton.fbx",
 	"bat": "res://extracted_assets/FBX/Bat.fbx",
 	"dragon": "res://extracted_assets/FBX/Dragon.fbx",
+	"rat": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Rat.fbx",
+	"frog": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Frog.fbx",
+	"snake": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Snake.fbx",
+	"snake_angry": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Snake_angry.fbx",
+	"spider": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Spider.fbx",
+	"wasp": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Wasp.fbx",
 }
 
 const ANIM_MAP := {
@@ -20,6 +26,12 @@ const ANIM_MAP := {
 	"skeleton": {"idle": "SkeletonArmature|Skeleton_Idle", "move": "SkeletonArmature|Skeleton_Running", "attack": "SkeletonArmature|Skeleton_Attack", "death": "SkeletonArmature|Skeleton_Death"},
 	"bat": {"idle": "BatArmature|Bat_Flying", "move": "BatArmature|Bat_Flying", "attack": "BatArmature|Bat_Attack", "hit": "BatArmature|Bat_Hit", "death": "BatArmature|Bat_Death"},
 	"dragon": {"idle": "DragonArmature|Dragon_Flying", "move": "DragonArmature|Dragon_Flying", "attack": "DragonArmature|Dragon_Attack", "attack2": "DragonArmature|Dragon_Attack2", "hit": "DragonArmature|Dragon_Hit", "death": "DragonArmature|Dragon_Death"},
+	"rat": {"idle": "Armature|Rat_Idle", "move": "Armature|Rat_Walk", "attack": "Armature|Rat_Attack", "death": "Armature|Rat_Death"},
+	"frog": {"idle": "Armature|Frog_Idle", "move": "Armature|Frog_Jump", "attack": "Armature|Frog_Attack", "death": "Armature|Frog_Death"},
+	"snake": {"idle": "SnakeArmature|Snake_Idle", "move": "SnakeArmature|Snake_Walk", "attack": "SnakeArmature|Snake_Attack"},
+	"snake_angry": {"idle": "SnakeArmature|Snake_Idle", "move": "SnakeArmature|Snake_Walk", "attack": "SnakeArmature|Snake_Attack"},
+	"spider": {"idle": "HumanArmature|Spider_Idle", "move": "HumanArmature|Spider_Walk", "attack": "HumanArmature|Spider_Attack", "death": "HumanArmature|Spider_Death"},
+	"wasp": {"idle": "Armature|Wasp_Flying", "move": "Armature|Wasp_Flying", "attack": "Armature|Wasp_Attack", "death": "Armature|Wasp_Death"},
 }
 
 @export var monster_type: String = "slime"
@@ -99,6 +111,8 @@ func _build_collision_and_visuals() -> void:
 				_model.scale = Vector3.ONE * scl
 				if monster_type == "bat":
 					_model.position.y = 1.45
+				elif monster_type == "wasp":
+					_model.position.y = 1.15
 				elif monster_type == "dragon":
 					_model.position.y = 0.65
 				add_child(_model)
@@ -135,9 +149,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_atk_timer = maxf(_atk_timer - delta, 0.0)
 
-	if monster_type == "bat" and _model != null:
+	if (monster_type == "bat" or monster_type == "wasp") and _model != null:
 		_patrol_phase += delta * 2.5
-		_model.position.y = 1.45 + sin(_patrol_phase) * 0.22
+		_model.position.y = (1.45 if monster_type == "bat" else 1.15) + sin(_patrol_phase) * 0.22
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		return

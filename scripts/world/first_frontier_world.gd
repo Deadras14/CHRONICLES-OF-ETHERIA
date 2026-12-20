@@ -206,6 +206,19 @@ func _build_gathering_nodes() -> void:
 	portal.add_child(lbl)
 	add_child(portal)
 
+	# Outdoor Frontier Monsters (Easy Animated Enemy Pack by Quaternius)
+	var outdoor_spawns := [
+		{"type": "rat", "name": "Frontier Rat", "hp": 60, "atk": 5, "speed": 2.8, "pos": Vector3(-24.0, 0.0, -8.0)},
+		{"type": "frog", "name": "Riverbank Frog", "hp": 65, "atk": 6, "speed": 2.5, "pos": Vector3(14.0, 0.0, -34.0)},
+		{"type": "snake", "name": "Grassland Viper", "hp": 75, "atk": 8, "speed": 2.9, "pos": Vector3(24.0, 0.0, -10.0)},
+		{"type": "spider", "name": "Frontier Spider", "hp": 90, "atk": 10, "speed": 3.1, "pos": Vector3(-30.0, 0.0, 18.0)},
+		{"type": "wasp", "name": "Giant Hornet", "hp": 80, "atk": 9, "speed": 3.4, "pos": Vector3(26.0, 0.0, 16.0)},
+	]
+	for cfg in outdoor_spawns:
+		var om := DungeonMonster.new()
+		om.configure(cfg)
+		add_child(om)
+
 
 func get_gathering_node(node_id: String) -> GatheringNode:
 	return _gathering_nodes.get(node_id, null) as GatheringNode

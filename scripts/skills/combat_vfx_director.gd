@@ -9,6 +9,7 @@ const SHADER_WAVE := "res://assets/shaders/combat_energy_wave.gdshader"
 const SHADER_RUNE := "res://assets/shaders/combat_rune_circle.gdshader"
 const SHADER_PROJ := "res://assets/shaders/combat_projectile_core.gdshader"
 const NOISE_TEX := "res://addons/reeboo_vfx/textures/noise_soft.png"
+const REEBOO_BUFF_GAIN := "res://addons/reeboo_vfx/status_effects/buff_gain.tscn"
 
 static var _s_wave: Shader
 static var _s_rune: Shader
@@ -123,6 +124,11 @@ static func play_skill(
 			_spawn_rune_circle(parent, caster_origin, Color(1.0, 0.88, 0.38), Color(1.0, 0.98, 0.82), 3.0, 1.25, 0.0)
 			_spawn_shockwave_ring(parent, caster_origin, Color(1.0, 0.90, 0.45), 3.0, 0.65, 0.08)
 			_spawn_rising_motes(parent, caster_origin, Color(1.0, 0.92, 0.52), 20, 1.15)
+			if ResourceLoader.exists(REEBOO_BUFF_GAIN):
+				var bg := (load(REEBOO_BUFF_GAIN) as PackedScene).instantiate() as Node3D
+				if bg != null:
+					bg.position = caster_origin
+					parent.add_child(bg)
 
 
 static func _ensure_resources() -> void:
