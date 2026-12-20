@@ -168,11 +168,9 @@ static func get_preferred_variant_for_gender(class_id: String, gender: String) -
 	var is_fem := gender.strip_edges().to_lower() == "female"
 	match cid:
 		"warrior":
-			return "barbarian" if is_fem else "knight"
-		"archer":
+			return "knight"
+		"archer", "thief":
 			return "rogue" if is_fem else "rogue_hooded"
-		"thief":
-			return "rogue_hooded" if is_fem else "rogue"
 		_:
 			return str(get_class_def(cid).get("default_appearance", {}).get("model_variant", "mage"))
 

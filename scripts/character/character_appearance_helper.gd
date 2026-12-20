@@ -36,6 +36,7 @@ static func apply_to_player(player: PlayerController, char_data: Dictionary) -> 
 				visual.set("_initialized", false)
 				visual.setup()
 				_apply_customization(new_model, class_id, app, cdef.get("default_appearance", {}))
+				CharacterModelRegistry.apply_modular_head_if_needed(new_model, resolved)
 				_polish_character_materials(new_model, class_id)
 
 	player.set_character_identity(

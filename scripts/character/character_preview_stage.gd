@@ -196,6 +196,7 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 			anim_player.play("Idle")
 
 	_apply_appearance(class_id, appearance, default_app)
+	CharacterModelRegistry.apply_modular_head_if_needed(_current_model, resolved)
 	var eq_items: Dictionary = {}
 	var app_eq: Variant = appearance.get("equipped_items", null)
 	if app_eq is Dictionary and not (app_eq as Dictionary).is_empty():
