@@ -552,6 +552,11 @@ func _die() -> void:
 	ai_state = "DEATH"
 	_alive = false
 	set_physics_process(false)
+	remove_from_group("practice_targets")
+	remove_from_group("dungeon_monsters")
+	for c in get_children():
+		if c is CollisionShape3D:
+			(c as CollisionShape3D).disabled = true
 	_play_anim("death", false)
 	_play_monster_sfx("death", false)
 	died.emit(self)

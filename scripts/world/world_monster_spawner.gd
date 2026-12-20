@@ -84,6 +84,8 @@ func _spawn_slot(sdef: Dictionary, is_respawn: bool = false) -> void:
 	var pos: Vector3 = sdef["pos"]
 	if Vector2(pos.x, pos.z).length() < 18.0:
 		pos = pos.normalized() * 19.0
+	if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(pos) < 1.8:
+		pos += Vector3(2.2, 0.0, 2.2)
 	var cfg := MonsterCatalog.get_scaled_config(str(sdef["monster_id"]), pos, slot_id, float(sdef.get("respawn", -1.0)))
 	var m := DungeonMonster.new()
 	m.configure(cfg)
@@ -146,7 +148,7 @@ func spawn_world_boss() -> DungeonMonster:
 				elig.append(int(cid))
 		world_boss_defeated.emit(_boss_run_id, elig)
 		_world_boss = null
-		_boss_respawn = 90.0
+		_boss_respawn = float(bcfg.get("respawn", 900.0))
 	)
 	_world_boss = boss
 	world_boss_spawned.emit(boss, _boss_run_id)
