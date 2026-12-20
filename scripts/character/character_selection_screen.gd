@@ -18,7 +18,9 @@ const CLASS_CRESTS := {
 }
 
 var _root: Control
+var _ui_margin: MarginContainer
 var _preview: CharacterPreviewStage
+var _initial_reveal_done: bool = false
 var _roster_vbox: VBoxContainer
 var _slot_buttons: Array[PanelContainer] = []
 var _realm_label: Label
@@ -83,6 +85,8 @@ func _build_ui() -> void:
 	_root.add_child(_preview)
 
 	var margin := MarginContainer.new()
+	_ui_margin = margin
+	margin.modulate.a = 0.0
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_theme_constant_override("margin_left", 24)
@@ -592,10 +596,31 @@ func _on_characters_listed(success: bool, chars: Array, max_slots: int, err: Str
 	_render_roster()
 	if _characters.is_empty():
 		_select_character(-1)
+		_reveal_lobby_ui()
 		EtheriaAuthTheme.set_status_banner(_status_banner, "No characters yet. Click CREATE CHARACTER to forge your first hero.", "info")
 	else:
 		(_status_banner["panel"] as PanelContainer).visible = false
-		_select_character(0, true)
+		var target_idx := _resolve_initial_character_index()
+		_select_character(target_idx, true)
+		_reveal_lobby_ui()
+
+
+func _resolve_initial_character_index() -> int:
+	if _gateway != null and _gateway.get("selected_character") is Dictionary:
+		var sel: Dictionary = _gateway.get("selected_character")
+		var sel_id := int(sel.get("id", 0))
+		if sel_id > 0:
+			for i in _characters.size():
+				if int(_characters[i].get("id", 0)) == sel_id:
+					return i
+	return 0
+
+
+func _reveal_lobby_ui() -> void:
+	if _ui_margin == null or _ui_margin.modulate.a >= 0.99:
+		return
+	var tw := create_tween()
+	tw.tween_property(_ui_margin, "modulate:a", 1.0, 0.50).set_delay(0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _render_roster() -> void:
@@ -763,7 +788,11 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	_dates_label.text = "Created: %s" % created + ("\nLast Played: %s" % last_played.left(10) if not last_played.is_empty() else "")
 
 	var class_id := str(ch.get("class_id", "warrior"))
-	_preview.play_class_selection(class_id, app, true)
+	if not _initial_reveal_done:
+		_initial_reveal_done = true
+		_preview.play_character_reveal(class_id, app)
+	else:
+		_preview.play_class_selection(class_id, app, true)
 	if not silent and _audio != null:
 		_audio.play_class_sfx(class_id)
 	_populate_skill_showcase(class_id)

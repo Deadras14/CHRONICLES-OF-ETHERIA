@@ -5,7 +5,7 @@ const AuthWorldBackdrop := preload("res://scripts/ui/login/auth_world_backdrop.g
 const RegionCatalog := preload("res://scripts/ui/login/region_catalog.gd")
 
 const LOGIN_SCENE_PATH := "res://scenes/ui/login/login_screen.tscn"
-const CHARACTER_SELECT_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"
+const CHARACTER_SELECT_SCENE_PATH := "res://scenes/ui/loading/cinematic_loading_screen.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 const GAME_VERSION := "v0.1.0-alpha"
 

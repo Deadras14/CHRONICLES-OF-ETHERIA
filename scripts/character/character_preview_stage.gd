@@ -242,6 +242,27 @@ func clear_effect() -> void:
 	_active_effect = null
 
 
+func play_character_reveal(class_id: String, appearance: Dictionary) -> void:
+	show_character(class_id, appearance)
+	_cam_pullback = 1.35
+	_target_yaw = IDLE_REST_YAW
+	_idle_return_delay = 3.5
+	if _character_pivot != null:
+		_character_pivot.rotation.y = IDLE_REST_YAW
+	clear_effect()
+	_spawn_class_effect(class_id)
+	_attach_weapon_glint(class_id)
+	var ap := _current_model.get_node_or_null("AnimationPlayer") as AnimationPlayer if _current_model != null else null
+	if ap != null and ap.has_animation("Cheer"):
+		var anim := ap.get_animation("Cheer")
+		var dur := 1.25
+		if anim != null:
+			anim.loop_mode = Animation.LOOP_NONE
+			dur = clampf(anim.length, 0.8, 1.5)
+		ap.play("Cheer", 0.16)
+		_schedule_idle_return(dur)
+
+
 func play_class_selection(class_id: String, appearance: Dictionary, play_showcase: bool = true) -> void:
 	show_character(class_id, appearance)
 	_cam_pullback = 0.25
