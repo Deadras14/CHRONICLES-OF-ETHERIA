@@ -5,6 +5,9 @@ extends CharacterBody3D
 ## Implements is_alive() and take_damage() so SkillController works seamlessly.
 
 signal hp_changed(current_hp: int, max_hp: int)
+signal mp_changed(current_mp: int, max_mp: int)
+signal skill_used(skill_name: String, monster: DungeonMonster)
+signal buff_changed(buff_name: String)
 signal died(monster: DungeonMonster)
 signal dealt_damage(amount: int, source_name: String)
 signal boss_phase_changed(new_phase: int, phase_title: String)
@@ -36,28 +39,49 @@ const ANIM_MAP := {
 	"wasp": {"idle": "Armature|Wasp_Flying", "move": "Armature|Wasp_Flying", "attack": "Armature|Wasp_Attack", "death": "Armature|Wasp_Death"},
 }
 
+@export var monster_id: String = "tiny_slime"
 @export var monster_type: String = "slime"
 @export var target_name: String = "Dungeon Slime"
+@export var monster_level: int = 1
+@export var classification: String = "normal"
+@export var ai_personality: String = "aggressive"
+@export var zone_id: String = "beginner_meadow"
 @export var encounter_stage: int = 1
 @export var is_elite: bool = false
 @export var is_boss: bool = false
 @export var max_hp: int = 90
+@export var max_mp: int = 40
 @export var attack_damage: int = 8
+@export var phys_def: int = 2
+@export var magic_atk: int = 6
+@export var magic_def: int = 2
+@export var xp_reward: int = 24
+@export var gold_reward: int = 8
 @export var move_speed: float = 2.6
 @export var aggro_range: float = 11.0
 @export var attack_range: float = 2.2
 @export var attack_cooldown: float = 1.8
 
 var current_hp: int = 90
+var current_mp: int = 40
+var ai_state: String = "IDLE"
 var _alive: bool = true
 var _spawn_pos: Vector3 = Vector3.ZERO
 var _model: Node3D
 var _anim: AnimationPlayer
 var _hp_bar_mesh: MeshInstance3D
+var _mp_bar_mesh: MeshInstance3D
 var _name_label: Label3D
 var _player_ref: Node3D
 var _atk_timer: float = 0.0
 var _patrol_phase: float = 0.0
+var _mp_regen_accum: float = 0.0
+var _skill_ids: Array = []
+var _skill_cooldowns: Dictionary = {}
+var _active_buff: String = ""
+var _buff_timer: float = 0.0
+var _custom_tint: Color = Color(0.92, 0.95, 1.0)
+var _has_custom_tint: bool = false
 var _boss_pattern_idx: int = 0
 var _boss_phase: int = 1
 var _telegraph_active: bool = false
@@ -66,19 +90,36 @@ var _base_cooldown: float = 1.8
 
 
 func configure(cfg: Dictionary) -> void:
+	monster_id = str(cfg.get("monster_id", cfg.get("type", "slime"))).to_lower()
 	monster_type = str(cfg.get("type", "slime")).to_lower()
 	target_name = str(cfg.get("name", monster_type.capitalize()))
+	monster_level = maxi(int(cfg.get("level", 1)), 1)
+	classification = str(cfg.get("classification", "boss" if bool(cfg.get("boss", false)) else ("elite" if bool(cfg.get("elite", false)) else "normal")))
+	ai_personality = str(cfg.get("personality", "boss" if bool(cfg.get("boss", false)) else "aggressive"))
+	zone_id = str(cfg.get("zone", "beginner_meadow"))
 	encounter_stage = int(cfg.get("stage", 1))
-	is_elite = bool(cfg.get("elite", false))
-	is_boss = bool(cfg.get("boss", false))
+	is_elite = bool(cfg.get("elite", classification == "elite"))
+	is_boss = bool(cfg.get("boss", classification == "boss"))
 	max_hp = int(cfg.get("hp", 90))
 	current_hp = max_hp
+	max_mp = maxi(int(cfg.get("mp", 40 + monster_level * 8)), 10)
+	current_mp = max_mp
 	attack_damage = int(cfg.get("atk", 8))
+	phys_def = int(cfg.get("def", 2))
+	magic_atk = int(cfg.get("matk", attack_damage))
+	magic_def = int(cfg.get("mdef", 2))
+	xp_reward = int(cfg.get("xp_reward", 24 + monster_level * 14))
+	gold_reward = int(cfg.get("gold_reward", 8 + monster_level * 4))
 	move_speed = float(cfg.get("speed", 2.6))
 	_base_speed = move_speed
 	_base_cooldown = attack_cooldown
 	aggro_range = float(cfg.get("aggro", 14.0 if is_boss else 10.5))
 	attack_range = float(cfg.get("range", 4.2 if is_boss else 2.2))
+	if cfg.has("skills") and cfg["skills"] is Array:
+		_skill_ids = (cfg["skills"] as Array).duplicate()
+	if cfg.has("tint") and cfg["tint"] is Color:
+		_custom_tint = cfg["tint"]
+		_has_custom_tint = true
 	position = cfg.get("pos", Vector3.ZERO)
 	_spawn_pos = position
 
@@ -87,6 +128,7 @@ func _ready() -> void:
 	add_to_group("practice_targets")
 	add_to_group("dungeon_monsters")
 	current_hp = max_hp
+	current_mp = max_mp
 	_patrol_phase = randf() * TAU
 	_build_collision_and_visuals()
 
@@ -126,18 +168,60 @@ func _build_collision_and_visuals() -> void:
 				_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 				if is_elite or is_boss:
 					_apply_tint(Color(1.0, 0.25, 0.15) if is_boss else Color(1.0, 0.72, 0.22))
+				elif _has_custom_tint:
+					_apply_tint(_custom_tint, 0.12)
 				else:
 					_apply_tint(Color(0.92, 0.95, 1.0), 0.0)
 				_play_anim("idle", true)
 
+	var bar_y := 4.4 if is_boss else (2.7 if monster_type == "bat" else 2.2)
 	_name_label = Label3D.new()
-	_name_label.text = target_name
-	_name_label.position = Vector3(0.0, 4.4 if is_boss else (2.7 if monster_type == "bat" else 2.2), 0.0)
+	var prefix := "[Boss] " if is_boss else ("[Elite] " if is_elite else ("[Rare] " if classification == "rare" else ""))
+	_name_label.text = "%sLv.%d %s" % [prefix, monster_level, target_name]
+	_name_label.position = Vector3(0.0, bar_y + 0.24, 0.0)
 	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_name_label.font_size = 34 if is_boss else 24
+	_name_label.font_size = 32 if is_boss else 22
 	_name_label.outline_size = 6
-	_name_label.modulate = Color(1.0, 0.35, 0.22) if is_boss else (Color(1.0, 0.82, 0.28) if is_elite else Color(0.92, 0.95, 1.0))
+	_name_label.modulate = Color(1.0, 0.35, 0.22) if is_boss else (Color(1.0, 0.82, 0.28) if is_elite else (Color(0.45, 0.88, 1.0) if classification == "rare" else Color(0.94, 0.96, 1.0)))
 	add_child(_name_label)
+
+	# Compact 3D Overhead HP & MP Bars
+	var bg_mat := StandardMaterial3D.new()
+	bg_mat.albedo_color = Color(0.08, 0.10, 0.16, 0.85)
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	var bar_w := 1.8 if is_boss else 1.05
+	var hp_bg := MeshInstance3D.new()
+	var qbg := QuadMesh.new()
+	qbg.size = Vector2(bar_w, 0.11)
+	hp_bg.mesh = qbg
+	hp_bg.material_override = bg_mat
+	hp_bg.position = Vector3(0.0, bar_y, 0.0)
+	add_child(hp_bg)
+
+	_hp_bar_mesh = MeshInstance3D.new()
+	var qhp := QuadMesh.new()
+	qhp.size = Vector2(bar_w - 0.04, 0.08)
+	_hp_bar_mesh.mesh = qhp
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(0.92, 0.22, 0.24)
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_hp_bar_mesh.material_override = hmat
+	_hp_bar_mesh.position = Vector3(0.0, bar_y, 0.01)
+	add_child(_hp_bar_mesh)
+
+	_mp_bar_mesh = MeshInstance3D.new()
+	var qmp := QuadMesh.new()
+	qmp.size = Vector2(bar_w - 0.04, 0.05)
+	_mp_bar_mesh.mesh = qmp
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(0.24, 0.62, 0.98)
+	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mp_bar_mesh.material_override = mmat
+	_mp_bar_mesh.position = Vector3(0.0, bar_y - 0.08, 0.01)
+	add_child(_mp_bar_mesh)
 
 
 func _apply_tint(col: Color, rim_energy: float = 0.45) -> void:
@@ -170,27 +254,52 @@ func _physics_process(delta: float) -> void:
 	if not _alive:
 		return
 	_atk_timer = maxf(_atk_timer - delta, 0.0)
+	for sid in _skill_cooldowns.keys():
+		_skill_cooldowns[sid] = maxf(float(_skill_cooldowns[sid]) - delta, 0.0)
+	if _buff_timer > 0.0:
+		_buff_timer -= delta
+		if _buff_timer <= 0.0:
+			_active_buff = ""
+			buff_changed.emit("")
+	_mp_regen_accum += delta * 2.5
+	if _mp_regen_accum >= 1.0:
+		var gain := int(_mp_regen_accum)
+		_mp_regen_accum -= float(gain)
+		if current_mp < max_mp:
+			current_mp = mini(current_mp + gain, max_mp)
+			_update_3d_bars()
+			mp_changed.emit(current_mp, max_mp)
 
 	if (monster_type == "bat" or monster_type == "wasp") and _model != null:
 		_patrol_phase += delta * 2.5
 		_model.position.y = (1.45 if monster_type == "bat" else 1.15) + sin(_patrol_phase) * 0.22
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
+		ai_state = "IDLE"
 		return
 
 	var to_player := _player_ref.global_position - global_position
 	to_player.y = 0.0
 	var dist := to_player.length()
+	var home_dist := Vector2(global_position.x - _spawn_pos.x, global_position.z - _spawn_pos.z).length()
 
-	if dist <= aggro_range and not _telegraph_active:
+	if dist <= aggro_range and home_dist <= aggro_range * 2.1 and not _telegraph_active:
 		if dist > 0.1:
 			var dir := to_player / dist
 			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), clampf(delta * 7.0, 0.0, 1.0))
-			if dist > attack_range * 0.88:
+			var chosen := _choose_tactical_skill(dist) if _atk_timer <= 0.0 else {}
+			if not chosen.is_empty():
+				ai_state = "DEFENSIVE" if str(chosen.get("kind", "")) == "buff" else "COMBAT"
+				velocity.x = 0.0
+				velocity.z = 0.0
+				_execute_monster_skill(chosen, dir, dist)
+			elif dist > attack_range * 0.88:
+				ai_state = "CHASE"
 				velocity.x = dir.x * move_speed
 				velocity.z = dir.z * move_speed
 				_play_anim("move", true)
 			else:
+				ai_state = "COMBAT"
 				velocity.x = 0.0
 				velocity.z = 0.0
 				if _atk_timer <= 0.0:
@@ -201,6 +310,7 @@ func _physics_process(delta: float) -> void:
 		var to_home := _spawn_pos - global_position
 		to_home.y = 0.0
 		if not _telegraph_active and to_home.length() > 1.8:
+			ai_state = "RETURN"
 			var hdir := to_home.normalized()
 			rotation.y = lerp_angle(rotation.y, atan2(hdir.x, hdir.z), clampf(delta * 5.0, 0.0, 1.0))
 			velocity.x = hdir.x * (move_speed * 0.75)
@@ -208,6 +318,7 @@ func _physics_process(delta: float) -> void:
 			_play_anim("move", true)
 			move_and_slide()
 		else:
+			ai_state = "IDLE"
 			velocity = Vector3.ZERO
 			if not _telegraph_active:
 				_play_anim("idle", true)
@@ -284,9 +395,12 @@ func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg
 func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
 	if not _alive or amount <= 0:
 		return
-	current_hp = maxi(current_hp - amount, 0)
+	var def_mit := phys_def + (int(round(float(phys_def) * 0.6)) if _active_buff in ["Bone Shield", "Draconic Scales"] else 0)
+	var final_dmg := maxi(amount - int(round(float(def_mit) * 0.35)), 1)
+	current_hp = maxi(current_hp - final_dmg, 0)
+	_update_3d_bars()
 	hp_changed.emit(current_hp, max_hp)
-	_spawn_damage_popup(amount, hit_color)
+	_spawn_damage_popup(final_dmg, hit_color)
 
 	if is_boss and current_hp > 0:
 		var pct := float(current_hp) / float(maxi(max_hp, 1))
@@ -312,6 +426,7 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
 
 
 func _die() -> void:
+	ai_state = "DEATH"
 	_alive = false
 	set_physics_process(false)
 	_play_anim("death", false)
@@ -321,6 +436,123 @@ func _die() -> void:
 			if is_instance_valid(self):
 				queue_free()
 		)
+
+
+func _choose_tactical_skill(dist: float) -> Dictionary:
+	if _skill_ids.is_empty():
+		return {}
+	var hp_pct := float(current_hp) / float(maxi(max_hp, 1))
+	for sid_v in _skill_ids:
+		var sid := str(sid_v)
+		if float(_skill_cooldowns.get(sid, 0.0)) > 0.0:
+			continue
+		var sk := MonsterSkillCatalog.get_skill(sid)
+		if sk.is_empty():
+			continue
+		var mcost := int(sk.get("mana_cost", 0))
+		if current_mp < mcost:
+			continue
+		var cond := str(sk.get("condition", "always"))
+		var srange := float(sk.get("range", 2.5))
+		match cond:
+			"low_hp_buff":
+				if hp_pct <= 0.55 and _active_buff.is_empty():
+					return sk
+			"low_hp_heal":
+				if hp_pct <= 0.60 and dist <= srange + 0.5:
+					return sk
+			"ranged_gap":
+				if dist > attack_range * 0.90 and dist <= srange:
+					return sk
+			"melee_range":
+				if dist <= srange + 0.35:
+					return sk
+			_:
+				if dist <= srange + 0.35:
+					return sk
+	return {}
+
+
+func _execute_monster_skill(sk: Dictionary, dir: Vector3, dist: float) -> void:
+	var sid := str(sk.get("id", ""))
+	var mcost := int(sk.get("mana_cost", 0))
+	var cd := float(sk.get("cooldown", 4.5))
+	var kind := str(sk.get("kind", "melee"))
+	var col: Color = sk.get("color", Color(1.0, 0.6, 0.2))
+	var sname := str(sk.get("name", "Special Attack"))
+
+	current_mp = maxi(current_mp - mcost, 0)
+	_skill_cooldowns[sid] = cd
+	_atk_timer = attack_cooldown
+	_update_3d_bars()
+	mp_changed.emit(current_mp, max_mp)
+	skill_used.emit(sname, self)
+	_play_anim(str(sk.get("anim", "attack")), false)
+
+	var dmg := int(round(float(attack_damage) * float(sk.get("dmg_mult", 1.3))))
+	match kind:
+		"buff":
+			_active_buff = str(sk.get("buff_name", sname))
+			_buff_timer = float(sk.get("buff_dur", 5.0))
+			buff_changed.emit(_active_buff)
+			if get_parent() is Node3D:
+				CombatVfxDirector._spawn_rune_circle(get_parent() as Node3D, global_position, col, Color.WHITE, 1.8, 0.9, 0.0)
+		"heal":
+			var heal_amt := maxi(int(round(float(max_hp) * float(sk.get("heal_pct", 0.14)))), 8)
+			current_hp = mini(current_hp + heal_amt, max_hp)
+			_update_3d_bars()
+			hp_changed.emit(current_hp, max_hp)
+			if _player_ref != null and dist <= float(sk.get("range", 3.5)) + 0.5 and _has_line_of_sight(_player_ref):
+				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+		"dash":
+			velocity = dir * (move_speed * 2.4)
+			if get_parent() is Node3D:
+				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, col, 2.2, 0.4, 0.0)
+			if _player_ref != null and dist <= float(sk.get("range", 4.5)) + 0.6 and _has_line_of_sight(_player_ref):
+				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+		"ranged":
+			if get_parent() is Node3D:
+				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position + dir * minf(dist, 3.0), col, 1.6, 0.4, 0.0)
+			if _player_ref != null and dist <= float(sk.get("range", 6.0)) + 0.5 and _has_line_of_sight(_player_ref):
+				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+		"aoe":
+			if get_parent() is Node3D:
+				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, col, float(sk.get("range", 3.5)), 0.45, 0.0)
+			if _player_ref != null and dist <= float(sk.get("range", 3.5)) + 0.5 and _has_line_of_sight(_player_ref):
+				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+		_:
+			if get_parent() is Node3D:
+				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position + dir * 1.2, col, 1.8, 0.35, 0.0)
+			if _player_ref != null and dist <= float(sk.get("range", 2.5)) + 0.5 and _has_line_of_sight(_player_ref):
+				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+
+
+func _update_3d_bars() -> void:
+	if _hp_bar_mesh != null:
+		var hp_ratio := clampf(float(current_hp) / float(maxi(max_hp, 1)), 0.02, 1.0)
+		_hp_bar_mesh.scale.x = hp_ratio
+	if _mp_bar_mesh != null:
+		var mp_ratio := clampf(float(current_mp) / float(maxi(max_mp, 1)), 0.02, 1.0)
+		_mp_bar_mesh.scale.x = mp_ratio
+
+
+func use_skill(skill_id: String) -> bool:
+	var sk := MonsterSkillCatalog.get_skill(skill_id)
+	if sk.is_empty() or not _alive:
+		return false
+	var mcost := int(sk.get("mana_cost", 0))
+	if current_mp < mcost or float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
+		return false
+	var dir := Vector3.FORWARD
+	var dist := 2.0
+	if _player_ref != null and is_instance_valid(_player_ref):
+		var delta_v := _player_ref.global_position - global_position
+		delta_v.y = 0.0
+		dist = delta_v.length()
+		if dist > 0.05:
+			dir = delta_v / dist
+	_execute_monster_skill(sk, dir, dist)
+	return true
 
 
 func _play_anim(key: String, loop: bool) -> void:

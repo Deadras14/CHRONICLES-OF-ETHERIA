@@ -241,39 +241,7 @@ func _build_npc_placeholders() -> void:
 		{"name": "Kaelen, the Veiled Wanderer", "model": "rogue_hooded", "pos": Vector3(-11.0, 0.0, 9.5), "yaw": deg_to_rad(60.0)},
 	]
 	for npc in npcs:
-		var model_path := ClassCatalog.get_model_path(str(npc["model"]))
-		var root := Node3D.new()
-		root.position = npc["pos"]
-		root.rotation.y = float(npc["yaw"])
-		add_child(root)
-
-		var inst := _spawn_asset(model_path, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.9, root)
-		if inst != null:
-			var ap := inst.get_node_or_null("AnimationPlayer") as AnimationPlayer
-			if ap != null and ap.has_animation("Idle"):
-				var anim := ap.get_animation("Idle")
-				if anim != null:
-					anim.loop_mode = Animation.LOOP_LINEAR
-				ap.play("Idle")
-
-		var lbl := Label3D.new()
-		lbl.text = str(npc["name"])
-		lbl.position = Vector3(0.0, 2.35, 0.0)
-		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.font_size = 32
-		lbl.outline_size = 8
-		lbl.modulate = Color(0.95, 0.84, 0.44)
-		root.add_child(lbl)
-
-		var inter := Interactable.new()
-		inter.interaction_prompt = "Talk to %s" % str(npc["name"])
-		inter.position = Vector3(0.0, 1.0, 0.0)
-		var icol := CollisionShape3D.new()
-		var isphere := SphereShape3D.new()
-		isphere.radius = 1.6
-		icol.shape = isphere
-		inter.add_child(icol)
-		root.add_child(inter)
+		NpcVisualBuilder.build_npc(str(npc["name"]), npc["pos"], float(npc["yaw"]), self)
 
 
 func _spawn_asset(path: String, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, parent: Node3D = self) -> Node3D:

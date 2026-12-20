@@ -9,17 +9,27 @@ signal world_boss_telegraph(warning_text: String, duration: float)
 signal world_boss_defeated(run_id: String, eligible_char_ids: Array[int])
 signal monster_damage_player(amount: int, source_name: String)
 
-const SPAWN_DEFS: Array[Dictionary] = [
-	{"slot": "nw_slime", "type": "slime", "name": "Frontier Slime", "hp": 80, "atk": 7, "respawn": 18.0, "pos": Vector3(-24.0, 0.0, -10.0)},
-	{"slot": "ne_rat", "type": "rat", "name": "Plague Rat", "hp": 75, "atk": 8, "speed": 3.0, "respawn": 18.0, "pos": Vector3(22.0, 0.0, -12.0)},
-	{"slot": "sw_spider", "type": "spider", "name": "Briar Spider", "hp": 110, "atk": 11, "speed": 3.1, "respawn": 20.0, "pos": Vector3(-28.0, 0.0, 14.0)},
-	{"slot": "bridge_bat", "type": "bat", "name": "Dusk Bat", "hp": 95, "atk": 12, "speed": 3.4, "respawn": 20.0, "pos": Vector3(12.0, 0.0, -24.0)},
-	{"slot": "ridge_snake", "type": "snake_angry", "name": "Venomous Adder", "hp": 115, "atk": 14, "speed": 3.2, "respawn": 22.0, "pos": Vector3(-16.0, 0.0, -40.0)},
-	{"slot": "rare_wasp", "type": "wasp", "name": "[Rare] Gilded Frontier Wasp", "hp": 180, "atk": 16, "speed": 3.6, "respawn": 30.0, "pos": Vector3(34.0, 0.0, 8.0)},
-	{"slot": "elite_knight", "type": "skeleton", "name": "[Elite] Void-Touched Warden", "elite": true, "hp": 340, "atk": 22, "speed": 3.1, "respawn": 45.0, "pos": Vector3(-32.0, 0.0, -24.0)},
+const ZONE_SPAWN_SLOTS: Array[Dictionary] = [
+	# Area A — Beginner Meadow (Lv. 1-3)
+	{"slot": "meadow_slime_1", "monster_id": "tiny_slime", "respawn": 16.0, "pos": Vector3(-20.0, 0.0, 22.0)},
+	{"slot": "meadow_slime_2", "monster_id": "tiny_slime", "respawn": 16.0, "pos": Vector3(-25.0, 0.0, 26.0)},
+	{"slot": "meadow_frog_1", "monster_id": "meadow_frog", "respawn": 18.0, "pos": Vector3(-23.0, 0.0, 19.0)},
+	{"slot": "meadow_rat_1", "monster_id": "field_rat", "respawn": 18.0, "pos": Vector3(-18.0, 0.0, 29.0)},
+	# Area B — Whispering Fields (Lv. 3-5)
+	{"slot": "fields_snake_1", "monster_id": "field_serpent", "respawn": 18.0, "pos": Vector3(23.0, 0.0, 14.0)},
+	{"slot": "fields_spider_1", "monster_id": "briar_spider", "respawn": 20.0, "pos": Vector3(28.0, 0.0, 8.0)},
+	{"slot": "fields_wasp_rare", "monster_id": "gilded_wasp", "respawn": 28.0, "pos": Vector3(33.0, 0.0, 12.0)},
+	# Area C — Forest Outskirts (Lv. 5-7)
+	{"slot": "outskirts_bat_1", "monster_id": "dusk_bat", "respawn": 20.0, "pos": Vector3(-24.0, 0.0, -11.0)},
+	{"slot": "outskirts_adder_1", "monster_id": "venom_adder", "respawn": 20.0, "pos": Vector3(-29.0, 0.0, -16.0)},
+	{"slot": "outskirts_spider_1", "monster_id": "forest_spider", "respawn": 22.0, "pos": Vector3(-21.0, 0.0, -21.0)},
+	# Area D — Ancient Forest (Lv. 7-10)
+	{"slot": "ancient_wasp_1", "monster_id": "ancient_wasp", "respawn": 22.0, "pos": Vector3(-14.0, 0.0, -36.0)},
+	{"slot": "ancient_warden_elite", "monster_id": "moss_warden", "respawn": 40.0, "pos": Vector3(-22.0, 0.0, -40.0)},
+	{"slot": "ancient_wyrm_elite", "monster_id": "ancient_wyrmling", "respawn": 45.0, "pos": Vector3(12.0, 0.0, -38.0)},
 ]
 
-const VOID_TITAN_POS := Vector3(28.0, 0.0, -32.0)
+const VOID_TITAN_POS := Vector3(28.0, 0.0, -34.0)
 
 var _slot_monsters: Dictionary = {} # slot_id -> DungeonMonster
 var _respawn_timers: Dictionary = {} # slot_id -> float
@@ -34,8 +44,8 @@ var _boss_claimed: Dictionary = {} # "run_id:char_id" -> true
 
 
 func _ready() -> void:
-	for cfg in SPAWN_DEFS:
-		_spawn_slot(cfg)
+	for sdef in ZONE_SPAWN_SLOTS:
+		_spawn_slot(sdef)
 	spawn_world_boss()
 
 
@@ -53,9 +63,9 @@ func _process(delta: float) -> void:
 		var rem := float(_respawn_timers[slot_id]) - delta
 		if rem <= 0.0:
 			_respawn_timers.erase(slot_id)
-			for cfg in SPAWN_DEFS:
-				if str(cfg["slot"]) == slot_id:
-					_spawn_slot(cfg)
+			for sdef in ZONE_SPAWN_SLOTS:
+				if str(sdef["slot"]) == slot_id:
+					_spawn_slot(sdef)
 					break
 		else:
 			_respawn_timers[slot_id] = rem
@@ -66,8 +76,12 @@ func _process(delta: float) -> void:
 			spawn_world_boss()
 
 
-func _spawn_slot(cfg: Dictionary) -> void:
-	var slot_id := str(cfg["slot"])
+func _spawn_slot(sdef: Dictionary) -> void:
+	var slot_id := str(sdef["slot"])
+	var pos: Vector3 = sdef["pos"]
+	if Vector2(pos.x, pos.z).length() < 18.0:
+		pos = pos.normalized() * 19.0
+	var cfg := MonsterCatalog.get_scaled_config(str(sdef["monster_id"]), pos, slot_id, float(sdef.get("respawn", 20.0)))
 	var m := DungeonMonster.new()
 	m.configure(cfg)
 	add_child(m)
@@ -81,6 +95,10 @@ func _spawn_slot(cfg: Dictionary) -> void:
 	_slot_monsters[slot_id] = m
 
 
+func get_slot_monsters() -> Dictionary:
+	return _slot_monsters
+
+
 func spawn_world_boss() -> DungeonMonster:
 	if _world_boss != null and is_instance_valid(_world_boss) and _world_boss.is_alive():
 		return _world_boss
@@ -89,17 +107,8 @@ func spawn_world_boss() -> DungeonMonster:
 	_boss_contributions.clear()
 
 	var boss := DungeonMonster.new()
-	boss.configure({
-		"type": "dragon",
-		"name": "The Void Titan (Lv. 18)",
-		"boss": true,
-		"hp": 1600,
-		"atk": 30,
-		"speed": 3.0,
-		"aggro": 18.0,
-		"range": 5.0,
-		"pos": VOID_TITAN_POS,
-	})
+	var bcfg := MonsterCatalog.get_scaled_config("void_titan", VOID_TITAN_POS, "world_boss", 60.0)
+	boss.configure(bcfg)
 	boss.scale = Vector3.ONE * 1.55
 	add_child(boss)
 	if _player_ref != null:

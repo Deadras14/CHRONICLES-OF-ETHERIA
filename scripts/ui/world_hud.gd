@@ -52,6 +52,14 @@ var _skill_book_panel: SkillBookPanel
 var _skill_tree_panel: SkillTreePanel
 var _skill_tree_manager: SkillTreeManager
 var _mobile_hud: MobileTouchHud
+var _monster_target_box: PanelContainer
+var _target_title_lbl: Label
+var _target_hp_bar: ProgressBar
+var _target_hp_lbl: Label
+var _target_mp_bar: ProgressBar
+var _target_mp_lbl: Label
+var _target_status_lbl: Label
+var _active_monster_target: Node3D
 var _settings_panel: SettingsPanel
 var _event_hud: WorldEventHud
 var _boutique_panel: BoutiquePanel
@@ -102,6 +110,8 @@ func _process(_delta: float) -> void:
 		_minimap_dot.rotation = -_player.rotation.y
 		if _coords_label != null:
 			_coords_label.text = "Pos: (%.0f, %.0f)" % [p.x, p.z]
+	if _monster_target_box != null and _monster_target_box.visible:
+		_refresh_monster_target_ui()
 
 
 func toggle_minimap_size() -> void:
@@ -183,6 +193,13 @@ func bind_skill_controller(sc: SkillController) -> void:
 		_hotbar_slots[s.skill_id] = {"slot": slot, "skill": s}
 	if not _skill_ctrl.cooldowns_changed.is_connected(_on_skill_cooldowns_changed):
 		_skill_ctrl.cooldowns_changed.connect(_on_skill_cooldowns_changed)
+	if not _skill_ctrl.target_damaged.is_connected(_on_skill_target_damaged):
+		_skill_ctrl.target_damaged.connect(_on_skill_target_damaged)
+
+
+func _on_skill_target_damaged(target: PracticeTarget, _amt: int) -> void:
+	if target != null and is_instance_valid(target):
+		show_monster_target(target)
 
 
 func _on_skill_cooldowns_changed(remaining: Dictionary, totals: Dictionary) -> void:
@@ -953,6 +970,63 @@ func _build_ui() -> void:
 	_boutique_panel = BoutiquePanel.new()
 	root.add_child(_boutique_panel)
 
+	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
+	_monster_target_box = PanelContainer.new()
+	_monster_target_box.visible = false
+	_monster_target_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_monster_target_box.offset_left = -180
+	_monster_target_box.offset_right = 180
+	_monster_target_box.offset_top = 14
+	_monster_target_box.offset_bottom = 104
+	_monster_target_box.add_theme_stylebox_override("panel", _panel_style())
+	root.add_child(_monster_target_box)
+
+	var tvbox := VBoxContainer.new()
+	tvbox.add_theme_constant_override("separation", 3)
+	_monster_target_box.add_child(tvbox)
+
+	_target_title_lbl = Label.new()
+	_target_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_target_title_lbl.add_theme_font_size_override("font_size", 14)
+	_target_title_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	tvbox.add_child(_target_title_lbl)
+
+	_target_hp_bar = ProgressBar.new()
+	_target_hp_bar.show_percentage = false
+	_target_hp_bar.custom_minimum_size = Vector2(0, 14)
+	var thp_fill := StyleBoxFlat.new()
+	thp_fill.bg_color = Color(0.84, 0.20, 0.22)
+	thp_fill.set_corner_radius_all(3)
+	_target_hp_bar.add_theme_stylebox_override("fill", thp_fill)
+	tvbox.add_child(_target_hp_bar)
+
+	_target_hp_lbl = Label.new()
+	_target_hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_target_hp_lbl.add_theme_font_size_override("font_size", 11)
+	_target_hp_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
+	tvbox.add_child(_target_hp_lbl)
+
+	_target_mp_bar = ProgressBar.new()
+	_target_mp_bar.show_percentage = false
+	_target_mp_bar.custom_minimum_size = Vector2(0, 10)
+	var tmp_fill := StyleBoxFlat.new()
+	tmp_fill.bg_color = Color(0.22, 0.56, 0.94)
+	tmp_fill.set_corner_radius_all(3)
+	_target_mp_bar.add_theme_stylebox_override("fill", tmp_fill)
+	tvbox.add_child(_target_mp_bar)
+
+	_target_mp_lbl = Label.new()
+	_target_mp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_target_mp_lbl.add_theme_font_size_override("font_size", 10)
+	_target_mp_lbl.add_theme_color_override("font_color", Color(0.70, 0.86, 1.0))
+	tvbox.add_child(_target_mp_lbl)
+
+	_target_status_lbl = Label.new()
+	_target_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_target_status_lbl.add_theme_font_size_override("font_size", 10)
+	_target_status_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_MUTED)
+	tvbox.add_child(_target_status_lbl)
+
 
 func get_event_hud() -> WorldEventHud:
 	return _event_hud
@@ -990,6 +1064,47 @@ func get_skill_tree_panel() -> SkillTreePanel:
 
 func get_mobile_hud() -> MobileTouchHud:
 	return _mobile_hud
+
+
+func show_monster_target(target: Node3D) -> void:
+	_active_monster_target = target
+	_refresh_monster_target_ui()
+
+
+func clear_monster_target() -> void:
+	_active_monster_target = null
+	if _monster_target_box != null:
+		_monster_target_box.visible = false
+
+
+func _refresh_monster_target_ui() -> void:
+	if _monster_target_box == null:
+		return
+	if _active_monster_target == null or not is_instance_valid(_active_monster_target) or (_active_monster_target.has_method("is_alive") and not _active_monster_target.is_alive()):
+		_active_monster_target = null
+		_monster_target_box.visible = false
+		return
+	_monster_target_box.visible = true
+	var tname: String = str(_active_monster_target.get("target_name")) if _active_monster_target.get("target_name") != null else String(_active_monster_target.name)
+	var lv: int = int(_active_monster_target.get("monster_level")) if _active_monster_target.get("monster_level") != null else 1
+	var cls: String = str(_active_monster_target.get("classification")) if _active_monster_target.get("classification") != null else "normal"
+	_target_title_lbl.text = "Lv.%d %s • %s" % [lv, tname, cls.to_upper()]
+	var chp: int = int(_active_monster_target.get("current_hp")) if _active_monster_target.get("current_hp") != null else 100
+	var mhp: int = maxi(int(_active_monster_target.get("max_hp")), 1) if _active_monster_target.get("max_hp") != null else 100
+	_target_hp_bar.max_value = mhp
+	_target_hp_bar.value = chp
+	_target_hp_lbl.text = "HP: %d / %d" % [chp, mhp]
+	var cmp: int = int(_active_monster_target.get("current_mp")) if _active_monster_target.get("current_mp") != null else 0
+	var mmp: int = int(_active_monster_target.get("max_mp")) if _active_monster_target.get("max_mp") != null else 0
+	_target_mp_bar.visible = mmp > 0
+	_target_mp_lbl.visible = mmp > 0
+	if mmp > 0:
+		_target_mp_bar.max_value = mmp
+		_target_mp_bar.value = cmp
+		_target_mp_lbl.text = "MP: %d / %d" % [cmp, mmp]
+	var st: String = str(_active_monster_target.get("ai_state")) if _active_monster_target.get("ai_state") != null else "ACTIVE"
+	var buff: String = str(_active_monster_target.get("_active_buff")) if _active_monster_target.get("_active_buff") != null else ""
+	_target_status_lbl.text = "State: %s%s" % [st, (" • Buff: " + buff) if not buff.is_empty() else ""]
 
 
 func get_dialogue_modal() -> NpcDialogueModal:
