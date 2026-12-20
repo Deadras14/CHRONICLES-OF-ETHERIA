@@ -11,6 +11,7 @@ var _network_ids: NetworkIdAllocator = NetworkIdAllocator.new()
 var _player: PlayerController
 var _player_hud: PlayerHud
 var _world_hud: WorldHud
+var _quest_manager: QuestManager
 var _debug_overlay: PlayerDebugOverlay
 var _connect_panel: MultiplayerConnectPanel
 var _spawned_players: Dictionary = {}
@@ -201,13 +202,42 @@ func spawn_local_player() -> PlayerController:
 	return _player
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var ke := event as InputEventKey
+		if ke.keycode == KEY_J and _world_hud != null:
+			_world_hud.toggle_quest_journal()
+
+
 func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
+	if _quest_manager == null:
+		_quest_manager = QuestManager.new()
+		_quest_manager.name = "QuestManager"
+		add_child(_quest_manager)
+		_quest_manager.setup(char_data)
 	if _world_hud == null:
 		_world_hud = WorldHud.new()
 		_world_hud.name = "WorldHud"
 		add_child(_world_hud)
 		_world_hud.return_to_characters_requested.connect(_on_return_to_character_selection)
 	_world_hud.bind_world_state(_player, char_data, "Etheria: The First Frontier\nTown of Asteria", status_text)
+	_world_hud.bind_quest_manager(_quest_manager)
+	if _player != null and not _player.interaction_triggered.is_connected(_on_player_interacted):
+		_player.interaction_triggered.connect(_on_player_interacted)
+
+
+func _on_player_interacted(target: Interactable) -> void:
+	if _quest_manager == null or target == null:
+		return
+	var prompt := target.get_interaction_prompt()
+	if prompt.begins_with("Talk to "):
+		var npc_name := prompt.trim_prefix("Talk to ")
+		_quest_manager.record_objective_event("talk_npc", npc_name, 1)
+		_quest_manager.record_objective_event("return_npc", npc_name, 1)
+		_quest_manager.record_objective_event("deliver_item", npc_name, 1)
+	else:
+		_quest_manager.record_objective_event("interact_object", prompt, 1)
+		_quest_manager.record_objective_event("discover_location", prompt, 1)
 
 
 func _on_return_to_character_selection() -> void:

@@ -1,0 +1,156 @@
+package progression
+
+type QuestObjectiveDef struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Target   string `json:"target"`
+	Quantity int    `json:"quantity"`
+}
+
+type QuestDef struct {
+	ID            string              `json:"id"`
+	Title         string              `json:"title"`
+	Category      string              `json:"category"`
+	Bracket       string              `json:"bracket"`
+	MinLevel      int                 `json:"min_level"`
+	RecLevel      int                 `json:"recommended_level"`
+	Prereqs       []string            `json:"prerequisites"`
+	Objectives    []QuestObjectiveDef `json:"objectives"`
+	XPReward      int64               `json:"xp_reward"`
+	GoldReward    int64               `json:"gold_reward"`
+	Repeatable    bool                `json:"repeatable"`
+	Daily         bool                `json:"daily"`
+	MaxRepeats    int                 `json:"max_repeats"`
+	Implemented   bool                `json:"implemented"`
+}
+
+var QuestCatalog = map[string]QuestDef{
+	// LEVEL 1-10: ASTERIA ("THE FIRST CALLING")
+	"ast_01_awakening": {
+		ID: "ast_01_awakening", Title: "The First Calling", Category: "main_story", Bracket: "1-10",
+		MinLevel: 1, RecLevel: 1, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{
+			{ID: "talk_guard", Type: "talk_npc", Target: "Guard Captain Rhea", Quantity: 1},
+			{ID: "visit_fountain", Type: "discover_location", Target: "Asteria Fountain", Quantity: 1},
+		},
+		XPReward: 150, GoldReward: 40, Implemented: true,
+	},
+	"ast_02_steel_and_ember": {
+		ID: "ast_02_steel_and_ember", Title: "Steel and Ember", Category: "main_story", Bracket: "1-10",
+		MinLevel: 1, RecLevel: 2, Prereqs: []string{"ast_01_awakening"},
+		Objectives: []QuestObjectiveDef{
+			{ID: "talk_blacksmith", Type: "talk_npc", Target: "Blacksmith Doran", Quantity: 1},
+			{ID: "inspect_forge", Type: "interact_object", Target: "Asteria Forge Anvil", Quantity: 1},
+		},
+		XPReward: 260, GoldReward: 65, Implemented: true,
+	},
+	"ast_03_sanctuary_trials": {
+		ID: "ast_03_sanctuary_trials", Title: "Sanctuary Trials", Category: "main_story", Bracket: "1-10",
+		MinLevel: 2, RecLevel: 4, Prereqs: []string{"ast_02_steel_and_ember"},
+		Objectives: []QuestObjectiveDef{
+			{ID: "talk_mara", Type: "talk_npc", Target: "Innkeeper Mara", Quantity: 1},
+			{ID: "complete_training", Type: "complete_training", Target: "Class Trial Dummy", Quantity: 1},
+		},
+		XPReward: 520, GoldReward: 110, Implemented: true,
+	},
+	"ast_04_frontier_watch": {
+		ID: "ast_04_frontier_watch", Title: "Shadows Beyond the Gate", Category: "main_story", Bracket: "1-10",
+		MinLevel: 3, RecLevel: 6, Prereqs: []string{"ast_03_sanctuary_trials"},
+		Objectives: []QuestObjectiveDef{
+			{ID: "discover_bridge", Type: "discover_location", Target: "Northern Stone Bridge", Quantity: 1},
+			{ID: "report_rhea", Type: "return_npc", Target: "Guard Captain Rhea", Quantity: 1},
+		},
+		XPReward: 900, GoldReward: 160, Implemented: true,
+	},
+	"ast_05_seal_of_asteria": {
+		ID: "ast_05_seal_of_asteria", Title: "Seal of the First Frontier", Category: "main_story", Bracket: "1-10",
+		MinLevel: 5, RecLevel: 9, Prereqs: []string{"ast_04_frontier_watch"},
+		Objectives: []QuestObjectiveDef{
+			{ID: "deliver_ledger", Type: "deliver_item", Target: "Merchant Pip", Quantity: 1},
+			{ID: "bless_monument", Type: "interact_object", Target: "Asteria Fountain", Quantity: 1},
+		},
+		XPReward: 1850, GoldReward: 250, Implemented: true,
+	},
+	"ast_side_pip_supplies": {
+		ID: "ast_side_pip_supplies", Title: "Orchard Harvest", Category: "side", Bracket: "1-10",
+		MinLevel: 1, RecLevel: 2, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{
+			{ID: "collect_apples", Type: "collect_item", Target: "Asteria Apple Crate", Quantity: 2},
+			{ID: "return_pip", Type: "return_npc", Target: "Merchant Pip", Quantity: 1},
+		},
+		XPReward: 200, GoldReward: 50, Implemented: true,
+	},
+	"ast_daily_patrol": {
+		ID: "ast_daily_patrol", Title: "Daily Frontier Patrol", Category: "daily", Bracket: "1-10",
+		MinLevel: 2, RecLevel: 5, Prereqs: []string{"ast_01_awakening"},
+		Objectives: []QuestObjectiveDef{
+			{ID: "patrol_bridge", Type: "discover_location", Target: "Northern Stone Bridge", Quantity: 1},
+			{ID: "report_rhea", Type: "return_npc", Target: "Guard Captain Rhea", Quantity: 1},
+		},
+		XPReward: 400, GoldReward: 95, Repeatable: true, Daily: true, MaxRepeats: 0, Implemented: true,
+	},
+	"ast_rep_training": {
+		ID: "ast_rep_training", Title: "Sparring with the Garrison", Category: "repeatable", Bracket: "1-10",
+		MinLevel: 2, RecLevel: 5, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{
+			{ID: "spar_dummy", Type: "complete_training", Target: "Class Trial Dummy", Quantity: 1},
+		},
+		XPReward: 320, GoldReward: 60, Repeatable: true, MaxRepeats: 10, Implemented: true,
+	},
+
+	// FUTURE REGION BRACKETS (11-100) — Authored data definitions; regions marked future-content
+	"ww_01_lost_caravan": {
+		ID: "ww_01_lost_caravan", Title: "Echoes in Whispering Woods", Category: "main_story", Bracket: "11-20",
+		MinLevel: 11, RecLevel: 12, Prereqs: []string{"ast_05_seal_of_asteria"},
+		Objectives: []QuestObjectiveDef{{ID: "scout_woods", Type: "discover_location", Target: "Whispering Woods", Quantity: 1}},
+		XPReward: 4200, GoldReward: 420, Implemented: false,
+	},
+	"ah_01_ember_vein": {
+		ID: "ah_01_ember_vein", Title: "Cinders of Ashen Highlands", Category: "main_story", Bracket: "21-30",
+		MinLevel: 21, RecLevel: 22, Prereqs: []string{"ww_01_lost_caravan"},
+		Objectives: []QuestObjectiveDef{{ID: "survey_mines", Type: "discover_location", Target: "Ashen Highlands", Quantity: 1}},
+		XPReward: 14500, GoldReward: 900, Implemented: false,
+	},
+	"fm_01_frozen_oath": {
+		ID: "fm_01_frozen_oath", Title: "The Lost Frostveil Expedition", Category: "main_story", Bracket: "31-40",
+		MinLevel: 31, RecLevel: 33, Prereqs: []string{"ah_01_ember_vein"},
+		Objectives: []QuestObjectiveDef{{ID: "enter_temple", Type: "enter_dungeon", Target: "Frostveil Temple", Quantity: 1}},
+		XPReward: 32000, GoldReward: 1600, Implemented: false,
+	},
+	"sk_01_tide_vault": {
+		ID: "sk_01_tide_vault", Title: "Relics of the Sunken Kingdom", Category: "dungeon", Bracket: "41-50",
+		MinLevel: 41, RecLevel: 44, Prereqs: []string{"fm_01_frozen_oath"},
+		Objectives: []QuestObjectiveDef{{ID: "enter_vault", Type: "enter_dungeon", Target: "Sunken Vault", Quantity: 1}},
+		XPReward: 60000, GoldReward: 2600, Implemented: false,
+	},
+	"sf_01_blight_ward": {
+		ID: "sf_01_blight_ward", Title: "Shadows of the Fen", Category: "elite", Bracket: "51-60",
+		MinLevel: 51, RecLevel: 54, Prereqs: []string{"sk_01_tide_vault"},
+		Objectives: []QuestObjectiveDef{{ID: "defeat_stalker", Type: "defeat_monster", Target: "Fen Stalker Elite", Quantity: 3}},
+		XPReward: 110000, GoldReward: 4200, Implemented: false,
+	},
+	"ds_01_wyrm_crest": {
+		ID: "ds_01_wyrm_crest", Title: "Ascent of Dragonspire", Category: "boss", Bracket: "61-70",
+		MinLevel: 61, RecLevel: 66, Prereqs: []string{"sf_01_blight_ward"},
+		Objectives: []QuestObjectiveDef{{ID: "defeat_drake", Type: "defeat_boss", Target: "Ignis Wyrmlord", Quantity: 1}},
+		XPReward: 175000, GoldReward: 6800, Implemented: false,
+	},
+	"cr_01_astral_seal": {
+		ID: "cr_01_astral_seal", Title: "Vaults of the Celestial Ruins", Category: "dungeon", Bracket: "71-80",
+		MinLevel: 71, RecLevel: 75, Prereqs: []string{"ds_01_wyrm_crest"},
+		Objectives: []QuestObjectiveDef{{ID: "enter_ruins", Type: "enter_dungeon", Target: "Celestial Observatory", Quantity: 1}},
+		XPReward: 260000, GoldReward: 9500, Implemented: false,
+	},
+	"af_01_abyss_breach": {
+		ID: "af_01_abyss_breach", Title: "Breach at the Abyssal Frontier", Category: "boss", Bracket: "81-90",
+		MinLevel: 81, RecLevel: 86, Prereqs: []string{"cr_01_astral_seal"},
+		Objectives: []QuestObjectiveDef{{ID: "defeat_warden", Type: "defeat_boss", Target: "Abyssal Warden", Quantity: 1}},
+		XPReward: 420000, GoldReward: 15000, Implemented: false,
+	},
+	"ec_01_crown_of_etheria": {
+		ID: "ec_01_crown_of_etheria", Title: "Ascension of the Ethereal Citadel", Category: "boss", Bracket: "91-100",
+		MinLevel: 91, RecLevel: 100, Prereqs: []string{"af_01_abyss_breach"},
+		Objectives: []QuestObjectiveDef{{ID: "defeat_sovereign", Type: "defeat_boss", Target: "Veil Sovereign", Quantity: 1}},
+		XPReward: 750000, GoldReward: 30000, Implemented: false,
+	},
+}

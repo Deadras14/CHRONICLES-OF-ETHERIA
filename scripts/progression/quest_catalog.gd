@@ -1,0 +1,224 @@
+class_name QuestCatalog
+extends RefCounted
+
+## Complete Level 1-100 Chronicles of Etheria quest campaign definitions.
+## Levels 1-10 (Asteria: "The First Calling") are fully playable in Phase 7;
+## Levels 11-100 define the ten-region campaign roadmap (marked implemented=false).
+
+static var _quests: Array[QuestData] = []
+
+
+static func get_all_quests() -> Array[QuestData]:
+	if _quests.is_empty():
+		_build_catalog()
+	return _quests
+
+
+static func get_quest(quest_id: String) -> QuestData:
+	for q in get_all_quests():
+		if q.quest_id == quest_id:
+			return q
+	return null
+
+
+static func _build_catalog() -> void:
+	var defs: Array[Dictionary] = [
+		# --- LEVEL 1-10: ASTERIA ("THE FIRST CALLING") ---
+		{
+			"quest_id": "ast_01_awakening",
+			"title": "The First Calling",
+			"description": "Report to Guard Captain Rhea at Asteria's South Gate and inspect the ancient Etheria Fountain in the town square.",
+			"category": "main_story", "bracket": "1-10", "region_name": "Town of Asteria",
+			"min_level": 1, "recommended_level": 1, "quest_giver": "Guard Captain Rhea",
+			"prerequisites": [],
+			"objectives": [
+				{"id": "talk_guard", "type": "talk_npc", "target": "Guard Captain Rhea", "quantity": 1, "label": "Speak with Guard Captain Rhea"},
+				{"id": "visit_fountain", "type": "discover_location", "target": "Asteria Fountain", "quantity": 1, "label": "Inspect the Asteria Fountain"},
+			],
+			"xp_reward": 150, "gold_reward": 40, "implemented": true,
+		},
+		{
+			"quest_id": "ast_02_steel_and_ember",
+			"title": "Steel and Ember",
+			"description": "Blacksmith Doran needs a reliable adventurer to check the garrison forge in eastern Asteria.",
+			"category": "main_story", "bracket": "1-10", "region_name": "Town of Asteria",
+			"min_level": 1, "recommended_level": 2, "quest_giver": "Blacksmith Doran",
+			"prerequisites": ["ast_01_awakening"],
+			"objectives": [
+				{"id": "talk_blacksmith", "type": "talk_npc", "target": "Blacksmith Doran", "quantity": 1, "label": "Speak with Blacksmith Doran"},
+				{"id": "inspect_forge", "type": "interact_object", "target": "Asteria Forge Anvil", "quantity": 1, "label": "Inspect the Blacksmith Yard"},
+			],
+			"xp_reward": 260, "gold_reward": 65, "implemented": true,
+		},
+		{
+			"quest_id": "ast_03_sanctuary_trials",
+			"title": "Sanctuary Trials",
+			"description": "Meet Innkeeper Mara for sanctuary supplies and sharpen your class abilities against a practice dummy.",
+			"category": "main_story", "bracket": "1-10", "region_name": "Town of Asteria",
+			"min_level": 2, "recommended_level": 4, "quest_giver": "Innkeeper Mara",
+			"prerequisites": ["ast_02_steel_and_ember"],
+			"objectives": [
+				{"id": "talk_mara", "type": "talk_npc", "target": "Innkeeper Mara", "quantity": 1, "label": "Speak with Innkeeper Mara"},
+				{"id": "complete_training", "type": "complete_training", "target": "Class Trial Dummy", "quantity": 1, "label": "Complete Class Trial Training"},
+			],
+			"xp_reward": 520, "gold_reward": 110, "implemented": true,
+		},
+		{
+			"quest_id": "ast_04_frontier_watch",
+			"title": "Shadows Beyond the Gate",
+			"description": "Scout the Northern Stone Bridge across the First Frontier river and report back to Guard Captain Rhea.",
+			"category": "main_story", "bracket": "1-10", "region_name": "Etheria — The First Frontier",
+			"min_level": 3, "recommended_level": 6, "quest_giver": "Guard Captain Rhea",
+			"prerequisites": ["ast_03_sanctuary_trials"],
+			"objectives": [
+				{"id": "discover_bridge", "type": "discover_location", "target": "Northern Stone Bridge", "quantity": 1, "label": "Discover the Northern Stone Bridge"},
+				{"id": "report_rhea", "type": "return_npc", "target": "Guard Captain Rhea", "quantity": 1, "label": "Report to Guard Captain Rhea"},
+			],
+			"xp_reward": 900, "gold_reward": 160, "implemented": true,
+		},
+		{
+			"quest_id": "ast_05_seal_of_asteria",
+			"title": "Seal of the First Frontier",
+			"description": "Deliver the frontier survey ledger to Merchant Pip and attune yourself to the Asteria Fountain before venturing further.",
+			"category": "main_story", "bracket": "1-10", "region_name": "Town of Asteria",
+			"min_level": 5, "recommended_level": 9, "quest_giver": "Merchant Pip",
+			"prerequisites": ["ast_04_frontier_watch"],
+			"objectives": [
+				{"id": "deliver_ledger", "type": "deliver_item", "target": "Merchant Pip", "quantity": 1, "label": "Deliver Survey Ledger to Merchant Pip"},
+				{"id": "bless_monument", "type": "interact_object", "target": "Asteria Fountain", "quantity": 1, "label": "Attune at the Asteria Fountain"},
+			],
+			"xp_reward": 1850, "gold_reward": 250, "implemented": true,
+		},
+		{
+			"quest_id": "ast_side_pip_supplies",
+			"title": "Orchard Harvest",
+			"description": "Merchant Pip's market stall is running low on fresh orchard crates. Gather supplies around the square and return to Pip.",
+			"category": "side", "bracket": "1-10", "region_name": "Town of Asteria",
+			"min_level": 1, "recommended_level": 2, "quest_giver": "Merchant Pip",
+			"prerequisites": [],
+			"objectives": [
+				{"id": "collect_apples", "type": "collect_item", "target": "Asteria Apple Crate", "quantity": 2, "label": "Gather Apple Crates (2)"},
+				{"id": "return_pip", "type": "return_npc", "target": "Merchant Pip", "quantity": 1, "label": "Return to Merchant Pip"},
+			],
+			"xp_reward": 200, "gold_reward": 50, "implemented": true,
+		},
+		{
+			"quest_id": "ast_daily_patrol",
+			"title": "Daily Frontier Patrol",
+			"description": "Walk the northern frontier bridge each day to keep Asteria's trade road secure.",
+			"category": "daily", "bracket": "1-10", "region_name": "Etheria — The First Frontier",
+			"min_level": 2, "recommended_level": 5, "quest_giver": "Guard Captain Rhea",
+			"prerequisites": ["ast_01_awakening"],
+			"objectives": [
+				{"id": "patrol_bridge", "type": "discover_location", "target": "Northern Stone Bridge", "quantity": 1, "label": "Patrol Northern Stone Bridge"},
+				{"id": "report_rhea", "type": "return_npc", "target": "Guard Captain Rhea", "quantity": 1, "label": "Report to Guard Captain Rhea"},
+			],
+			"xp_reward": 400, "gold_reward": 95, "repeatable": true, "daily": true, "implemented": true,
+		},
+		{
+			"quest_id": "ast_rep_training",
+			"title": "Sparring with the Garrison",
+			"description": "Test your skills in the Class Trial Arena to earn extra combat experience.",
+			"category": "repeatable", "bracket": "1-10", "region_name": "Class Trial Arena",
+			"min_level": 2, "recommended_level": 5, "quest_giver": "Blacksmith Doran",
+			"prerequisites": [],
+			"objectives": [
+				{"id": "spar_dummy", "type": "complete_training", "target": "Class Trial Dummy", "quantity": 1, "label": "Practice on a Trial Dummy"},
+			],
+			"xp_reward": 320, "gold_reward": 60, "repeatable": true, "max_repeats": 10, "implemented": true,
+		},
+
+		# --- LEVEL 11-100: FUTURE REGION CAMPAIGN DEFINITIONS ---
+		{
+			"quest_id": "ww_01_lost_caravan",
+			"title": "Echoes in Whispering Woods",
+			"description": "[Future Region] Follow the vanished merchant caravan into the canopy of Whispering Woods.",
+			"category": "main_story", "bracket": "11-20", "region_name": "Whispering Woods (Future)",
+			"min_level": 11, "recommended_level": 12, "quest_giver": "Guard Captain Rhea",
+			"prerequisites": ["ast_05_seal_of_asteria"],
+			"objectives": [{"id": "scout_woods", "type": "discover_location", "target": "Whispering Woods", "quantity": 1, "label": "Enter Whispering Woods"}],
+			"xp_reward": 4200, "gold_reward": 420, "implemented": false,
+		},
+		{
+			"quest_id": "ah_01_ember_vein",
+			"title": "Cinders of Ashen Highlands",
+			"description": "[Future Region] Aid the highland miners against molten rock beasts and uncover ancient ruins.",
+			"category": "main_story", "bracket": "21-30", "region_name": "Ashen Highlands (Future)",
+			"min_level": 21, "recommended_level": 22, "quest_giver": "Blacksmith Doran",
+			"prerequisites": ["ww_01_lost_caravan"],
+			"objectives": [{"id": "survey_mines", "type": "discover_location", "target": "Ashen Highlands", "quantity": 1, "label": "Survey Ashen Highlands"}],
+			"xp_reward": 14500, "gold_reward": 900, "implemented": false,
+		},
+		{
+			"quest_id": "fm_01_frozen_oath",
+			"title": "The Lost Frostveil Expedition",
+			"description": "[Future Region] Brave the blizzard peaks of Frostveil Mountains to recover the lost expedition'schronicle.",
+			"category": "main_story", "bracket": "31-40", "region_name": "Frostveil Mountains (Future)",
+			"min_level": 31, "recommended_level": 33, "quest_giver": "Innkeeper Mara",
+			"prerequisites": ["ah_01_ember_vein"],
+			"objectives": [{"id": "enter_temple", "type": "enter_dungeon", "target": "Frostveil Temple", "quantity": 1, "label": "Enter Frostveil Temple"}],
+			"xp_reward": 32000, "gold_reward": 1600, "implemented": false,
+		},
+		{
+			"quest_id": "sk_01_tide_vault",
+			"title": "Relics of the Sunken Kingdom",
+			"description": "[Future Region] Descend into the submerged vaults of an ancient sea civilization.",
+			"category": "dungeon", "bracket": "41-50", "region_name": "Sunken Kingdom (Future)",
+			"min_level": 41, "recommended_level": 44, "quest_giver": "Merchant Pip",
+			"prerequisites": ["fm_01_frozen_oath"],
+			"objectives": [{"id": "enter_vault", "type": "enter_dungeon", "target": "Sunken Vault", "quantity": 1, "label": "Explore the Sunken Vault"}],
+			"xp_reward": 60000, "gold_reward": 2600, "implemented": false,
+		},
+		{
+			"quest_id": "sf_01_blight_ward",
+			"title": "Shadows of the Fen",
+			"description": "[Future Region] Purge corrupted elite creatures haunting the Shadowfen anomalies.",
+			"category": "elite", "bracket": "51-60", "region_name": "Shadowfen (Future)",
+			"min_level": 51, "recommended_level": 54, "quest_giver": "Guard Captain Rhea",
+			"prerequisites": ["sk_01_tide_vault"],
+			"objectives": [{"id": "defeat_stalker", "type": "defeat_monster", "target": "Fen Stalker Elite", "quantity": 3, "label": "Defeat Fen Stalker Elites (3)"}],
+			"xp_reward": 110000, "gold_reward": 4200, "implemented": false,
+		},
+		{
+			"quest_id": "ds_01_wyrm_crest",
+			"title": "Ascent of Dragonspire",
+			"description": "[Future Region] Confront the ancient Ignis Wyrmlord atop the volcanic Dragonspire.",
+			"category": "boss", "bracket": "61-70", "region_name": "Dragonspire (Future)",
+			"min_level": 61, "recommended_level": 66, "quest_giver": "Blacksmith Doran",
+			"prerequisites": ["sf_01_blight_ward"],
+			"objectives": [{"id": "defeat_drake", "type": "defeat_boss", "target": "Ignis Wyrmlord", "quantity": 1, "label": "Defeat Ignis Wyrmlord"}],
+			"xp_reward": 175000, "gold_reward": 6800, "implemented": false,
+		},
+		{
+			"quest_id": "cr_01_astral_seal",
+			"title": "Vaults of the Celestial Ruins",
+			"description": "[Future Region] Unlock the celestial observatory and uncover the origin of the Veil.",
+			"category": "dungeon", "bracket": "71-80", "region_name": "Celestial Ruins (Future)",
+			"min_level": 71, "recommended_level": 75, "quest_giver": "Innkeeper Mara",
+			"prerequisites": ["ds_01_wyrm_crest"],
+			"objectives": [{"id": "enter_ruins", "type": "enter_dungeon", "target": "Celestial Observatory", "quantity": 1, "label": "Clear Celestial Observatory"}],
+			"xp_reward": 260000, "gold_reward": 9500, "implemented": false,
+		},
+		{
+			"quest_id": "af_01_abyss_breach",
+			"title": "Breach at the Abyssal Frontier",
+			"description": "[Future Region] Hold the line at the Abyssal Frontier and defeat the Abyssal Warden.",
+			"category": "boss", "bracket": "81-90", "region_name": "Abyssal Frontier (Future)",
+			"min_level": 81, "recommended_level": 86, "quest_giver": "Guard Captain Rhea",
+			"prerequisites": ["cr_01_astral_seal"],
+			"objectives": [{"id": "defeat_warden", "type": "defeat_boss", "target": "Abyssal Warden", "quantity": 1, "label": "Defeat the Abyssal Warden"}],
+			"xp_reward": 420000, "gold_reward": 15000, "implemented": false,
+		},
+		{
+			"quest_id": "ec_01_crown_of_etheria",
+			"title": "Ascension of the Ethereal Citadel",
+			"description": "[Future Region] Enter the Ethereal Citadel, defeat the Veil Sovereign, and achieve Legend Level 100.",
+			"category": "boss", "bracket": "91-100", "region_name": "Ethereal Citadel (Future)",
+			"min_level": 91, "recommended_level": 100, "quest_giver": "Grand Elder Aurelion",
+			"prerequisites": ["af_01_abyss_breach"],
+			"objectives": [{"id": "defeat_sovereign", "type": "defeat_boss", "target": "Veil Sovereign", "quantity": 1, "label": "Defeat the Veil Sovereign"}],
+			"xp_reward": 750000, "gold_reward": 30000, "implemented": false,
+		},
+	]
+	for d in defs:
+		_quests.append(QuestData.from_dict(d))

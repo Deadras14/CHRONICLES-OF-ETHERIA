@@ -28,6 +28,12 @@ var _location_label: Label
 var _minimap_dot: ColorRect
 var _coords_label: Label
 var _status_label: Label
+var _gold_label: Label
+var _level_up_banner: PanelContainer
+var _level_up_label: Label
+var _quest_toast_label: Label
+var _quest_journal: QuestJournalPanel
+var _quest_manager: QuestManager
 
 
 func _ready() -> void:
@@ -63,9 +69,11 @@ func bind_world_state(player: PlayerController, char_data: Dictionary, location_
 		_class_icon.texture = load(CLASS_ICONS[cid]) as Texture2D
 	if _exp_bar != null:
 		_exp_bar.max_value = maxi(next_exp, 1)
-		_exp_bar.value = exp_val % maxi(next_exp, 1)
+		_exp_bar.value = exp_val % maxi(next_exp, 1) if lv < LevelProgression.MAX_LEVEL else 1
 	if _exp_label != null:
-		_exp_label.text = "EXP: %d" % exp_val
+		_exp_label.text = "MAX LEVEL REACHED • LEVEL 100" if lv >= LevelProgression.MAX_LEVEL else "EXP: %d / %d" % [exp_val, next_exp]
+	if _meta_label != null:
+		_meta_label.text = "%s  •  %s" % [LevelProgression.format_level_badge(lv), cname]
 	if _location_label != null:
 		_location_label.text = location_name
 	if _status_label != null:
@@ -75,6 +83,62 @@ func bind_world_state(player: PlayerController, char_data: Dictionary, location_
 		if not _player.vitals_changed.is_connected(_on_vitals_changed):
 			_player.vitals_changed.connect(_on_vitals_changed)
 		_on_vitals_changed(_player.get_hit_points(), _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
+
+
+func bind_quest_manager(qm: QuestManager) -> void:
+	_quest_manager = qm
+	if _quest_journal != null:
+		_quest_journal.bind_manager(qm)
+	if qm != null:
+		if not qm.progression_updated.is_connected(_on_progression_updated):
+			qm.progression_updated.connect(_on_progression_updated)
+		if not qm.leveled_up.is_connected(_on_leveled_up):
+			qm.leveled_up.connect(_on_leveled_up)
+		if not qm.quest_feedback.is_connected(_on_quest_feedback):
+			qm.quest_feedback.connect(_on_quest_feedback)
+
+
+func toggle_quest_journal() -> void:
+	if _quest_journal != null:
+		_quest_journal.visible = not _quest_journal.visible
+		if _quest_journal.visible:
+			_quest_journal.refresh()
+
+
+func _on_progression_updated(lv: int, xp: int, xp_to_next: int, gold: int, is_max: bool) -> void:
+	if _meta_label != null:
+		var parts := _meta_label.text.split("•")
+		var cls := parts[1].strip_edges() if parts.size() > 1 else "Adventurer"
+		_meta_label.text = "%s  •  %s" % [LevelProgression.format_level_badge(lv), cls]
+	if _exp_bar != null:
+		_exp_bar.max_value = 1 if is_max else maxi(xp_to_next, 1)
+		_exp_bar.value = 1 if is_max else xp
+	if _exp_label != null:
+		_exp_label.text = "MAX LEVEL REACHED • LEVEL 100" if is_max else "EXP: %d / %d" % [xp, xp_to_next]
+	if _gold_label != null:
+		_gold_label.text = "Gold: %d" % gold
+
+
+func _on_leveled_up(new_level: int, is_max: bool) -> void:
+	if _level_up_banner != null and _level_up_label != null:
+		_level_up_label.text = "MAX LEVEL REACHED\nLEVEL 100" if is_max else "LEVEL UP!\nLEVEL %d" % new_level
+		_level_up_banner.visible = true
+		var tw := create_tween()
+		tw.tween_interval(3.0)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(_level_up_banner):
+				_level_up_banner.visible = false
+		)
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.play_sfx("create")
+	if _player != null and is_instance_valid(_player) and _player.get_parent() is Node3D:
+		SkillVfxFactory.spawn_buff_aura(_player.get_parent() as Node3D, _player.global_position, Color(1.0, 0.88, 0.36), Color(1.0, 0.98, 0.82), 1.8, false)
+
+
+func _on_quest_feedback(msg: String) -> void:
+	if _quest_toast_label != null:
+		_quest_toast_label.text = msg
 
 
 func _on_vitals_changed(hp: int, max_hp: int, _sp: int, _max_sp: int) -> void:
@@ -161,6 +225,14 @@ func _build_ui() -> void:
 	_exp_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_MUTED)
 	tl_vbox.add_child(_exp_label)
 
+	_gold_label = Label.new()
+	_gold_label.text = "Gold: 0"
+	if f_body != null:
+		_gold_label.add_theme_font_override("font", f_body)
+	_gold_label.add_theme_font_size_override("font_size", 11)
+	_gold_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
+	tl_vbox.add_child(_gold_label)
+
 	# Top-right: Location + Minimap + Return Button
 	var tr_vbox := VBoxContainer.new()
 	tr_vbox.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -229,6 +301,46 @@ func _build_ui() -> void:
 	ret_btn.custom_minimum_size = Vector2(220, 38)
 	ret_btn.pressed.connect(func() -> void: return_to_characters_requested.emit())
 	tr_vbox.add_child(ret_btn)
+
+	var journal_btn := Button.new()
+	journal_btn.text = "QUEST JOURNAL (J)"
+	EtheriaAuthTheme.style_secondary_button(journal_btn)
+	journal_btn.custom_minimum_size = Vector2(220, 36)
+	journal_btn.pressed.connect(toggle_quest_journal)
+	tr_vbox.add_child(journal_btn)
+
+	_quest_toast_label = Label.new()
+	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
+	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_quest_toast_label.offset_top = -38
+	_quest_toast_label.offset_bottom = -12
+	_quest_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_body != null:
+		_quest_toast_label.add_theme_font_override("font", f_body)
+	_quest_toast_label.add_theme_font_size_override("font_size", 14)
+	_quest_toast_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	root.add_child(_quest_toast_label)
+
+	_level_up_banner = PanelContainer.new()
+	_level_up_banner.visible = false
+	_level_up_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_level_up_banner.offset_left = -180
+	_level_up_banner.offset_right = 180
+	_level_up_banner.offset_top = 80
+	_level_up_banner.offset_bottom = 160
+	_level_up_banner.add_theme_stylebox_override("panel", _panel_style())
+	root.add_child(_level_up_banner)
+
+	_level_up_label = Label.new()
+	_level_up_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_title != null:
+		_level_up_label.add_theme_font_override("font", f_title)
+	_level_up_label.add_theme_font_size_override("font_size", 18)
+	_level_up_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	_level_up_banner.add_child(_level_up_label)
+
+	_quest_journal = QuestJournalPanel.new()
+	root.add_child(_quest_journal)
 
 
 func _panel_style() -> StyleBoxFlat:
