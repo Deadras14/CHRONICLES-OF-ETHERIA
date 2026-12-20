@@ -31,8 +31,10 @@ var _exp_bar: ProgressBar
 var _exp_label: Label
 var _class_icon: TextureRect
 var _location_label: Label
-var _minimap_dot: ColorRect
+var _minimap_dot: Control
 var _minimap_quest_dot: ColorRect
+var _minimap_canvas: Control
+var _minimap_zoom: float = 1.45
 var _coords_label: Label
 var _status_label: Label
 var _gold_label: Label
@@ -115,10 +117,18 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _player != null and is_instance_valid(_player) and _minimap_dot != null:
 		var p := _player.global_position
-		var nx := clampf((p.x + 55.0) / 110.0, 0.04, 0.96)
-		var nz := clampf((p.z + 55.0) / 100.0, 0.04, 0.96)
-		_minimap_dot.position = Vector2(nx * _minimap_size - 4.0, nz * _minimap_size - 4.0)
-		_minimap_dot.pivot_offset = Vector2(4, 4)
+		var nx := clampf((p.x + 56.0) / 112.0, 0.0, 1.0)
+		var nz := clampf((p.z + 56.0) / 112.0, 0.0, 1.0)
+		if _minimap_canvas != null:
+			var c_size := 256.0 * _minimap_zoom
+			_minimap_canvas.size = Vector2(c_size, c_size)
+			var target_px := Vector2(nx * c_size, nz * c_size)
+			var half_view := Vector2(_minimap_size * 0.5, _minimap_size * 0.5)
+			_minimap_canvas.position = half_view - target_px
+			_minimap_dot.position = half_view - Vector2(9, 9)
+		else:
+			_minimap_dot.position = Vector2(nx * _minimap_size - 9.0, nz * _minimap_size - 9.0)
+		_minimap_dot.pivot_offset = Vector2(9, 9)
 		_minimap_dot.rotation = -_player.rotation.y
 		if _coords_label != null:
 			_coords_label.text = "Pos: (%.0f, %.0f)" % [p.x, p.z]
@@ -130,6 +140,7 @@ func _process(_delta: float) -> void:
 func toggle_minimap_size() -> void:
 	_minimap_expanded = not _minimap_expanded
 	_minimap_size = 190.0 if _minimap_expanded else 136.0
+	_minimap_zoom = 1.65 if _minimap_expanded else 1.45
 	if _minimap_bg != null:
 		_minimap_bg.custom_minimum_size = Vector2(_minimap_size, _minimap_size)
 
@@ -716,51 +727,65 @@ func _build_ui() -> void:
 
 	var map_bg := ColorRect.new()
 	_minimap_bg = map_bg
-	map_bg.color = Color(0.10, 0.20, 0.15, 0.96)
+	map_bg.color = Color(0.05, 0.08, 0.14, 0.98)
 	map_bg.custom_minimum_size = Vector2(136, 136)
 	map_bg.clip_contents = true
 	map_bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	loc_box.add_child(map_bg)
 
-	# Northern river & road on minimap
-	var mriv := ColorRect.new()
-	mriv.color = Color(0.15, 0.45, 0.72, 0.90)
-	mriv.size = Vector2(190, 8)
-	mriv.position = Vector2(0, 14)
-	map_bg.add_child(mriv)
+	_minimap_canvas = Control.new()
+	var c_sz := 256.0 * _minimap_zoom
+	_minimap_canvas.size = Vector2(c_sz, c_sz)
+	map_bg.add_child(_minimap_canvas)
 
-	var mroad := ColorRect.new()
-	mroad.color = Color(0.48, 0.43, 0.34, 0.78)
-	mroad.size = Vector2(6, 190)
-	mroad.position = Vector2(65, 0)
-	map_bg.add_child(mroad)
+	var mm_art := TextureRect.new()
+	mm_art.texture = WorldMapArtGenerator.get_asteria_map_texture()
+	mm_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mm_art.stretch_mode = TextureRect.STRETCH_SCALE
+	mm_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_minimap_canvas.add_child(mm_art)
 
-	# Town square marker in minimap center
-	var town_mark := ColorRect.new()
-	town_mark.color = Color(0.84, 0.70, 0.42, 0.42)
-	town_mark.size = Vector2(34, 34)
-	town_mark.position = Vector2(51, 56)
-	map_bg.add_child(town_mark)
-
-	# Dungeon & NPC dots
-	for mpos in [Vector3(-22, 0, -34), Vector3(0, 0, -7), Vector3(6.5, 0, -7), Vector3(-3, 0, 14.5)]:
-		var nd := ColorRect.new()
-		nd.color = Color(0.95, 0.35, 0.42) if mpos.z < -20 else Color(0.96, 0.82, 0.36)
-		nd.size = Vector2(4, 4)
-		nd.position = Vector2(clampf((mpos.x + 55.0) / 110.0, 0.04, 0.96) * 136.0 - 2.0, clampf((mpos.z + 55.0) / 100.0, 0.04, 0.96) * 136.0 - 2.0)
-		map_bg.add_child(nd)
-
-	_minimap_dot = ColorRect.new()
-	_minimap_dot.color = Color(0.32, 0.92, 1.0, 1.0)
-	_minimap_dot.size = Vector2(8, 8)
-	_minimap_dot.position = Vector2(64, 64)
-	map_bg.add_child(_minimap_dot)
+	# Key world icons on minimap (Dungeon, Portal, Blacksmith, Elder)
+	var mm_icons := [
+		{"pos": Vector3(-22, 0, -34), "tex": "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/dungeon.png"},
+		{"pos": Vector3(-12.5, 0, 17.5), "tex": MINIMAP_FRAME_TEX.replace("minimap_square_frame.png", "minimap_marker_portal.png")},
+		{"pos": Vector3(0, 0, -7.2), "tex": "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/village.png"},
+		{"pos": Vector3(8.5, 0, 10.2), "tex": "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/blacksmith.png"},
+	]
+	for mi_def in mm_icons:
+		var mpos: Vector3 = mi_def["pos"]
+		var tex_p := str(mi_def["tex"])
+		if ResourceLoader.exists(tex_p):
+			var ic := TextureRect.new()
+			ic.texture = load(tex_p) as Texture2D
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.size = Vector2(14, 14)
+			var mx := clampf((mpos.x + 56.0) / 112.0, 0.04, 0.96)
+			var mz := clampf((mpos.z + 56.0) / 112.0, 0.04, 0.96)
+			ic.position = Vector2(mx * c_sz - 7.0, mz * c_sz - 7.0)
+			_minimap_canvas.add_child(ic)
 
 	_minimap_quest_dot = ColorRect.new()
 	_minimap_quest_dot.color = Color(1.0, 0.85, 0.22, 1.0)
 	_minimap_quest_dot.size = Vector2(8, 8)
 	_minimap_quest_dot.visible = false
-	map_bg.add_child(_minimap_quest_dot)
+	_minimap_canvas.add_child(_minimap_quest_dot)
+
+	if ResourceLoader.exists(MINIMAP_ARROW_TEX):
+		var arrow := TextureRect.new()
+		arrow.texture = load(MINIMAP_ARROW_TEX) as Texture2D
+		arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		arrow.size = Vector2(18, 18)
+		_minimap_dot = arrow
+	else:
+		var fallback_dot := ColorRect.new()
+		fallback_dot.color = Color(0.32, 0.92, 1.0, 1.0)
+		fallback_dot.size = Vector2(10, 10)
+		_minimap_dot = fallback_dot
+	_minimap_dot.position = Vector2(59, 59)
+	map_bg.add_child(_minimap_dot)
 
 	if ResourceLoader.exists(MINIMAP_FRAME_TEX):
 		var mm_frame := NinePatchRect.new()
@@ -1052,6 +1077,12 @@ func _build_ui() -> void:
 	root.add_child(_dialogue_modal)
 
 	_world_map_panel = WorldMapPanel.new()
+	_world_map_panel.navigate_requested.connect(func(target_pos: Vector3, label: String) -> void:
+		if _quest_nav != null and _quest_nav.has_method("start_navigation_to"):
+			_quest_nav.start_navigation_to(target_pos, label)
+		elif _quest_nav != null and _quest_nav.has_method("navigate_to"):
+			_quest_nav.navigate_to(target_pos, label)
+	)
 	root.add_child(_world_map_panel)
 
 	_skill_book_panel = SkillBookPanel.new()

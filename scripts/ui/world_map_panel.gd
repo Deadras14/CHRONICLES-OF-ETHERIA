@@ -44,20 +44,29 @@ const WORLD_MARKERS: Array[Dictionary] = [
 	{"id": "elite_warden", "label": "[Elite] Void-Touched Warden", "cat": "activity", "pos": Vector3(-32.0, 0, -24.0), "color": Color(1.0, 0.58, 0.22), "sym": "⚔"},
 ]
 
+signal navigate_requested(target_pos: Vector3, label: String)
+
 var _panel: PanelContainer
 var _player: PlayerController
 var _social: SocialManager
 var _viewport_clip: Control
 var _map_content: Control
+var _fog_rect: TextureRect
 var _player_marker: Control
-var _player_dir_lbl: Label
 var _coords_lbl: Label
 var _tooltip_lbl: Label
+var _nav_button: Button
 var _regions_vbox: VBoxContainer
+var _region_detail_lbl: Label
+var _selected_region_id: String = "first_frontier"
+var _selected_marker_pos: Vector3 = Vector3.ZERO
+var _selected_marker_label: String = ""
+var _has_selected_marker: bool = false
 var _event_dot: Button
 var _boss_dot: Button
 var _marker_nodes: Array[Dictionary] = [] # {btn: Button, cat: String, pos: Vector3, label: String}
 var _discovered_landmarks: Dictionary = {}
+var _explored_points: Array[Vector3] = []
 
 var _zoom: float = 1.0
 var _pan: Vector2 = Vector2.ZERO
@@ -197,46 +206,80 @@ func _build_ui() -> void:
 	_build_illustrated_terrain()
 	_build_markers()
 
-	# Right: Region Navigation Panel (10 Regions)
+	# Right: 10-Region World Registry + Selected Region Details
+	var right_col := VBoxContainer.new()
+	right_col.custom_minimum_size = Vector2(360, 0)
+	right_col.add_theme_constant_override("separation", 6)
+	hbox.add_child(right_col)
+
 	var right_scroll := ScrollContainer.new()
-	right_scroll.custom_minimum_size = Vector2(360, 0)
+	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	hbox.add_child(right_scroll)
+	right_col.add_child(right_scroll)
 
 	_regions_vbox = VBoxContainer.new()
 	_regions_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_regions_vbox.add_theme_constant_override("separation", 6)
+	_regions_vbox.add_theme_constant_override("separation", 5)
 	right_scroll.add_child(_regions_vbox)
 
-	for ch in StoryCatalog.CHAPTERS:
-		var impl := bool(ch.get("implemented", false))
+	for rid: String in WorldRegionRegistry.list_region_ids():
+		var reg := WorldRegionRegistry.get_region(rid)
+		var impl := bool(reg.get("playable", false))
 		var card := PanelContainer.new()
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var csb := StyleBoxFlat.new()
 		csb.bg_color = Color(0.07, 0.11, 0.20, 0.94) if impl else Color(0.045, 0.055, 0.10, 0.65)
 		csb.border_color = EtheriaAuthTheme.COL_GOLD if impl else Color(0.3, 0.34, 0.45, 0.35)
 		csb.set_border_width_all(1)
 		csb.set_corner_radius_all(6)
-		csb.set_content_margin_all(8)
+		csb.set_content_margin_all(7)
 		card.add_theme_stylebox_override("panel", csb)
+		var rid_copy := rid
+		card.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton:
+				var mb := ev as InputEventMouseButton
+				if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+					_select_region(rid_copy)
+		)
 		_regions_vbox.add_child(card)
 
 		var rl := Label.new()
-		var state_txt := "PLAYABLE (Lv. %s) • Active Region" % str(ch["bracket"]) if impl else "UNDISCOVERED • COMING LATER (Lv. %s)" % str(ch["bracket"])
-		rl.text = "%d. %s\n%s" % [int(ch["chapter"]), str(ch["region"]), state_txt]
+		var st_str := "PLAYABLE (Lv. %s)" % str(reg.get("recommended_level", "1-10")) if impl else "%s (Lv. %s)" % [str(reg.get("status", "LOCKED")), str(reg.get("recommended_level", ""))]
+		rl.text = "%d. %s\n%s" % [int(reg.get("number", 1)), str(reg.get("display_name", rid)), st_str]
 		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if f_body != null:
 			rl.add_theme_font_override("font", f_body)
 		rl.add_theme_font_size_override("font_size", 12)
 		rl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT if impl else EtheriaAuthTheme.COL_TEXT_MUTED)
 		card.add_child(rl)
 
-	# Bottom Tooltip + Legend Bar
+	var detail_card := PanelContainer.new()
+	var dsb := StyleBoxFlat.new()
+	dsb.bg_color = Color(0.05, 0.075, 0.14, 0.94)
+	dsb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
+	dsb.set_border_width_all(1)
+	dsb.set_corner_radius_all(6)
+	dsb.set_content_margin_all(8)
+	detail_card.add_theme_stylebox_override("panel", dsb)
+	right_col.add_child(detail_card)
+
+	_region_detail_lbl = Label.new()
+	_region_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_region_detail_lbl.add_theme_font_override("font", f_body)
+	_region_detail_lbl.add_theme_font_size_override("font_size", 12)
+	_region_detail_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
+	detail_card.add_child(_region_detail_lbl)
+	_select_region("first_frontier")
+
+	# Bottom Tooltip + Navigate + Legend Bar
 	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 12)
+	foot.add_theme_constant_override("separation", 10)
 	vbox.add_child(foot)
 
 	_tooltip_lbl = Label.new()
-	_tooltip_lbl.text = "Hover or click a map icon for details • Drag to pan, scroll or +/- to zoom."
+	_tooltip_lbl.text = "Click a map marker for details & navigation • Drag to pan, scroll or +/- to zoom."
 	_tooltip_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if f_body != null:
 		_tooltip_lbl.add_theme_font_override("font", f_body)
@@ -244,64 +287,92 @@ func _build_ui() -> void:
 	_tooltip_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 	foot.add_child(_tooltip_lbl)
 
+	_nav_button = Button.new()
+	_nav_button.text = "NAVIGATE HERE"
+	_nav_button.disabled = true
+	EtheriaAuthTheme.style_primary_button(_nav_button)
+	_nav_button.custom_minimum_size = Vector2(138, 30)
+	_nav_button.pressed.connect(func() -> void:
+		if _has_selected_marker:
+			navigate_requested.emit(_selected_marker_pos, _selected_marker_label)
+			visible = false
+	)
+	foot.add_child(_nav_button)
+
 	var leg := Label.new()
-	leg.text = "Legend: ▲ Player  ★ NPC  ⚒ Forge  ☠ Dungeon  ⚔ Elite/Boss  ✦ Landmark"
+	leg.text = "Legend: Player • NPC • Forge • Shop • Healer • Dungeon • Boss • Waypoint"
 	leg.add_theme_font_size_override("font_size", 11)
 	leg.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
 	foot.add_child(leg)
 
 
+func _select_region(region_id: String) -> void:
+	_selected_region_id = region_id
+	var reg := WorldRegionRegistry.get_region(region_id)
+	if _region_detail_lbl == null or reg.is_empty():
+		return
+	var impl := bool(reg.get("playable", false))
+	var pts: Array = reg.get("travel_points", [])
+	var disc_txt := "Discovered Landmarks: %d" % _discovered_landmarks.size() if impl else "Status: %s" % str(reg.get("status", "LOCKED"))
+	_region_detail_lbl.text = "%s (Lv. %s)\n%s\n%s\nTravel Points: %s" % [
+		str(reg.get("display_name", region_id)),
+		str(reg.get("recommended_level", "")),
+		str(reg.get("description", "")),
+		disc_txt,
+		", ".join(pts),
+	]
+
+
 func _build_illustrated_terrain() -> void:
-	# Grassland base
-	var grass := ColorRect.new()
-	grass.color = Color(0.11, 0.21, 0.16, 1.0)
-	grass.size = Vector2(520, 410)
-	grass.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map_content.add_child(grass)
+	var art := TextureRect.new()
+	art.texture = WorldMapArtGenerator.get_asteria_map_texture()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.size = Vector2(520, 410)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_content.add_child(art)
 
-	# Forested highlands (West & East)
-	for fp in [Rect2(15, 25, 110, 150), Rect2(385, 30, 120, 180), Rect2(20, 260, 120, 130)]:
-		var fr := ColorRect.new()
-		fr.color = Color(0.08, 0.16, 0.13, 0.85)
-		fr.position = fp.position
-		fr.size = fp.size
-		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_map_content.add_child(fr)
+	# Zone geography labels (non-overlapping with marker icons)
+	var zone_labels := [
+		{"text": "NORTHERN FRONTIER RIVER", "pos": Vector3(0, 0, -45), "col": Color(0.75, 0.90, 1.0, 0.85)},
+		{"text": "FORGOTTEN CATACOMBS", "pos": Vector3(-24, 0, -39), "col": Color(0.95, 0.55, 0.62, 0.90)},
+		{"text": "ANCIENT FOREST", "pos": Vector3(-8, 0, -25), "col": Color(0.68, 0.92, 0.72, 0.85)},
+		{"text": "FOREST OUTSKIRTS", "pos": Vector3(-26, 0, -10), "col": Color(0.68, 0.92, 0.72, 0.82)},
+		{"text": "TOWN OF ASTERIA", "pos": Vector3(-7, 0, -13), "col": EtheriaAuthTheme.COL_GOLD_BRIGHT},
+		{"text": "WHISPERING FIELDS", "pos": Vector3(22, 0, 16), "col": Color(0.96, 0.86, 0.58, 0.85)},
+		{"text": "BEGINNER MEADOW", "pos": Vector3(-20, 0, 27), "col": Color(0.72, 0.95, 0.68, 0.85)},
+	]
+	for zl in zone_labels:
+		var lbl := Label.new()
+		lbl.text = str(zl["text"])
+		lbl.position = _world_to_map(zl["pos"]) - Vector2(45, 8)
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_color_override("font_color", zl["col"])
+		lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.92))
+		lbl.add_theme_constant_override("outline_size", 3)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map_content.add_child(lbl)
 
-	# Northern Frontier River at Z = -42
-	var river_y := _world_to_map(Vector3(0, 0, -42)).y
-	var river := ColorRect.new()
-	river.color = Color(0.14, 0.42, 0.68, 0.92)
-	river.position = Vector2(0, river_y - 10)
-	river.size = Vector2(520, 22)
-	river.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map_content.add_child(river)
+	# Dynamic Exploration Fog
+	_fog_rect = TextureRect.new()
+	_fog_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fog_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_fog_rect.size = Vector2(520, 410)
+	_fog_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_content.add_child(_fog_rect)
+	_refresh_fog()
 
-	# North-South Stone Road (X = 0)
-	var road_x := _world_to_map(Vector3(0, 0, 0)).x
-	var road := ColorRect.new()
-	road.color = Color(0.46, 0.42, 0.34, 0.82)
-	road.position = Vector2(road_x - 8, 16)
-	road.size = Vector2(16, 375)
-	road.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map_content.add_child(road)
 
-	# Asteria Town Square Footprint
-	var town_tl := _world_to_map(Vector3(-16, 0, -16))
-	var town_br := _world_to_map(Vector3(16, 0, 16))
-	var town_rect := ColorRect.new()
-	town_rect.color = Color(0.62, 0.54, 0.38, 0.48)
-	town_rect.position = town_tl
-	town_rect.size = town_br - town_tl
-	town_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map_content.add_child(town_rect)
-
-	var town_lbl := Label.new()
-	town_lbl.text = "ASTERIA"
-	town_lbl.position = town_tl + Vector2(6, 4)
-	town_lbl.add_theme_font_size_override("font_size", 11)
-	town_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
-	_map_content.add_child(town_lbl)
+func _refresh_fog() -> void:
+	if _fog_rect == null:
+		return
+	var pts: Array[Vector3] = [Vector3.ZERO]
+	for dl in _discovered_landmarks.values():
+		if dl is Dictionary and dl.has("pos"):
+			pts.append(dl["pos"] as Vector3)
+	for ep in _explored_points:
+		pts.append(ep)
+	_fog_rect.texture = WorldMapArtGenerator.build_exploration_fog_texture(pts)
 
 
 func _build_markers() -> void:
@@ -319,12 +390,22 @@ func _build_markers() -> void:
 	_map_content.add_child(_boss_dot)
 
 	_player_marker = Control.new()
-	_player_marker.size = Vector2(20, 20)
-	_player_dir_lbl = Label.new()
-	_player_dir_lbl.text = "▲"
-	_player_dir_lbl.add_theme_font_size_override("font_size", 16)
-	_player_dir_lbl.add_theme_color_override("font_color", Color(0.25, 0.95, 1.0))
-	_player_marker.add_child(_player_dir_lbl)
+	_player_marker.size = Vector2(24, 24)
+	var ptex_path := MARKER_DIR + "player.png"
+	if ResourceLoader.exists(ptex_path):
+		var pr := TextureRect.new()
+		pr.texture = load(ptex_path) as Texture2D
+		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pr.size = Vector2(24, 24)
+		pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_player_marker.add_child(pr)
+	else:
+		var pl := Label.new()
+		pl.text = "▲"
+		pl.add_theme_font_size_override("font_size", 16)
+		pl.add_theme_color_override("font_color", Color(0.25, 0.95, 1.0))
+		_player_marker.add_child(pl)
 	_map_content.add_child(_player_marker)
 
 
@@ -360,6 +441,11 @@ func _create_marker_button(sym: String, col: Color, full_label: String, wpos: Ve
 
 
 func _show_marker_info(label_text: String, wpos: Vector3) -> void:
+	_selected_marker_pos = wpos
+	_selected_marker_label = label_text
+	_has_selected_marker = true
+	if _nav_button != null:
+		_nav_button.disabled = false
 	if _tooltip_lbl == null:
 		return
 	var dist_txt := ""
@@ -434,11 +520,17 @@ func open_map() -> void:
 func refresh_markers() -> void:
 	if _player != null and is_instance_valid(_player) and _player_marker != null:
 		var p := _player.global_position
-		_player_marker.position = _world_to_map(p) - Vector2(10, 10)
-		_player_marker.pivot_offset = Vector2(10, 10)
+		_player_marker.position = _world_to_map(p) - Vector2(12, 12)
+		_player_marker.pivot_offset = Vector2(12, 12)
 		_player_marker.rotation = -_player.rotation.y
 		if _coords_lbl != null:
 			_coords_lbl.text = "Asteria & First Frontier • Pos: (%.0f, %.0f)" % [p.x, p.z]
+		var added := false
+		if _explored_points.is_empty() or _explored_points[-1].distance_to(p) > 8.0:
+			_explored_points.append(p)
+			added = true
+		if added:
+			_refresh_fog()
 
 
 func set_active_event_marker(active: bool, pos: Vector3 = Vector3.ZERO, title: String = "") -> void:
@@ -464,6 +556,8 @@ func discover_landmark(landmark_id: String, label: String, pos: Vector3) -> void
 	var btn := _create_marker_button("✦", Color(0.38, 0.94, 0.62), "Discovered: %s" % label, pos)
 	_map_content.add_child(btn)
 	_discovered_landmarks[landmark_id] = {"label": label, "pos": pos, "btn": btn}
+	_refresh_fog()
+	_select_region(_selected_region_id)
 
 
 func get_discovered_landmark_count() -> int:
