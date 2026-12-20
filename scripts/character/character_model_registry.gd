@@ -6,6 +6,7 @@ extends RefCounted
 ## are not included in the KayKit Adventurers 1.0 pack.
 
 const ROGUE_GLB := "res://assets/characters/kaykit_adventurers/Characters/gltf/Rogue.glb"
+const KNIGHT_GLB := "res://assets/characters/kaykit_adventurers/Characters/gltf/Knight.glb"
 
 const REGISTRY := {
 	"warrior": {
@@ -48,11 +49,14 @@ const REGISTRY := {
 	},
 	"archer": {
 		"male": {
-			"variant": "rogue_hooded",
-			"path": "res://assets/characters/kaykit_adventurers/Characters/gltf/Rogue_Hooded.glb",
-			"head_source": "",
+			"variant": "rogue",
+			"path": ROGUE_GLB,
+			"head_source": KNIGHT_GLB,
+			"head_node": "Knight_Head",
+			"replace_head": "Rogue_Head",
 			"hide_hat_default": false,
 			"dedicated_female_body": false,
+			"note": "Rogue body with short-haired Knight_Head for Male Ranger.",
 		},
 		"female": {
 			"variant": "rogue",
@@ -60,16 +64,19 @@ const REGISTRY := {
 			"head_source": "",
 			"hide_hat_default": false,
 			"dedicated_female_body": false,
-			"note": "Uses Rogue.glb (long hair Rogue_Head); dedicated female torso GLB not in KayKit 1.0.",
+			"note": "Uses Rogue.glb (long-haired Rogue_Head) for Female Ranger.",
 		},
 	},
 	"thief": {
 		"male": {
-			"variant": "rogue_hooded",
-			"path": "res://assets/characters/kaykit_adventurers/Characters/gltf/Rogue_Hooded.glb",
-			"head_source": "",
+			"variant": "rogue",
+			"path": ROGUE_GLB,
+			"head_source": KNIGHT_GLB,
+			"head_node": "Knight_Head",
+			"replace_head": "Rogue_Head",
 			"hide_hat_default": false,
 			"dedicated_female_body": false,
+			"note": "Rogue body with short-haired Knight_Head for Male Rogue.",
 		},
 		"female": {
 			"variant": "rogue",
@@ -77,7 +84,7 @@ const REGISTRY := {
 			"head_source": "",
 			"hide_hat_default": false,
 			"dedicated_female_body": false,
-			"note": "Uses Rogue.glb (long hair Rogue_Head); dedicated female torso GLB not in KayKit 1.0.",
+			"note": "Uses Rogue.glb (long-haired Rogue_Head) for Female Rogue.",
 		},
 	},
 	"cleric": {
@@ -121,11 +128,17 @@ static func resolve(class_id: String, appearance_type: String, explicit_variant:
 			elif explicit_variant == "mage":
 				info["replace_head"] = "Mage_Head"
 			elif explicit_variant == "rogue_hooded":
-				info["replace_head"] = "Rogue_Head_Hooded"
-				if gender == "female":
-					info["head_source"] = ROGUE_GLB
-			elif explicit_variant == "rogue":
+				# Preserve the hood! Rogue_Head_Hooded is a single combined mesh in KayKit 1.0.
 				info["head_source"] = ""
+				info["replace_head"] = ""
+			elif explicit_variant == "rogue":
+				if gender == "male":
+					info["head_source"] = KNIGHT_GLB
+					info["head_node"] = "Knight_Head"
+					info["replace_head"] = "Rogue_Head"
+				else:
+					info["head_source"] = ""
+					info["replace_head"] = ""
 	return info
 
 
@@ -134,17 +147,23 @@ static func apply_modular_head_if_needed(model: Node3D, resolved: Dictionary) ->
 	## Skeleton3D while preserving bone names, skin weights, and animations.
 	if model == null or not is_instance_valid(model):
 		return
-	var head_src := str(resolved.get("head_source", ""))
-	if head_src.is_empty() or not ResourceLoader.exists(head_src):
-		return
 	var skel := model.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
 	if skel == null:
 		return
 
-	# Remove previously injected modular head if any
-	var prev := skel.get_node_or_null("ModularFemaleHead")
+	# Remove previously injected modular head immediately (before queue_free) to avoid name collision
+	var prev := skel.get_node_or_null("ModularHeadOverride")
 	if prev != null:
+		skel.remove_child(prev)
 		prev.queue_free()
+
+	var head_src := str(resolved.get("head_source", ""))
+	if head_src.is_empty() or not ResourceLoader.exists(head_src):
+		for hname in ["Rogue_Head", "Knight_Head", "Mage_Head", "Barbarian_Head", "Rogue_Head_Hooded"]:
+			var orig_h := skel.get_node_or_null(hname) as MeshInstance3D
+			if orig_h != null:
+				orig_h.visible = true
+		return
 
 	var replace_name := str(resolved.get("replace_head", ""))
 	if not replace_name.is_empty():
@@ -159,7 +178,7 @@ static func apply_modular_head_if_needed(model: Node3D, resolved: Dictionary) ->
 	var src_mesh_node := src_inst.find_child(str(resolved.get("head_node", "Rogue_Head")), true, false) as MeshInstance3D
 	if src_mesh_node != null and src_mesh_node.mesh != null:
 		var cloned := MeshInstance3D.new()
-		cloned.name = "ModularFemaleHead"
+		cloned.name = "ModularHeadOverride"
 		cloned.mesh = src_mesh_node.mesh
 		if src_mesh_node.skin != null:
 			cloned.skin = src_mesh_node.skin
