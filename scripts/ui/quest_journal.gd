@@ -19,9 +19,15 @@ const CATEGORIES := [
 ]
 
 var _qm: QuestManager
+var _nav: QuestAutoNavigator
 var _active_cat: String = "all"
 var _list_vbox: VBoxContainer
 var _cat_buttons: Dictionary = {}
+
+
+func bind_navigator(nav: QuestAutoNavigator) -> void:
+	_nav = nav
+	refresh()
 
 
 func bind_manager(qm: QuestManager) -> void:
@@ -222,6 +228,20 @@ func refresh() -> void:
 					action_btn.text = str(chk.get("reason", "LOCKED"))
 					action_btn.disabled = true
 			row.add_child(action_btn)
+			if status == "active" or status == "completed":
+				var nav_btn := Button.new()
+				nav_btn.custom_minimum_size = Vector2(126, 38)
+				nav_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				EtheriaAuthTheme.style_primary_button(nav_btn)
+				nav_btn.text = "AUTO-NAVIGATE"
+				var nqid := q.quest_id
+				nav_btn.pressed.connect(func() -> void:
+					_qm.set_tracked_quest(nqid)
+					if _nav != null:
+						_nav.start_navigation(true)
+					visible = false
+				)
+				row.add_child(nav_btn)
 
 
 func _add_info_card(title_text: String, body_text: String, f_title: Font, f_body: Font, highlight: bool) -> void:

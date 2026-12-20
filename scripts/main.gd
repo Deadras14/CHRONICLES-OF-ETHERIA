@@ -358,6 +358,7 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_quest_nav.name = "QuestAutoNavigator"
 		add_child(_quest_nav)
 		_quest_nav.setup(_player, _quest_manager, _skill_ctrl, world_node)
+		_quest_nav.set_current_map_id(_current_map_id)
 		var pi := _player.get_node_or_null("PlayerInput") as PlayerInput
 		if pi != null and not pi.manual_movement_detected.is_connected(_quest_nav.notify_manual_input):
 			pi.manual_movement_detected.connect(_quest_nav.notify_manual_input)
@@ -565,14 +566,20 @@ func travel_to_map(dest_map_id: String) -> bool:
 			_quest_manager.quest_feedback.emit("Travel blocked: %s" % str(chk.get("reason", "Locked")))
 		return false
 	if dest_map_id == "forgotten_catacombs":
+		if _quest_nav != null:
+			_quest_nav.notify_loading_started()
 		enter_dungeon("forgotten_catacombs")
 		_current_map_id = "forgotten_catacombs"
+		if _quest_nav != null:
+			_quest_nav.set_current_map_id(_current_map_id)
 		_discovered_maps[_current_map_id] = true
 		_save_last_location()
 		return true
 	_save_last_location()
 	var m: Dictionary = chk["map"]
 	_current_map_id = str(m["map_id"])
+	if _quest_nav != null:
+		_quest_nav.set_current_map_id(_current_map_id)
 	_discovered_maps[_current_map_id] = true
 	if _player != null and is_instance_valid(_player):
 		_player.global_position = m["arrival_pos"]

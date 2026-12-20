@@ -37,6 +37,7 @@ func setup(char_data: Dictionary) -> void:
 	if _level >= LevelProgression.MAX_LEVEL:
 		_xp = 0
 	_gold = maxi(int(char_data.get("gold", 0)), 0)
+	_load_tracked_quest()
 	_emit_progression()
 	quests_updated.emit()
 
@@ -64,8 +65,26 @@ func get_quest_status(quest_id: String) -> String:
 
 func set_tracked_quest(quest_id: String) -> void:
 	_tracked_quest_id = quest_id
+	_save_tracked_quest()
 	tracked_quest_changed.emit(_tracked_quest_id)
 	quests_updated.emit()
+
+
+func _save_tracked_quest() -> void:
+	if _char_id <= 0:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load("user://tracked_quests.cfg")
+	cfg.set_value("tracked", str(_char_id), _tracked_quest_id)
+	cfg.save("user://tracked_quests.cfg")
+
+
+func _load_tracked_quest() -> void:
+	if _char_id <= 0:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load("user://tracked_quests.cfg") == OK:
+		_tracked_quest_id = str(cfg.get_value("tracked", str(_char_id), ""))
 
 
 func get_tracked_quest_id() -> String:

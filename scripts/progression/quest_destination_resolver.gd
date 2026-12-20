@@ -12,6 +12,8 @@ const NPC_POSITIONS := {
 	"Grand Elder Aurelion": Vector3(0.0, 0.0, -7.2),
 	"Scholar Eldrin": Vector3(6.5, 0.0, -7.2),
 	"Kaelen, the Veiled Wanderer": Vector3(-11.0, 0.0, 9.5),
+	"Training Instructor": Vector3(-7.8, 0.0, 12.2),
+	"Teleport Guide Seraphina": Vector3(4.2, 0.0, 14.5),
 	"Meadow Caretaker Elwen": Vector3(-15.5, 0.0, 21.0),
 	"Field Researcher Tomas": Vector3(-17.2, 0.0, 17.5),
 	"Farmer Bram": Vector3(19.5, 0.0, 12.0),
@@ -49,7 +51,82 @@ const MONSTER_POSITIONS := {
 }
 
 
-static func resolve_quest(q: QuestData, qm: QuestManager) -> Dictionary:
+const TARGET_MAP_IDS := {
+	"Innkeeper Mara": "asteria",
+	"Merchant Pip": "asteria",
+	"Blacksmith Doran": "asteria",
+	"Alchemist Lyra": "asteria",
+	"Guard Captain Rhea": "asteria",
+	"Grand Elder Aurelion": "asteria",
+	"Scholar Eldrin": "asteria",
+	"Kaelen, the Veiled Wanderer": "asteria",
+	"Training Instructor": "asteria",
+	"Teleport Guide Seraphina": "asteria",
+	"Asteria Fountain": "asteria",
+	"Asteria Forge Anvil": "asteria",
+	"Class Trial Dummy": "asteria",
+	"Asteria Apple Crate": "asteria",
+	"Meadow Caretaker Elwen": "beginner_meadow",
+	"Field Researcher Tomas": "beginner_meadow",
+	"Hidden Frontier Cache": "beginner_meadow",
+	"Tiny Slime": "beginner_meadow",
+	"Meadow Toad": "beginner_meadow",
+	"Plague Rat": "beginner_meadow",
+	"Farmer Bram": "whispering_fields",
+	"Hunter Selene": "whispering_fields",
+	"Field Serpent": "whispering_fields",
+	"Briar Spider": "whispering_fields",
+	"Ranger Kael": "forest_outskirts",
+	"Herbalist Mira": "forest_outskirts",
+	"Sunleaf Herb": "forest_outskirts",
+	"Dusk Bat": "forest_outskirts",
+	"Forest Guardian Thalen": "ancient_forest",
+	"Ancient Scholar Erynd": "ancient_forest",
+	"Northern Stone Bridge": "ancient_forest",
+	"Sunken Bridge Shrine": "ancient_forest",
+	"Whispering Cairn": "ancient_forest",
+	"Void-Touched Warden": "ancient_forest",
+	"The Void Titan": "ancient_forest",
+	"forgotten_catacombs": "forgotten_catacombs",
+	"Skeleton Warrior": "forgotten_catacombs",
+	"Crypt Guardian": "forgotten_catacombs",
+}
+
+const CATACOMBS_PORTAL_POS := Vector3(-22.0, 0.0, -34.0)
+
+
+static func _build_result(kind: String, target_name: String, pos: Vector3, stop_dist: float, lbl: String, qm: QuestManager, current_map_id: String) -> Dictionary:
+	var dest_map := str(TARGET_MAP_IDS.get(target_name, current_map_id))
+	if dest_map != current_map_id and qm != null:
+		var chk := WorldRegionRegistry.can_travel_to(dest_map, qm.get_level())
+		if not bool(chk.get("ok", false)):
+			return {"valid": false, "reason": str(chk.get("reason", "Map locked"))}
+	if dest_map == "forgotten_catacombs" and current_map_id != "forgotten_catacombs":
+		return {
+			"valid": true,
+			"kind": "portal",
+			"target_name": "Forgotten Catacombs Portal",
+			"pos": CATACOMBS_PORTAL_POS,
+			"stop_dist": 2.6,
+			"objective_label": "%s (via Portal)" % lbl,
+			"map_id": "ancient_forest",
+			"target_map_id": "forgotten_catacombs",
+			"cross_map": true,
+		}
+	return {
+		"valid": true,
+		"kind": kind,
+		"target_name": target_name,
+		"pos": pos,
+		"stop_dist": stop_dist,
+		"objective_label": lbl,
+		"map_id": dest_map,
+		"target_map_id": dest_map,
+		"cross_map": dest_map != current_map_id,
+	}
+
+
+static func resolve_quest(q: QuestData, qm: QuestManager, current_map_id: String = "asteria") -> Dictionary:
 	if q == null or qm == null:
 		return {"valid": false, "reason": "No tracked quest"}
 	if not q.implemented:
@@ -58,14 +135,7 @@ static func resolve_quest(q: QuestData, qm: QuestManager) -> Dictionary:
 	var st := qm.get_quest_status(q.quest_id)
 	if st == "completed":
 		if not q.quest_giver.is_empty() and NPC_POSITIONS.has(q.quest_giver):
-			return {
-				"valid": true,
-				"kind": "npc",
-				"target_name": q.quest_giver,
-				"pos": NPC_POSITIONS[q.quest_giver],
-				"stop_dist": 2.3,
-				"objective_label": "Return to %s" % q.quest_giver,
-			}
+			return _build_result("npc", q.quest_giver, NPC_POSITIONS[q.quest_giver], 2.3, "Return to %s" % q.quest_giver, qm, current_map_id)
 		return {"valid": false, "reason": "Quest ready to claim"}
 
 	for obj in q.objectives:
@@ -78,14 +148,14 @@ static func resolve_quest(q: QuestData, qm: QuestManager) -> Dictionary:
 		var target := str(obj.get("target", ""))
 		var lbl := str(obj.get("label", target))
 		if NPC_POSITIONS.has(target):
-			return {"valid": true, "kind": "npc", "target_name": target, "pos": NPC_POSITIONS[target], "stop_dist": 2.3, "objective_label": lbl}
+			return _build_result("npc", target, NPC_POSITIONS[target], 2.3, lbl, qm, current_map_id)
 		if MONSTER_POSITIONS.has(target):
-			return {"valid": true, "kind": "monster", "target_name": target, "pos": MONSTER_POSITIONS[target], "stop_dist": 3.5, "objective_label": lbl}
+			return _build_result("monster", target, MONSTER_POSITIONS[target], 3.5, lbl, qm, current_map_id)
 		if LOCATION_POSITIONS.has(target):
-			var k := "dungeon" if otype == "enter_dungeon" else ("collection" if otype == "collect_item" else "visit")
-			return {"valid": true, "kind": k, "target_name": target, "pos": LOCATION_POSITIONS[target], "stop_dist": 2.6, "objective_label": lbl}
+			var k := "portal" if otype == "enter_dungeon" else ("collection" if otype == "collect_item" else "visit")
+			return _build_result(k, target, LOCATION_POSITIONS[target], 2.6, lbl, qm, current_map_id)
 
 	if not q.quest_giver.is_empty() and NPC_POSITIONS.has(q.quest_giver):
-		return {"valid": true, "kind": "npc", "target_name": q.quest_giver, "pos": NPC_POSITIONS[q.quest_giver], "stop_dist": 2.3, "objective_label": q.quest_giver}
+		return _build_result("npc", q.quest_giver, NPC_POSITIONS[q.quest_giver], 2.3, q.quest_giver, qm, current_map_id)
 
 	return {"valid": false, "reason": "No reachable objective destination"}

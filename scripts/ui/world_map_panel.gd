@@ -49,10 +49,14 @@ signal navigate_requested(target_pos: Vector3, label: String)
 var _panel: PanelContainer
 var _player: PlayerController
 var _social: SocialManager
+var _nav: QuestAutoNavigator
+var _qm: QuestManager
 var _viewport_clip: Control
 var _map_content: Control
 var _fog_rect: TextureRect
 var _player_marker: Control
+var _nav_route_line: Line2D
+var _quest_dest_marker: Button
 var _coords_lbl: Label
 var _tooltip_lbl: Label
 var _nav_button: Button
@@ -77,6 +81,41 @@ var _filters: Dictionary = {"player": true, "npc": true, "activity": true, "disc
 func bind_context(player: PlayerController, social: SocialManager = null) -> void:
 	_player = player
 	_social = social
+
+
+func bind_navigator(nav: QuestAutoNavigator, qm: QuestManager = null) -> void:
+	_nav = nav
+	if qm != null:
+		_qm = qm
+	if _nav != null:
+		if not _nav.path_updated.is_connected(_on_nav_path_updated):
+			_nav.path_updated.connect(_on_nav_path_updated)
+		if not _nav.state_changed.is_connected(_on_nav_state_changed):
+			_nav.state_changed.connect(_on_nav_state_changed)
+		if not navigate_requested.is_connected(_on_map_navigate_requested):
+			navigate_requested.connect(_on_map_navigate_requested)
+	refresh_markers()
+
+
+func _on_map_navigate_requested(target_pos: Vector3, label: String) -> void:
+	if _nav != null:
+		_nav.navigate_to_position(target_pos, label)
+
+
+func _on_nav_state_changed(_st: int, _txt: String, _dest: Dictionary) -> void:
+	refresh_markers()
+
+
+func _on_nav_path_updated(points: PackedVector3Array, _dest_pos: Vector3) -> void:
+	if _nav_route_line == null:
+		return
+	_nav_route_line.clear_points()
+	if points.size() < 2 or _nav == null or _nav.get_state() != QuestAutoNavigator.NavState.NAVIGATING:
+		_nav_route_line.visible = false
+		return
+	for pt in points:
+		_nav_route_line.add_point(_world_to_map(pt))
+	_nav_route_line.visible = true
 
 
 func _ready() -> void:
@@ -389,6 +428,16 @@ func _build_markers() -> void:
 	_boss_dot.visible = false
 	_map_content.add_child(_boss_dot)
 
+	_nav_route_line = Line2D.new()
+	_nav_route_line.width = 2.6
+	_nav_route_line.default_color = Color(0.35, 0.92, 1.0, 0.88)
+	_nav_route_line.visible = false
+	_map_content.add_child(_nav_route_line)
+
+	_quest_dest_marker = _create_marker_button("!", Color(1.0, 0.86, 0.25), "Quest Objective", Vector3.ZERO)
+	_quest_dest_marker.visible = false
+	_map_content.add_child(_quest_dest_marker)
+
 	_player_marker = Control.new()
 	_player_marker.size = Vector2(24, 24)
 	var ptex_path := MARKER_DIR + "player.png"
@@ -524,7 +573,30 @@ func refresh_markers() -> void:
 		_player_marker.pivot_offset = Vector2(12, 12)
 		_player_marker.rotation = -_player.rotation.y
 		if _coords_lbl != null:
-			_coords_lbl.text = "Asteria & First Frontier • Pos: (%.0f, %.0f)" % [p.x, p.z]
+			var coord_txt := "Asteria & First Frontier • Pos: (%.0f, %.0f)" % [p.x, p.z]
+			if _nav != null:
+				var d := _nav.get_distance_to_destination()
+				var dinfo := _nav.get_destination_info()
+				if d >= 0.0 and bool(dinfo.get("valid", false)):
+					coord_txt += " • Dest: %s (%.0fm)" % [str(dinfo.get("target_name", "")), d]
+			_coords_lbl.text = coord_txt
+		if _quest_dest_marker != null:
+			var dest_valid := false
+			if _nav != null and bool(_nav.get_destination_info().get("valid", false)):
+				var di := _nav.get_destination_info()
+				_quest_dest_marker.position = _world_to_map(di["pos"]) - Vector2(11, 11)
+				_quest_dest_marker.tooltip_text = "Objective: %s" % str(di.get("objective_label", di.get("target_name", "")))
+				dest_valid = true
+			elif _qm != null and not _qm.get_tracked_quest_id().is_empty():
+				var q := QuestCatalog.get_quest(_qm.get_tracked_quest_id())
+				var di2 := QuestDestinationResolver.resolve_quest(q, _qm)
+				if bool(di2.get("valid", false)):
+					_quest_dest_marker.position = _world_to_map(di2["pos"]) - Vector2(11, 11)
+					_quest_dest_marker.tooltip_text = "Objective: %s" % str(di2.get("objective_label", di2.get("target_name", "")))
+					dest_valid = true
+			_quest_dest_marker.visible = dest_valid
+		if _nav_route_line != null and (_nav == null or _nav.get_state() != QuestAutoNavigator.NavState.NAVIGATING):
+			_nav_route_line.visible = false
 		var added := false
 		if _explored_points.is_empty() or _explored_points[-1].distance_to(p) > 8.0:
 			_explored_points.append(p)

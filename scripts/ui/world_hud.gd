@@ -33,6 +33,7 @@ var _class_icon: TextureRect
 var _location_label: Label
 var _minimap_dot: Control
 var _minimap_quest_dot: ColorRect
+var _minimap_route_line: Line2D
 var _minimap_canvas: Control
 var _minimap_zoom: float = 1.45
 var _coords_label: Label
@@ -770,6 +771,12 @@ func _build_ui() -> void:
 			ic.position = Vector2(mx * c_sz - 7.0, mz * c_sz - 7.0)
 			_minimap_canvas.add_child(ic)
 
+	_minimap_route_line = Line2D.new()
+	_minimap_route_line.width = 2.0
+	_minimap_route_line.default_color = Color(0.35, 0.92, 1.0, 0.85)
+	_minimap_route_line.visible = false
+	_minimap_canvas.add_child(_minimap_route_line)
+
 	_minimap_quest_dot = ColorRect.new()
 	_minimap_quest_dot.color = Color(1.0, 0.85, 0.22, 1.0)
 	_minimap_quest_dot.size = Vector2(8, 8)
@@ -1235,9 +1242,30 @@ func get_admin_panel() -> AdminPanel:
 
 func bind_quest_navigator(nav: QuestAutoNavigator) -> void:
 	_quest_nav = nav
-	if _quest_nav != null and not _quest_nav.state_changed.is_connected(_on_nav_state_changed):
-		_quest_nav.state_changed.connect(_on_nav_state_changed)
+	if _quest_nav != null:
+		if not _quest_nav.state_changed.is_connected(_on_nav_state_changed):
+			_quest_nav.state_changed.connect(_on_nav_state_changed)
+		if not _quest_nav.path_updated.is_connected(_on_nav_path_updated):
+			_quest_nav.path_updated.connect(_on_nav_path_updated)
+	if _quest_journal != null:
+		_quest_journal.bind_navigator(_quest_nav)
+	if _world_map_panel != null:
+		_world_map_panel.bind_navigator(_quest_nav, _quest_manager)
 	_refresh_nav_hud()
+
+
+func _on_nav_path_updated(points: PackedVector3Array, _dest_pos: Vector3) -> void:
+	if _minimap_route_line == null:
+		return
+	_minimap_route_line.clear_points()
+	if points.size() < 2 or _quest_nav == null or _quest_nav.get_state() != QuestAutoNavigator.NavState.NAVIGATING:
+		_minimap_route_line.visible = false
+		return
+	for pt in points:
+		var nx := clampf((pt.x + 55.0) / 110.0, 0.04, 0.96)
+		var nz := clampf((pt.z + 55.0) / 100.0, 0.04, 0.96)
+		_minimap_route_line.add_point(Vector2(nx * _minimap_size, nz * _minimap_size))
+	_minimap_route_line.visible = true
 
 
 func _on_nav_state_changed(_st: int, _txt: String, _dest: Dictionary) -> void:
@@ -1252,6 +1280,8 @@ func _refresh_nav_hud() -> void:
 	_nav_btn.visible = has_q
 	if _nav_cancel_btn != null:
 		_nav_cancel_btn.visible = has_q and _quest_nav != null and _quest_nav.get_state() in [QuestAutoNavigator.NavState.NAVIGATING, QuestAutoNavigator.NavState.PAUSED]
+	if _minimap_route_line != null and (_quest_nav == null or _quest_nav.get_state() != QuestAutoNavigator.NavState.NAVIGATING):
+		_minimap_route_line.visible = false
 	if not has_q:
 		if _nav_status_lbl != null: _nav_status_lbl.visible = false
 		if _minimap_quest_dot != null: _minimap_quest_dot.visible = false

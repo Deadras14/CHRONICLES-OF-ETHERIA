@@ -93,6 +93,12 @@ func _build_terrain_and_bounds() -> void:
 	var nav_reg := NavigationRegion3D.new()
 	nav_reg.name = "FrontierNavRegion"
 	var nav_mesh := NavigationMesh.new()
+	nav_mesh.agent_radius = 0.55
+	nav_mesh.agent_max_climb = 0.4
+	nav_mesh.cell_size = 0.4
+	nav_mesh.cell_height = 0.25
+	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nav_mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
 	nav_mesh.set_vertices(PackedVector3Array([
 		Vector3(-58.0, 0.05, -58.0),
 		Vector3(58.0, 0.05, -58.0),
@@ -102,6 +108,7 @@ func _build_terrain_and_bounds() -> void:
 	nav_mesh.add_polygon(PackedInt32Array([0, 1, 2, 3]))
 	nav_reg.navigation_mesh = nav_mesh
 	add_child(nav_reg)
+	nav_reg.call_deferred("bake_navigation_mesh", false)
 
 	# Dirt/Stone Frontier Roads & Grassland Variation Patches
 	for rdef in [
