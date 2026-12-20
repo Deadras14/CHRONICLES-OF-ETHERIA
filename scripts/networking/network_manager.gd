@@ -19,6 +19,8 @@ signal gathering_node_synced(node_id: String, available: bool, locked_by_char_id
 signal skill_vfx_synced(network_id: int, skill_id: String, origin: Vector3, target_pos: Vector3)
 signal chat_message_synced(msg: Dictionary)
 signal party_dungeon_entry_synced(party_id: String, dungeon_id: String, instance_id: String, member_ids: Array)
+signal player_vitals_synced(network_id: int, hp: int, max_hp: int, sp: int, max_sp: int)
+signal player_death_respawn_synced(network_id: int, is_dead: bool, pos: Vector3)
 
 enum Mode {
 	NONE,
@@ -641,3 +643,43 @@ func _rpc_server_party_dungeon(party_id: String, dungeon_id: String, instance_id
 @rpc("authority", "call_remote", "reliable", 0)
 func _rpc_client_party_dungeon(party_id: String, dungeon_id: String, instance_id: String, member_ids: Array) -> void:
 	party_dungeon_entry_synced.emit(party_id, dungeon_id, instance_id, member_ids)
+
+
+func broadcast_player_vitals(network_id: int, hp: int, max_hp: int, sp: int, max_sp: int) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_player_vitals.rpc(network_id, hp, max_hp, sp, max_sp)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_player_vitals.rpc_id(1, network_id, hp, max_hp, sp, max_sp)
+
+
+@rpc("any_peer", "call_remote", "unreliable", 0)
+func _rpc_server_player_vitals(network_id: int, hp: int, max_hp: int, sp: int, max_sp: int) -> void:
+	if mode != Mode.SERVER:
+		return
+	player_vitals_synced.emit(network_id, hp, max_hp, sp, max_sp)
+	_rpc_client_player_vitals.rpc(network_id, hp, max_hp, sp, max_sp)
+
+
+@rpc("authority", "call_remote", "unreliable", 0)
+func _rpc_client_player_vitals(network_id: int, hp: int, max_hp: int, sp: int, max_sp: int) -> void:
+	player_vitals_synced.emit(network_id, hp, max_hp, sp, max_sp)
+
+
+func broadcast_player_death_respawn(network_id: int, is_dead: bool, pos: Vector3) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_player_death_respawn.rpc(network_id, is_dead, pos)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_player_death_respawn.rpc_id(1, network_id, is_dead, pos)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_player_death_respawn(network_id: int, is_dead: bool, pos: Vector3) -> void:
+	if mode != Mode.SERVER:
+		return
+	player_death_respawn_synced.emit(network_id, is_dead, pos)
+	_rpc_client_player_death_respawn.rpc(network_id, is_dead, pos)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_player_death_respawn(network_id: int, is_dead: bool, pos: Vector3) -> void:
+	player_death_respawn_synced.emit(network_id, is_dead, pos)

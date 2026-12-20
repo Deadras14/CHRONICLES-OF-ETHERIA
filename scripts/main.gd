@@ -324,6 +324,12 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			_world_hud.get_dungeon_hud().exit_dungeon_requested.connect(exit_dungeon)
 	if _player != null and not _player.interaction_triggered.is_connected(_on_player_interacted):
 		_player.interaction_triggered.connect(_on_player_interacted)
+	if _player != null and not _player.died.is_connected(_on_player_died):
+		_player.died.connect(_on_player_died)
+	if _world_hud != null and _world_hud.get_death_modal() != null and not _world_hud.get_death_modal().respawn_requested.is_connected(_on_respawn_requested):
+		_world_hud.get_death_modal().respawn_requested.connect(_on_respawn_requested)
+	if _quest_manager != null and not _quest_manager.leveled_up.is_connected(_on_player_leveled_up_stats):
+		_quest_manager.leveled_up.connect(_on_player_leveled_up_stats)
 
 
 func _on_player_interacted(target: Interactable) -> void:
@@ -339,11 +345,17 @@ func _on_player_interacted(target: Interactable) -> void:
 	if prompt == "Exit The Forgotten Catacombs":
 		exit_dungeon()
 		return
-	if prompt == "Activate Catacomb Checkpoint" and _world_hud != null:
-		_quest_manager.quest_feedback.emit("Checkpoint activated in The Forgotten Catacombs.")
+	if prompt == "Activate Asteria Save Point" and _player != null:
+		_player.set_save_point("asteria_fountain", "Asteria Sanctuary", Vector3(0.0, 0.2, 6.0))
+		_quest_manager.quest_feedback.emit("Save Point set: Asteria Sanctuary.")
+		return
+	if prompt == "Activate Catacomb Checkpoint" and _player != null:
+		var sp_pos := _active_dungeon.get_spawn_position() if _active_dungeon != null else _player.global_position
+		_player.set_save_point("catacombs_checkpoint", "Forgotten Catacombs", sp_pos)
+		_quest_manager.quest_feedback.emit("Save Point set: Forgotten Catacombs Checkpoint.")
 		return
 	if prompt == "Open Ancient Treasure Chest" and _dungeon_mgr != null and not _active_instance_id.is_empty():
-		var cid := int(AuthGateway.selected_character.get("id", 1)) if AuthGateway.selected_character is Dictionary else 1
+		var cid := int(_selected_character().get("id", 1))
 		_dungeon_mgr.claim_reward(_active_instance_id, cid, "treasure", _inventory_manager, _quest_manager)
 		return
 	if prompt == "Craft at Blacksmith Forge" and _world_hud != null:
@@ -416,7 +428,7 @@ func _on_network_node_synced(node_id: String, available: bool, locked_by: int) -
 func enter_dungeon(dungeon_id: String) -> void:
 	if _dungeon_mgr == null or _player == null or _active_dungeon != null:
 		return
-	var cid := int(AuthGateway.selected_character.get("id", 1)) if AuthGateway.selected_character is Dictionary else 1
+	var cid := int(_selected_character().get("id", 1))
 	var party_members: Array[int] = _social_manager.get_party_dungeon_members() if _social_manager != null else []
 	var res := _dungeon_mgr.create_instance(dungeon_id, cid, party_members)
 	if not bool(res.get("ok", false)):
@@ -452,7 +464,7 @@ func enter_dungeon(dungeon_id: String) -> void:
 func exit_dungeon() -> void:
 	if _active_dungeon == null:
 		return
-	var cid := int(AuthGateway.selected_character.get("id", 1)) if AuthGateway.selected_character is Dictionary else 1
+	var cid := int(_selected_character().get("id", 1))
 	if _dungeon_mgr != null:
 		_dungeon_mgr.exit_instance(cid)
 	_active_instance_id = ""
@@ -484,11 +496,54 @@ func _on_dungeon_stage_advanced(_iid: String, new_stage: int) -> void:
 		_active_dungeon.unlock_stage(new_stage)
 
 
-func _on_dungeon_player_damaged(amount: int, _src: String) -> void:
+func _on_dungeon_player_damaged(amount: int, src: String) -> void:
 	if _player == null:
 		return
-	var hp := maxi(_player.get_hit_points() - amount, 1)
-	_player.set_vitals(hp, _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
+	var stype := "trap" if "trap" in src.to_lower() else ("boss" if "boss" in src.to_lower() or "dragon" in src.to_lower() else "normal")
+	if _skill_ctrl != null:
+		_skill_ctrl.apply_incoming_damage(amount, stype, src, _quest_manager)
+	else:
+		var hp := maxi(_player.get_hit_points() - amount, 0)
+		_player.set_vitals(hp, _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
+		if hp <= 0:
+			_player.die(stype)
+
+
+func _selected_character() -> Dictionary:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw != null and gw.get("selected_character") is Dictionary:
+		return gw.get("selected_character") as Dictionary
+	return {}
+
+
+func _on_player_died(source_type: String) -> void:
+	if _world_hud == null or _world_hud.get_death_modal() == null or _player == null:
+		return
+	var cname := str(_selected_character().get("name", "Adventurer"))
+	var xp_lost := _skill_ctrl.get_last_xp_lost() if _skill_ctrl != null else 0
+	var sp: Dictionary = _player.get_save_point()
+	var reason := "Slain by %s enemy." % source_type.capitalize()
+	_world_hud.get_death_modal().show_death(cname, reason, xp_lost, str(sp.get("name", "Asteria Sanctuary")))
+	if _network != null and _online_mode and _network.has_method("broadcast_player_death_respawn"):
+		_network.broadcast_player_death_respawn(_player.get_network_id(), true, _player.global_position)
+
+
+func _on_respawn_requested() -> void:
+	if _player == null:
+		return
+	if _active_dungeon != null:
+		exit_dungeon()
+	var sp: Dictionary = _player.get_save_point()
+	_player.respawn_at(sp.get("pos", Vector3(0.0, 0.2, 6.0)), 0.75, 0.60)
+	if _network != null and _online_mode and _network.has_method("broadcast_player_death_respawn"):
+		_network.broadcast_player_death_respawn(_player.get_network_id(), false, _player.global_position)
+
+
+func _on_player_leveled_up_stats(_new_level: int, _is_max: bool) -> void:
+	if _inventory_manager != null and _inventory_manager.has_method("_sync_player_stats_and_visuals"):
+		_inventory_manager._sync_player_stats_and_visuals()
+	if _player != null:
+		_player.set_vitals(_player.get_max_hit_points(), _player.get_max_hit_points(), _player.get_max_mana_points(), _player.get_max_mana_points())
 
 func get_spawned_player_count() -> int:
 	return _spawned_players.size()

@@ -1,0 +1,16 @@
+ALTER TABLE characters
+    ADD COLUMN IF NOT EXISTS save_point_id VARCHAR(64) NOT NULL DEFAULT 'asteria_town',
+    ADD COLUMN IF NOT EXISTS save_x DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    ADD COLUMN IF NOT EXISTS save_y DOUBLE PRECISION NOT NULL DEFAULT 0.25,
+    ADD COLUMN IF NOT EXISTS save_z DOUBLE PRECISION NOT NULL DEFAULT 11.0,
+    ADD COLUMN IF NOT EXISTS is_dead BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS character_death_events (
+    death_event_id VARCHAR(96) PRIMARY KEY,
+    character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    source_type VARCHAR(24) NOT NULL DEFAULT 'normal',
+    xp_lost BIGINT NOT NULL DEFAULT 0 CHECK (xp_lost >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_death_events_char ON character_death_events(character_id, created_at DESC);

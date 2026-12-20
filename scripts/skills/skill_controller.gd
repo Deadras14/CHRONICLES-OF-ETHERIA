@@ -22,6 +22,11 @@ var _max_hp: int = 100
 var _buff_name: String = ""
 var _buff_remaining: float = 0.0
 var _anim_lock_token: int = 0
+var _regen_accum_hp: float = 0.0
+var _regen_accum_sp: float = 0.0
+var _seen_death_ids: Dictionary = {}
+var _seen_res_ids: Dictionary = {}
+var _last_xp_lost: int = 0
 
 
 func setup(player: PlayerController, world: Node3D, class_id: String) -> Array[SkillData]:
@@ -74,8 +79,22 @@ func activate_skill(skill_id: String) -> bool:
 	var skill := _find_skill(skill_id)
 	if skill == null or _player == null or _world == null:
 		return false
+	if _player.is_dead():
+		skill_executed.emit(skill, "Cannot act while dead.")
+		return false
 	if float(_cooldowns.get(skill_id, 0.0)) > 0.01:
 		return false
+	if skill.mana_cost > 0 and _player.get_skill_points() < skill.mana_cost:
+		skill_executed.emit(skill, "Insufficient Mana (%d needed)." % skill.mana_cost)
+		return false
+
+	if skill.mana_cost > 0:
+		_player.set_vitals(
+			_player.get_hit_points(),
+			_player.get_max_hit_points(),
+			maxi(_player.get_skill_points() - skill.mana_cost, 0),
+			_player.get_max_skill_points()
+		)
 
 	_cooldowns[skill_id] = skill.cooldown
 	_totals[skill_id] = skill.cooldown
@@ -155,20 +174,35 @@ func activate_skill(skill_id: String) -> bool:
 				if hits > 0:
 					feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"heal":
-			var before := _hp
-			_hp = mini(_hp + skill.heal_amount, _max_hp)
+			if _player.is_dead():
+				return false
+			var before_hp := _player.get_hit_points()
+			var max_p_hp := _player.get_max_hit_points()
+			var after_hp := mini(before_hp + skill.heal_amount, max_p_hp)
+			_player.set_vitals(after_hp, max_p_hp, _player.get_skill_points(), _player.get_max_skill_points())
+			_hp = after_hp
+			_max_hp = max_p_hp
 			player_hp_changed.emit(_hp, _max_hp)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin, false)
-			feedback = "%s restored +%d HP (%d/%d)" % [skill.skill_name, _hp - before, _hp, _max_hp]
+			_spawn_floating_number(_player.global_position, "+%d HP" % (after_hp - before_hp), Color(0.35, 0.95, 0.45))
+			feedback = "%s restored +%d HP (%d/%d)" % [skill.skill_name, after_hp - before_hp, after_hp, max_p_hp]
 		"buff":
 			_buff_name = skill.skill_name
 			_buff_remaining = skill.buff_duration
 			buff_changed.emit(_buff_name, _buff_remaining)
-			if skill.heal_amount > 0:
-				_hp = mini(_hp + skill.heal_amount, _max_hp)
+			if skill.heal_amount > 0 and not _player.is_dead():
+				var b_hp := _player.get_hit_points()
+				var mx_hp := _player.get_max_hit_points()
+				var a_hp := mini(b_hp + skill.heal_amount, mx_hp)
+				_player.set_vitals(a_hp, mx_hp, _player.get_skill_points(), _player.get_max_skill_points())
+				_hp = a_hp
+				_max_hp = mx_hp
 				player_hp_changed.emit(_hp, _max_hp)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin, false)
 			feedback = "%s active for %.1fs" % [skill.skill_name, skill.buff_duration]
+		"resurrect":
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin, false)
+			feedback = "Select a fallen party member to resurrect."
 
 	var nm := get_node_or_null("/root/NetworkManager")
 	if nm != null and nm.has_method("broadcast_skill_vfx"):
@@ -194,6 +228,136 @@ func _process(delta: float) -> void:
 		if _buff_remaining <= 0.0:
 			_buff_name = ""
 		buff_changed.emit(_buff_name, _buff_remaining)
+
+	# Passive HP & Mana (SP) regeneration while alive
+	if _player != null and is_instance_valid(_player) and not _player.is_dead():
+		var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), {})
+		var tot: Dictionary = st.get("total", {})
+		var cur_hp := _player.get_hit_points()
+		var mx_hp := _player.get_max_hit_points()
+		var cur_sp := _player.get_skill_points()
+		var mx_sp := _player.get_max_skill_points()
+		var changed_v := false
+		if cur_hp < mx_hp:
+			_regen_accum_hp += float(tot.get("hp_regen", 1.5)) * delta
+			if _regen_accum_hp >= 1.0:
+				var add_h := int(_regen_accum_hp)
+				_regen_accum_hp -= float(add_h)
+				cur_hp = mini(cur_hp + add_h, mx_hp)
+				changed_v = true
+		if cur_sp < mx_sp:
+			_regen_accum_sp += float(tot.get("sp_regen", 3.0)) * delta
+			if _regen_accum_sp >= 1.0:
+				var add_s := int(_regen_accum_sp)
+				_regen_accum_sp -= float(add_s)
+				cur_sp = mini(cur_sp + add_s, mx_sp)
+				changed_v = true
+		if changed_v:
+			_player.set_vitals(cur_hp, mx_hp, cur_sp, mx_sp)
+
+
+func apply_incoming_damage(raw_amount: int, source_type: String = "normal", _source_name: String = "Enemy", quest_mgr: QuestManager = null, death_id: String = "") -> Dictionary:
+	if _player == null or _player.is_dead() or raw_amount <= 0:
+		return {"ok": false, "damage": 0, "dead": _player != null and _player.is_dead()}
+	var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), {})
+	var def := int(st.get("defense", 0))
+	if not _buff_name.is_empty():
+		def += 12
+	var mitigated := maxi(raw_amount - int(def / 3), 1)
+	var new_hp := maxi(_player.get_hit_points() - mitigated, 0)
+	_player.set_vitals(new_hp, _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
+	_spawn_floating_number(_player.global_position, "-%d" % mitigated, Color(1.0, 0.28, 0.22))
+
+	var xp_lost := 0
+	if new_hp <= 0:
+		var did := death_id if not death_id.is_empty() else "death_%d" % Time.get_ticks_msec()
+		if not _seen_death_ids.has(did):
+			_seen_death_ids[did] = true
+			if quest_mgr != null:
+				var cur_xp := quest_mgr.get_xp()
+				var pct := 6 if source_type == "boss" else (4 if source_type == "elite" else 2)
+				xp_lost = int((cur_xp * pct) / 100)
+				if xp_lost > 0:
+					quest_mgr._xp = maxi(cur_xp - xp_lost, 0)
+					quest_mgr._emit_progression()
+			_last_xp_lost = xp_lost
+		_player.die(source_type)
+	return {"ok": true, "damage": mitigated, "hp": new_hp, "dead": new_hp <= 0, "xp_lost": xp_lost}
+
+
+func get_last_xp_lost() -> int:
+	return _last_xp_lost
+
+
+func heal_target(target_player: PlayerController, amount: int) -> Dictionary:
+	if target_player == null or amount <= 0:
+		return {"ok": false, "message": "Invalid target."}
+	if target_player.is_dead():
+		return {"ok": false, "message": "Cannot heal a dead player. Use Resurrection."}
+	var before := target_player.get_hit_points()
+	var after := mini(before + amount, target_player.get_max_hit_points())
+	target_player.set_vitals(after, target_player.get_max_hit_points(), target_player.get_skill_points(), target_player.get_max_skill_points())
+	_spawn_floating_number(target_player.global_position, "+%d HP" % (after - before), Color(0.35, 0.95, 0.45))
+	return {"ok": true, "healed": after - before, "hp": after}
+
+
+func resurrect_party_member(target_player: PlayerController, social_mgr: SocialManager, same_instance: bool = true, request_id: String = "") -> Dictionary:
+	if _player == null or _player.is_dead():
+		return {"ok": false, "message": "Caster cannot resurrect while dead."}
+	if not request_id.is_empty() and _seen_res_ids.has(request_id):
+		return {"ok": false, "message": "Duplicate resurrection request."}
+	var skill := _find_skill("cleric_resurrection")
+	if skill == null:
+		return {"ok": false, "message": "Resurrection skill not available."}
+	if float(_cooldowns.get("cleric_resurrection", 0.0)) > 0.01:
+		return {"ok": false, "message": "Resurrection is on cooldown."}
+	if _player.get_skill_points() < skill.mana_cost:
+		return {"ok": false, "message": "Insufficient Mana (%d needed)." % skill.mana_cost}
+	if target_player == null or target_player == _player:
+		return {"ok": false, "message": "Invalid resurrection target."}
+	if not target_player.is_dead():
+		return {"ok": false, "message": "Target is already alive."}
+	if not same_instance:
+		return {"ok": false, "message": "Target is in a different dungeon instance."}
+	if _player.global_position.distance_to(target_player.global_position) > skill.range_dist:
+		return {"ok": false, "message": "Target is out of Resurrection range (max %.0fm)." % skill.range_dist}
+
+	if social_mgr != null:
+		var pty := social_mgr.get_party_for_character()
+		var members: Array = pty.get("members", [])
+		if members.is_empty() or not members.has(target_player.get_network_id()):
+			return {"ok": false, "message": "Resurrection only works on party members."}
+
+	if not request_id.is_empty():
+		_seen_res_ids[request_id] = true
+	_player.set_vitals(_player.get_hit_points(), _player.get_max_hit_points(), _player.get_skill_points() - skill.mana_cost, _player.get_max_skill_points())
+	_cooldowns["cleric_resurrection"] = skill.cooldown
+	_totals["cleric_resurrection"] = skill.cooldown
+	cooldowns_changed.emit(_cooldowns, _totals)
+
+	_play_skill_animation(skill)
+	if _world != null:
+		CombatVfxDirector._spawn_divine_column(_world, target_player.global_position, Color(1.0, 0.94, 0.52), 1.3)
+	target_player.respawn_at(target_player.global_position, 0.50, 0.40)
+	_spawn_floating_number(target_player.global_position, "RESURRECTED!", Color(1.0, 0.90, 0.35))
+	return {"ok": true, "hp": target_player.get_hit_points(), "sp": target_player.get_skill_points()}
+
+
+func _spawn_floating_number(pos: Vector3, text_val: String, col: Color) -> void:
+	if _world == null or not is_instance_valid(_world):
+		return
+	var lbl := Label3D.new()
+	lbl.text = text_val
+	lbl.position = pos + Vector3(0.0, 2.2, 0.0)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 32
+	lbl.outline_size = 6
+	lbl.modulate = col
+	_world.add_child(lbl)
+	var tw := lbl.create_tween().set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y + 0.9, 0.65)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.65)
+	tw.chain().tween_callback(lbl.queue_free)
 
 
 func _get_player_forward() -> Vector3:

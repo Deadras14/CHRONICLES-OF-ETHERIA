@@ -113,6 +113,17 @@ func _build_fountain_landmark() -> void:
 
 	_add_box_collider(Vector3(0.0, 1.0, 0.0), Vector3(5.6, 2.0, 5.6))
 
+	var save_pt := Interactable.new()
+	save_pt.name = "AsteriaSavePoint"
+	save_pt.interaction_prompt = "Activate Asteria Save Point"
+	save_pt.position = Vector3(0.0, 0.8, 3.2)
+	var sc_col := CollisionShape3D.new()
+	var sc_box := BoxShape3D.new()
+	sc_box.size = Vector3(2.5, 2.0, 2.5)
+	sc_col.shape = sc_box
+	save_pt.add_child(sc_col)
+	add_child(save_pt)
+
 
 func _build_entrance_gate() -> void:
 	# South Town Entrance Gate at Z = 16

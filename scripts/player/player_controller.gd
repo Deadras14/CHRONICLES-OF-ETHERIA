@@ -7,6 +7,8 @@ signal authority_mode_changed(mode: AuthorityMode)
 signal local_jump_requested()
 signal interaction_triggered(target: Interactable)
 signal attack_requested()
+signal died(source_type: String)
+signal respawned()
 
 enum AuthorityMode {
 	LOCAL_PREDICTION,
@@ -62,6 +64,8 @@ var _tick: int = 0
 var _display_name: String = "Wanderer"
 var _character_level: int = 1
 var _character_class: String = "Swordsman"
+var _is_dead: bool = false
+var _save_point: Dictionary = {"id": "asteria_town", "name": "Asteria Town Square", "pos": Vector3(0.0, 0.25, 11.0)}
 var _hit_points: int = 100
 var _max_hit_points: int = 100
 var _skill_points: int = 50
@@ -247,9 +251,44 @@ func set_visual_yaw_immediate(yaw: float) -> void:
 
 
 func _on_attack_requested() -> void:
-	if authority_mode != AuthorityMode.LOCAL_PREDICTION or not _device_input_enabled:
+	if authority_mode != AuthorityMode.LOCAL_PREDICTION or not _device_input_enabled or _is_dead:
 		return
 	attack_requested.emit()
+
+
+func is_dead() -> bool:
+	return _is_dead
+
+
+func set_save_point(sp_id: String, sp_name: String, pos: Vector3) -> void:
+	_save_point = {"id": sp_id, "name": sp_name, "pos": pos}
+
+
+func get_save_point() -> Dictionary:
+	return _save_point.duplicate()
+
+
+func die(source_type: String = "normal") -> void:
+	if _is_dead:
+		return
+	_is_dead = true
+	set_vitals(0, _max_hit_points, _skill_points, _max_skill_points)
+	velocity = Vector3.ZERO
+	if _presentation != null:
+		_presentation.play_skill_action("Death_A", 0.08, 2.0)
+	died.emit(source_type)
+
+
+func respawn_at(pos: Vector3, hp_pct: float = 0.75, sp_pct: float = 0.60) -> void:
+	_is_dead = false
+	global_position = pos
+	velocity = Vector3.ZERO
+	var new_hp := maxi(int(round(float(_max_hit_points) * hp_pct)), 1)
+	var new_sp := maxi(int(round(float(_max_skill_points) * sp_pct)), 0)
+	set_vitals(new_hp, _max_hit_points, new_sp, _max_skill_points)
+	if _presentation != null:
+		_presentation.request_state("Idle")
+	respawned.emit()
 
 
 func get_remote_state() -> PlayerReplicationState:
@@ -257,6 +296,13 @@ func get_remote_state() -> PlayerReplicationState:
 
 
 func _physics_process(delta: float) -> void:
+	if _is_dead:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		move_and_slide()
+		return
 	match authority_mode:
 		AuthorityMode.LOCAL_PREDICTION:
 			if _device_input_enabled and _player_input != null:
@@ -360,6 +406,14 @@ func get_skill_points() -> int:
 
 
 func get_max_skill_points() -> int:
+	return _max_skill_points
+
+
+func get_mana_points() -> int:
+	return _skill_points
+
+
+func get_max_mana_points() -> int:
 	return _max_skill_points
 
 

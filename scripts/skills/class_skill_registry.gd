@@ -24,6 +24,7 @@ const SKILL_ICON_PATHS := {
 	"cleric_divine_light": "res://assets/ui/skill_icons/cleric/divine_light.png",
 	"cleric_holy_protection": "res://assets/ui/skill_icons/cleric/holy_protection.png",
 	"cleric_blessing": "res://assets/ui/skill_icons/cleric/blessing.png",
+	"cleric_resurrection": "res://assets/ui/skill_icons/cleric/blessing.png",
 }
 
 static var _cache: Dictionary = {}
@@ -392,6 +393,24 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"secondary_color": Color(0.45, 0.82, 1.0),
 					"sfx_id": "class_cleric",
 					"radius": 2.4,
+				},
+				{
+					"skill_id": "cleric_resurrection",
+					"class_id": "cleric",
+					"skill_name": "Resurrection",
+					"description": "Channels sacred light to revive a fallen party member with 50% HP and 40% Mana.",
+					"icon_path": "",
+					"cooldown": 12.0,
+					"mana_cost": 35,
+					"cast_time": 1.4,
+					"range_dist": 12.0,
+					"kind": "resurrect",
+					"targeting_type": "single_target",
+					"animation_name": "Spellcast_Long",
+					"accent_color": Color(1.0, 0.94, 0.52),
+					"secondary_color": Color(0.95, 0.98, 1.0),
+					"sfx_id": "class_cleric",
+					"radius": 2.2,
 				},
 			]
 		_:

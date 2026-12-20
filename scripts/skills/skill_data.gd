@@ -10,6 +10,8 @@ extends Resource
 @export var description: String = ""
 @export var icon_path: String = ""
 @export var cooldown: float = 1.5
+@export var mana_cost: int = 0
+@export var cast_time: float = 0.0
 @export var range_dist: float = 3.0
 @export var damage: int = 0
 @export var heal_amount: int = 0
@@ -33,11 +35,13 @@ static func create_entry(cfg: Dictionary) -> SkillData:
 	s.description = str(cfg.get("description", ""))
 	s.icon_path = str(cfg.get("icon_path", ""))
 	s.cooldown = float(cfg.get("cooldown", 1.5))
+	s.kind = str(cfg.get("kind", "melee"))
+	s.mana_cost = int(cfg.get("mana_cost", _default_mana_for_skill(s)))
+	s.cast_time = float(cfg.get("cast_time", 0.0))
 	s.range_dist = float(cfg.get("range_dist", 3.0))
 	s.damage = int(cfg.get("damage", 0))
 	s.heal_amount = int(cfg.get("heal_amount", 0))
 	s.buff_duration = float(cfg.get("buff_duration", 0.0))
-	s.kind = str(cfg.get("kind", "melee"))
 	s.targeting_type = str(cfg.get("targeting_type", _default_targeting_for_kind(s.kind)))
 	s.attack_angle_deg = float(cfg.get("attack_angle_deg", _default_angle_for_targeting(s.targeting_type)))
 	s.animation_name = str(cfg.get("animation_name", "Idle"))
@@ -47,6 +51,18 @@ static func create_entry(cfg: Dictionary) -> SkillData:
 	s.speed = float(cfg.get("speed", 18.0))
 	s.radius = float(cfg.get("radius", 2.0))
 	return s
+
+
+static func _default_mana_for_skill(s: SkillData) -> int:
+	if s.skill_id in ["warrior_basic", "thief_dagger_strike", "archer_quick_shot"]:
+		return 0
+	if s.kind == "resurrect":
+		return 35
+	if s.kind in ["nova", "target_aoe"]:
+		return 20
+	if s.kind in ["heal", "buff"]:
+		return 18
+	return 12
 
 
 static func _default_targeting_for_kind(k: String) -> String:

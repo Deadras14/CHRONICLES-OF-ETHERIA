@@ -84,6 +84,7 @@ func show_for_skill(skill: SkillData, anchor_control: Control) -> void:
 	_type_lbl.text = "%s  •  Cooldown: %.1fs" % [skill.targeting_type.replace("_", " ").capitalize(), skill.cooldown]
 
 	var stat_parts: Array[String] = []
+	stat_parts.append("Mana: %d" % skill.mana_cost)
 	if skill.damage > 0:
 		stat_parts.append("Damage: %d" % skill.damage)
 	if skill.heal_amount > 0:

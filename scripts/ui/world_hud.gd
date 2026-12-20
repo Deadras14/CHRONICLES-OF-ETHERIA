@@ -21,6 +21,8 @@ var _name_label: Label
 var _meta_label: Label
 var _hp_bar: ProgressBar
 var _hp_label: Label
+var _sp_bar: ProgressBar
+var _sp_label: Label
 var _exp_bar: ProgressBar
 var _exp_label: Label
 var _class_icon: TextureRect
@@ -43,6 +45,7 @@ var _inventory_manager: InventoryManager
 var _enhancement_panel: EnhancementPanel
 var _legendary_modal: LegendaryAcquisitionModal
 var _profession_panel: ProfessionPanel
+var _death_modal: DeathRespawnModal
 var _crafting_panel: CraftingPanel
 var _profession_manager: ProfessionManager
 var _gather_box: PanelContainer
@@ -327,8 +330,10 @@ func _on_leveled_up(new_level: int, is_max: bool) -> void:
 	var audio := get_node_or_null("/root/AudioManager")
 	if audio != null:
 		audio.play_sfx("create")
-	if _player != null and is_instance_valid(_player) and _player.get_parent() is Node3D:
-		SkillVfxFactory.spawn_buff_aura(_player.get_parent() as Node3D, _player.global_position, Color(1.0, 0.88, 0.36), Color(1.0, 0.98, 0.82), 1.8, false)
+	if _player != null and is_instance_valid(_player):
+		_player.set_vitals(_player.get_max_hit_points(), _player.get_max_hit_points(), _player.get_max_mana_points(), _player.get_max_mana_points())
+		if _player.get_parent() is Node3D:
+			SkillVfxFactory.spawn_buff_aura(_player.get_parent() as Node3D, _player.global_position, Color(1.0, 0.88, 0.36), Color(1.0, 0.98, 0.82), 1.8, false)
 
 
 func _on_quest_feedback(msg: String) -> void:
@@ -336,12 +341,17 @@ func _on_quest_feedback(msg: String) -> void:
 		_quest_toast_label.text = msg
 
 
-func _on_vitals_changed(hp: int, max_hp: int, _sp: int, _max_sp: int) -> void:
+func _on_vitals_changed(hp: int, max_hp: int, sp: int, max_sp: int) -> void:
 	if _hp_bar != null:
 		_hp_bar.max_value = maxi(max_hp, 1)
 		_hp_bar.value = hp
 	if _hp_label != null:
 		_hp_label.text = "HP: %d / %d" % [hp, max_hp]
+	if _sp_bar != null:
+		_sp_bar.max_value = maxi(max_sp, 1)
+		_sp_bar.value = sp
+	if _sp_label != null:
+		_sp_label.text = "Mana: %d / %d" % [sp, max_sp]
 
 
 func _build_ui() -> void:
@@ -359,7 +369,7 @@ func _build_ui() -> void:
 	tl_panel.offset_left = 18
 	tl_panel.offset_top = 16
 	tl_panel.offset_right = 335
-	tl_panel.offset_bottom = 148
+	tl_panel.offset_bottom = 186
 	tl_panel.add_theme_stylebox_override("panel", _panel_style())
 	root.add_child(tl_panel)
 
@@ -406,6 +416,23 @@ func _build_ui() -> void:
 		_hp_label.add_theme_font_override("font", f_body)
 	_hp_label.add_theme_font_size_override("font_size", 12)
 	tl_vbox.add_child(_hp_label)
+
+	_sp_bar = ProgressBar.new()
+	_sp_bar.show_percentage = false
+	_sp_bar.custom_minimum_size = Vector2(0, 12)
+	var sp_fill := StyleBoxFlat.new()
+	sp_fill.bg_color = Color(0.18, 0.48, 0.92, 0.95)
+	sp_fill.set_corner_radius_all(3)
+	_sp_bar.add_theme_stylebox_override("fill", sp_fill)
+	tl_vbox.add_child(_sp_bar)
+
+	_sp_label = Label.new()
+	_sp_label.text = "Mana: 50 / 50"
+	if f_body != null:
+		_sp_label.add_theme_font_override("font", f_body)
+	_sp_label.add_theme_font_size_override("font_size", 12)
+	_sp_label.add_theme_color_override("font_color", Color(0.62, 0.84, 1.0))
+	tl_vbox.add_child(_sp_label)
 
 	_exp_bar = ProgressBar.new()
 	_exp_bar.show_percentage = false
@@ -634,6 +661,13 @@ func _build_ui() -> void:
 
 	_social_panel = SocialPanel.new()
 	root.add_child(_social_panel)
+
+	_death_modal = DeathRespawnModal.new()
+	root.add_child(_death_modal)
+
+
+func get_death_modal() -> DeathRespawnModal:
+	return _death_modal
 
 
 func get_dungeon_hud() -> DungeonHud:
