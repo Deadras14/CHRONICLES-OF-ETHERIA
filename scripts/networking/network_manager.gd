@@ -25,6 +25,7 @@ signal dungeon_boss_state_synced(instance_id: String, boss_name: String, hp: int
 signal world_event_synced(snapshot: Dictionary)
 signal world_boss_synced(boss_name: String, hp: int, max_hp: int, phase: int)
 signal cosmetic_appearance_synced(network_id: int, cosmetics: Dictionary)
+signal monster_state_synced(slot_id: String, hp: int, mp: int, alive: bool)
 
 enum Mode {
 	NONE,
@@ -769,3 +770,23 @@ func _rpc_server_cosmetic_appearance(network_id: int, cosmetics: Variant) -> voi
 func _rpc_client_cosmetic_appearance(network_id: int, cosmetics: Variant) -> void:
 	if cosmetics is Dictionary:
 		cosmetic_appearance_synced.emit(network_id, cosmetics as Dictionary)
+
+
+func broadcast_monster_state(slot_id: String, hp: int, mp: int, alive: bool) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_monster_state.rpc(slot_id, hp, mp, alive)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_monster_state.rpc_id(1, slot_id, hp, mp, alive)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_monster_state(slot_id: String, hp: int, mp: int, alive: bool) -> void:
+	if mode != Mode.SERVER:
+		return
+	monster_state_synced.emit(slot_id, hp, mp, alive)
+	_rpc_client_monster_state.rpc(slot_id, hp, mp, alive)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_monster_state(slot_id: String, hp: int, mp: int, alive: bool) -> void:
+	monster_state_synced.emit(slot_id, hp, mp, alive)

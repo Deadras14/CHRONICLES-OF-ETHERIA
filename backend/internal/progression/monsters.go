@@ -43,12 +43,14 @@ var MonsterCatalog = map[string]MonsterDef{
 func ComputeMonsterRewards(def MonsterDef) (int64, int64) {
 	xpMult := 1.0
 	switch def.Classification {
-	case "rare":
-		xpMult = 2.2
+	case "strong", "rare":
+		xpMult = 2.0
 	case "elite":
 		xpMult = 3.5
+	case "mini_boss":
+		xpMult = 8.0
 	case "boss":
-		xpMult = 10.0
+		xpMult = 15.0
 	}
 	xp := int64(math.Round((24.0 + float64(def.Level-1)*16.0) * xpMult))
 	gold := int64(math.Round((8.0 + float64(def.Level-1)*5.0) * xpMult))

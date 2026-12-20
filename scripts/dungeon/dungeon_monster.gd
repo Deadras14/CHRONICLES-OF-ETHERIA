@@ -82,6 +82,11 @@ var _active_buff: String = ""
 var _buff_timer: float = 0.0
 var _custom_tint: Color = Color(0.92, 0.95, 1.0)
 var _has_custom_tint: bool = false
+var _audio_combat: AudioStreamPlayer3D
+var _audio_ambient: AudioStreamPlayer3D
+var _idle_sfx_cd: float = 4.0
+var _move_sfx_cd: float = 0.0
+var _detect_sfx_played: bool = false
 var _boss_pattern_idx: int = 0
 var _boss_phase: int = 1
 var _telegraph_active: bool = false
@@ -223,6 +228,20 @@ func _build_collision_and_visuals() -> void:
 	_mp_bar_mesh.position = Vector3(0.0, bar_y - 0.08, 0.01)
 	add_child(_mp_bar_mesh)
 
+	_audio_combat = AudioStreamPlayer3D.new()
+	_audio_combat.name = "MonsterCombatAudio3D"
+	_audio_combat.bus = "SFX"
+	_audio_combat.unit_size = 4.5
+	_audio_combat.max_distance = 22.0
+	add_child(_audio_combat)
+
+	_audio_ambient = AudioStreamPlayer3D.new()
+	_audio_ambient.name = "MonsterAmbientAudio3D"
+	_audio_ambient.bus = "Ambient"
+	_audio_ambient.unit_size = 3.5
+	_audio_ambient.max_distance = 16.0
+	add_child(_audio_ambient)
+
 
 func _apply_tint(col: Color, rim_energy: float = 0.45) -> void:
 	if _model == null:
@@ -254,6 +273,8 @@ func _physics_process(delta: float) -> void:
 	if not _alive:
 		return
 	_atk_timer = maxf(_atk_timer - delta, 0.0)
+	_idle_sfx_cd = maxf(_idle_sfx_cd - delta, 0.0)
+	_move_sfx_cd = maxf(_move_sfx_cd - delta, 0.0)
 	for sid in _skill_cooldowns.keys():
 		_skill_cooldowns[sid] = maxf(float(_skill_cooldowns[sid]) - delta, 0.0)
 	if _buff_timer > 0.0:
@@ -284,6 +305,9 @@ func _physics_process(delta: float) -> void:
 	var home_dist := Vector2(global_position.x - _spawn_pos.x, global_position.z - _spawn_pos.z).length()
 
 	if dist <= aggro_range and home_dist <= aggro_range * 2.1 and not _telegraph_active:
+		if not _detect_sfx_played:
+			_detect_sfx_played = true
+			_play_monster_sfx("detect", false)
 		if dist > 0.1:
 			var dir := to_player / dist
 			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), clampf(delta * 7.0, 0.0, 1.0))
@@ -298,6 +322,9 @@ func _physics_process(delta: float) -> void:
 				velocity.x = dir.x * move_speed
 				velocity.z = dir.z * move_speed
 				_play_anim("move", true)
+				if _move_sfx_cd <= 0.0:
+					_move_sfx_cd = 1.05
+					_play_monster_sfx("move", true)
 			else:
 				ai_state = "COMBAT"
 				velocity.x = 0.0
@@ -306,6 +333,7 @@ func _physics_process(delta: float) -> void:
 					_perform_attack()
 		move_and_slide()
 	else:
+		_detect_sfx_played = false
 		# Return toward designated spawn area if far away
 		var to_home := _spawn_pos - global_position
 		to_home.y = 0.0
@@ -322,6 +350,9 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 			if not _telegraph_active:
 				_play_anim("idle", true)
+				if _idle_sfx_cd <= 0.0:
+					_idle_sfx_cd = randf_range(6.5, 11.0)
+					_play_monster_sfx("idle", true)
 
 
 func _has_line_of_sight(target_node: Node3D) -> bool:
@@ -366,6 +397,7 @@ func _perform_attack() -> void:
 				return
 
 	_play_anim("attack", false)
+	_play_monster_sfx("attack", false)
 	if _player_ref != null and is_instance_valid(_player_ref):
 		var d := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
 		if d <= attack_range + 0.6 and _has_line_of_sight(_player_ref):
@@ -421,15 +453,20 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
 
 	if current_hp <= 0:
 		_die()
-	elif ANIM_MAP.get(monster_type, {}).has("hit"):
-		_play_anim("hit", false)
+	else:
+		_play_monster_sfx("damage", false)
+		if ANIM_MAP.get(monster_type, {}).has("hit"):
+			_play_anim("hit", false)
 
 
 func _die() -> void:
+	if not _alive:
+		return
 	ai_state = "DEATH"
 	_alive = false
 	set_physics_process(false)
 	_play_anim("death", false)
+	_play_monster_sfx("death", false)
 	died.emit(self)
 	if is_inside_tree():
 		get_tree().create_timer(1.4).timeout.connect(func() -> void:
@@ -488,6 +525,7 @@ func _execute_monster_skill(sk: Dictionary, dir: Vector3, dist: float) -> void:
 	mp_changed.emit(current_mp, max_mp)
 	skill_used.emit(sname, self)
 	_play_anim(str(sk.get("anim", "attack")), false)
+	_play_monster_sfx("skill", false)
 
 	var dmg := int(round(float(attack_damage) * float(sk.get("dmg_mult", 1.3))))
 	match kind:
@@ -553,6 +591,21 @@ func use_skill(skill_id: String) -> bool:
 			dir = delta_v / dist
 	_execute_monster_skill(sk, dir, dist)
 	return true
+
+
+func play_respawn_sfx() -> void:
+	_play_monster_sfx("respawn", false)
+
+
+func _play_monster_sfx(event_name: String, is_ambient: bool) -> void:
+	var stream := MonsterAudioBank.get_stream(monster_type, event_name)
+	if stream == null:
+		return
+	var player_node := _audio_ambient if is_ambient else _audio_combat
+	if player_node == null or not is_inside_tree():
+		return
+	player_node.stream = stream
+	player_node.play()
 
 
 func _play_anim(key: String, loop: bool) -> void:

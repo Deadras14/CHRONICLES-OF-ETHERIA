@@ -3,6 +3,25 @@ extends RefCounted
 ## Centralized monster definitions, leveled hunting zones around Asteria,
 ## and balanced non-uniform level/rarity attribute scaling.
 
+const BASELINE_HP_TABLE := {
+	1: 100, 2: 140, 3: 190, 4: 250, 5: 330,
+	6: 430, 7: 550, 8: 700, 9: 880, 10: 1100,
+}
+
+const BASELINE_MP_TABLE := {
+	1: 20, 2: 25, 3: 30, 4: 40, 5: 50,
+	6: 60, 7: 75, 8: 90, 9: 110, 10: 130,
+}
+
+const CLASSIFICATION_RULES := {
+	"normal":    {"hp_mult": 1.0,  "mp_mult": 1.0, "xp_mult": 1.0,  "respawn": 30.0},
+	"strong":    {"hp_mult": 1.5,  "mp_mult": 1.2, "xp_mult": 1.8,  "respawn": 60.0},
+	"rare":      {"hp_mult": 1.5,  "mp_mult": 1.2, "xp_mult": 2.0,  "respawn": 60.0},
+	"elite":     {"hp_mult": 3.0,  "mp_mult": 1.5, "xp_mult": 3.5,  "respawn": 180.0},
+	"mini_boss": {"hp_mult": 8.0,  "mp_mult": 2.0, "xp_mult": 8.0,  "respawn": 300.0},
+	"boss":      {"hp_mult": 20.0, "mp_mult": 3.0, "xp_mult": 15.0, "respawn": 900.0},
+}
+
 const ZONE_DEFS := {
 	"beginner_meadow": {
 		"id": "beginner_meadow",
@@ -160,25 +179,35 @@ const MONSTER_DEFS := {
 }
 
 
-static func get_scaled_config(monster_id: String, pos: Vector3, slot_id: String = "", respawn: float = 20.0) -> Dictionary:
-	var base: Dictionary = MONSTER_DEFS.get(monster_id, MONSTER_DEFS["tiny_slime"])
-	var lv := int(base.get("level", 1))
-	var cls := str(base.get("classification", "normal"))
-	var hp_mult := 1.0
-	var xp_mult := 1.0
-	match cls:
-		"rare":
-			hp_mult = 1.65
-			xp_mult = 2.2
-		"elite":
-			hp_mult = 2.45
-			xp_mult = 3.5
-		"boss":
-			hp_mult = 5.2
-			xp_mult = 10.0
+static func get_baseline_hp(lv: int) -> int:
+	if BASELINE_HP_TABLE.has(lv):
+		return int(BASELINE_HP_TABLE[lv])
+	return int(round(1100.0 * pow(1.16, float(maxi(lv, 1) - 10))))
 
-	var max_hp := int(round((float(base["base_hp"]) + float(lv - 1) * 24.0 + float(lv * lv) * 1.4) * hp_mult))
-	var max_mp := int(round(float(base["base_mp"]) + float(lv - 1) * 12.0))
+
+static func get_baseline_mp(lv: int) -> int:
+	if BASELINE_MP_TABLE.has(lv):
+		return int(BASELINE_MP_TABLE[lv])
+	return 130 + (maxi(lv, 1) - 10) * 24
+
+
+static func get_default_respawn(cls: String) -> float:
+	var rule: Dictionary = CLASSIFICATION_RULES.get(cls, CLASSIFICATION_RULES["normal"])
+	return float(rule.get("respawn", 30.0))
+
+
+static func get_scaled_config(monster_id: String, pos: Vector3, slot_id: String = "", respawn_override: float = -1.0) -> Dictionary:
+	var base: Dictionary = MONSTER_DEFS.get(monster_id, MONSTER_DEFS["tiny_slime"])
+	var lv := maxi(int(base.get("level", 1)), 1)
+	var cls := str(base.get("classification", "normal"))
+	var rule: Dictionary = CLASSIFICATION_RULES.get(cls, CLASSIFICATION_RULES["normal"])
+	var hp_mult := float(rule.get("hp_mult", 1.0))
+	var mp_mult := float(rule.get("mp_mult", 1.0))
+	var xp_mult := float(rule.get("xp_mult", 1.0))
+	var respawn := respawn_override if respawn_override > 0.0 else float(rule.get("respawn", 30.0))
+
+	var max_hp := int(round(float(get_baseline_hp(lv)) * hp_mult))
+	var max_mp := int(round(float(get_baseline_mp(lv)) * mp_mult))
 	var atk := int(round(float(base["base_atk"]) + float(lv - 1) * 2.1))
 	var def := int(round(float(base["base_def"]) + float(lv - 1) * 1.3))
 	var matk := int(round(float(base["base_matk"]) + float(lv - 1) * 2.0))
@@ -195,7 +224,7 @@ static func get_scaled_config(monster_id: String, pos: Vector3, slot_id: String 
 		"zone": str(base["zone"]),
 		"classification": cls,
 		"personality": str(base["personality"]),
-		"elite": cls == "elite",
+		"elite": cls == "elite" or cls == "mini_boss",
 		"boss": cls == "boss",
 		"hp": max_hp,
 		"mp": max_mp,

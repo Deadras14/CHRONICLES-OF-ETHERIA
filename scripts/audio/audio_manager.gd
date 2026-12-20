@@ -31,6 +31,7 @@ const EXTERNAL_SFX := {
 
 var music_volume: float = 0.75
 var sfx_volume: float = 0.85
+var ambient_volume: float = 0.80
 var muted: bool = false
 
 var _music_player: AudioStreamPlayer
@@ -75,6 +76,7 @@ func load_preferences() -> void:
 	if cfg.load(PREFS_PATH) == OK:
 		music_volume = clampf(float(cfg.get_value("audio", "music_volume", 0.75)), 0.0, 1.0)
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.85)), 0.0, 1.0)
+		ambient_volume = clampf(float(cfg.get_value("audio", "ambient_volume", 0.80)), 0.0, 1.0)
 		muted = bool(cfg.get_value("audio", "muted", false))
 
 
@@ -82,6 +84,7 @@ func save_preferences() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.set_value("audio", "ambient_volume", ambient_volume)
 	cfg.set_value("audio", "muted", muted)
 	cfg.save(PREFS_PATH)
 
@@ -95,6 +98,13 @@ func set_music_volume(linear: float) -> void:
 
 func set_sfx_volume(linear: float) -> void:
 	sfx_volume = clampf(linear, 0.0, 1.0)
+	_apply_bus_volumes()
+	save_preferences()
+	settings_changed.emit()
+
+
+func set_ambient_volume(linear: float) -> void:
+	ambient_volume = clampf(linear, 0.0, 1.0)
 	_apply_bus_volumes()
 	save_preferences()
 	settings_changed.emit()
@@ -117,6 +127,9 @@ func _apply_bus_volumes() -> void:
 	var sfx_idx := AudioServer.get_bus_index(SFX_BUS)
 	if sfx_idx >= 0:
 		AudioServer.set_bus_volume_db(sfx_idx, -80.0 if sfx_volume <= 0.001 else linear_to_db(sfx_volume))
+	var amb_idx := AudioServer.get_bus_index(AMBIENT_BUS)
+	if amb_idx >= 0:
+		AudioServer.set_bus_volume_db(amb_idx, -80.0 if ambient_volume <= 0.001 else linear_to_db(ambient_volume))
 
 
 func play_character_select_music(fade_seconds: float = 1.2) -> void:
