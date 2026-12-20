@@ -3,6 +3,7 @@ extends CanvasLayer
 const PreviewStageScene := preload("res://scenes/characters/character_preview_stage.tscn")
 
 const SELECTION_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"
+const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 
 var _root: Control
 var _preview: CharacterPreviewStage
@@ -28,14 +29,18 @@ var _male_btn: Button
 var _female_btn: Button
 var _busy: bool = false
 var _gateway: Node
+var _created_character: Dictionary = {}
 
 
 func _ready() -> void:
 	_gateway = get_node_or_null("/root/AuthGateway")
 	_classes = ClassCatalog.get_all_classes()
 	_build_ui()
-	if _gateway != null and not _gateway.character_created.is_connected(_on_character_created):
-		_gateway.character_created.connect(_on_character_created)
+	if _gateway != null:
+		if not _gateway.character_created.is_connected(_on_character_created):
+			_gateway.character_created.connect(_on_character_created)
+		if _gateway.has_signal("world_entry_verified") and not _gateway.world_entry_verified.is_connected(_on_world_entry_verified):
+			_gateway.world_entry_verified.connect(_on_world_entry_verified)
 	_select_class(0)
 	_fade_in()
 	if _name_input != null:
@@ -431,20 +436,59 @@ func _on_create_pressed() -> void:
 	_gateway.create_character(cname, str(cdef["id"]), _appearance, region_id, target_slot)
 
 
-func _on_character_created(success: bool, _ch: Dictionary, err: String) -> void:
-	_set_busy(false)
+func _on_character_created(success: bool, ch: Dictionary, err: String) -> void:
 	if _gateway != null and _gateway.has_meta("pending_create_slot"):
 		_gateway.remove_meta("pending_create_slot")
 	if not success:
+		_set_busy(false)
 		EtheriaAuthTheme.set_status_banner(_status_banner, err, "error")
 		return
 	var audio := get_node_or_null("/root/AudioManager")
 	if audio != null:
 		audio.play_sfx("create")
-	EtheriaAuthTheme.set_status_banner(_status_banner, "Character created! Returning to roster...", "success")
-	await get_tree().create_timer(0.5).timeout
+	_created_character = ch.duplicate(true)
+	var char_id := int(_created_character.get("id", 0))
+	if _gateway != null and char_id > 0 and _gateway.has_method("enter_world"):
+		_gateway.set("selected_character", _created_character)
+		EtheriaAuthTheme.set_status_banner(_status_banner, "Character created! Entering world...", "success")
+		_gateway.enter_world(char_id)
+		return
+	_set_busy(false)
+	EtheriaAuthTheme.set_status_banner(_status_banner, "Character created! Entering world...", "success")
+	await get_tree().create_timer(0.35).timeout
 	if is_inside_tree():
-		_transition_to(SELECTION_SCENE_PATH)
+		var loader := WorldLoadingScreen.new()
+		get_tree().root.add_child(loader)
+		loader.start_world_load(MAIN_SCENE_PATH, _created_character)
+
+
+func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: String) -> void:
+	if not success:
+		_set_busy(false)
+		EtheriaAuthTheme.set_status_banner(_status_banner, err, "error")
+		await get_tree().create_timer(0.6).timeout
+		if is_inside_tree():
+			_transition_to(SELECTION_SCENE_PATH)
+		return
+	if _gateway != null and not _created_character.is_empty():
+		_gateway.set("selected_character", _created_character)
+		var reg: Dictionary = _gateway.get("selected_region") if _gateway.get("selected_region") is Dictionary else {}
+		if bool(reg.get("has_endpoint", false)) and not str(reg.get("ip", "")).is_empty():
+			OS.set_environment("ETHERIA_SERVER_ADDRESS", str(reg["ip"]))
+			OS.set_environment("ETHERIA_SERVER_PORT", str(reg["port"]))
+			OS.set_environment("ETHERIA_CONNECT", "1")
+		else:
+			OS.set_environment("ETHERIA_SERVER_ADDRESS", "")
+			OS.set_environment("ETHERIA_CONNECT", "0")
+		OS.set_environment("ETHERIA_PLAYER_NAME", str(handoff_data.get("name", _created_character.get("name", "Adventurer"))))
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.fade_out_music(0.55)
+	await get_tree().create_timer(0.35).timeout
+	if is_inside_tree():
+		var loader := WorldLoadingScreen.new()
+		get_tree().root.add_child(loader)
+		loader.start_world_load(MAIN_SCENE_PATH, _created_character)
 
 
 func _on_back_pressed() -> void:
