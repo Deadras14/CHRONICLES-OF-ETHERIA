@@ -32,6 +32,7 @@ var _status_banner: Dictionary = {}
 var _enter_button: Button
 var _try_class_button: Button
 var _create_button: Button
+var _left_create_btn: Button
 var _delete_button: Button
 var _delete_modal: Control
 var _delete_prompt_label: Label
@@ -231,12 +232,13 @@ func _build_ui() -> void:
 	_roster_vbox.add_theme_constant_override("separation", 7)
 	scroll.add_child(_roster_vbox)
 
-	var left_create_btn := Button.new()
-	left_create_btn.text = "+ NEW CHARACTER"
-	EtheriaAuthTheme.style_secondary_button(left_create_btn)
-	left_create_btn.custom_minimum_size = Vector2(0, 40)
-	left_create_btn.pressed.connect(_on_create_pressed)
-	left_vbox.add_child(left_create_btn)
+	_left_create_btn = Button.new()
+	_left_create_btn.text = "+ NEW CHARACTER"
+	EtheriaAuthTheme.style_secondary_button(_left_create_btn)
+	_left_create_btn.custom_minimum_size = Vector2(0, 40)
+	_left_create_btn.visible = false
+	_left_create_btn.pressed.connect(_on_create_pressed)
+	left_vbox.add_child(_left_create_btn)
 
 	# CENTER: Showcase Spacer + Rotation Controls
 	var center_col := VBoxContainer.new()
@@ -376,6 +378,7 @@ func _build_ui() -> void:
 	_create_button.text = "+ NEW CHARACTER"
 	EtheriaAuthTheme.style_secondary_button(_create_button)
 	_create_button.custom_minimum_size = Vector2(195, 48)
+	_create_button.visible = false
 	_create_button.pressed.connect(_on_create_pressed)
 	bot_row.add_child(_create_button)
 
@@ -807,6 +810,9 @@ func _select_character(idx: int, silent: bool = false) -> void:
 		var can_create_empty := _selected_slot >= 1 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
 		_create_button.visible = can_create_empty
 		_create_button.disabled = not can_create_empty
+		if _left_create_btn != null:
+			_left_create_btn.visible = can_create_empty
+			_left_create_btn.disabled = not can_create_empty
 		return
 
 	var ch := _characters[_selected_index]
@@ -872,6 +878,9 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	# Occupied slot selected -> + NEW CHARACTER must be hidden completely!
 	_create_button.visible = false
 	_create_button.disabled = true
+	if _left_create_btn != null:
+		_left_create_btn.visible = false
+		_left_create_btn.disabled = true
 
 
 func _populate_skill_showcase(class_id: String) -> void:
@@ -1109,6 +1118,10 @@ func _set_busy(busy: bool) -> void:
 		var can_create := _selected_slot > 0 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
 		_create_button.visible = can_create
 		_create_button.disabled = busy or not can_create
+	if _left_create_btn != null:
+		var can_create2 := _selected_slot > 0 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
+		_left_create_btn.visible = can_create2
+		_left_create_btn.disabled = busy or not can_create2
 
 
 func _fade_in() -> void:

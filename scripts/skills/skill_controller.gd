@@ -23,7 +23,6 @@ var _hp: int = 100
 var _max_hp: int = 100
 var _buff_name: String = ""
 var _buff_remaining: float = 0.0
-var _anim_lock_token: int = 0
 var _regen_accum_hp: float = 0.0
 var _regen_accum_sp: float = 0.0
 var _seen_death_ids: Dictionary = {}
@@ -284,7 +283,7 @@ func apply_incoming_damage(raw_amount: int, source_type: String = "normal", _sou
 	var def := int(st.get("defense", 0))
 	if not _buff_name.is_empty():
 		def += 12
-	var mitigated := maxi(raw_amount - int(def / 3), 1)
+	var mitigated := maxi(raw_amount - int(def / 3.0), 1)
 	var new_hp := maxi(_player.get_hit_points() - mitigated, 0)
 	_player.set_vitals(new_hp, _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
 	_spawn_floating_number(_player.global_position, "-%d" % mitigated, Color(1.0, 0.28, 0.22))

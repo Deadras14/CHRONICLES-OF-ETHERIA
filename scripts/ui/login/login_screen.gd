@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-const AuthWorldBackdrop := preload("res://scripts/ui/login/auth_world_backdrop.gd")
-
 signal logged_in(account_id: int, username: String, token: String)
 
 const REGISTER_SCENE_PATH := "res://scenes/ui/login/register_screen.tscn"
