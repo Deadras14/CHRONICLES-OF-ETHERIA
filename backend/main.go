@@ -17,6 +17,7 @@ import (
 	"chronicles-backend/backend/internal/liveops"
 	"chronicles-backend/backend/internal/professions"
 	"chronicles-backend/backend/internal/progression"
+	"chronicles-backend/backend/internal/security"
 	"chronicles-backend/backend/internal/servers"
 	"chronicles-backend/backend/internal/social"
 	_ "github.com/lib/pq"
@@ -58,6 +59,7 @@ func main() {
 	btqSvc := boutique.NewService(db)
 	liveSvc := liveops.NewService(db)
 	srvSvc := servers.NewService(db)
+	secSvc := security.NewService(db)
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
 	charSvc.RegisterRoutes(mux)
@@ -69,6 +71,7 @@ func main() {
 	btqSvc.RegisterRoutes(mux)
 	liveSvc.RegisterRoutes(mux)
 	srvSvc.RegisterRoutes(mux)
+	secSvc.RegisterRoutes(mux)
 
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))
