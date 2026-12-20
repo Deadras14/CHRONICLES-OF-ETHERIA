@@ -12,11 +12,12 @@ const (
 )
 
 type Appearance struct {
-	ModelVariant string `json:"model_variant"`
-	ShowHeadgear bool   `json:"show_headgear"`
-	ShowCape     bool   `json:"show_cape"`
-	OutfitTint   string `json:"outfit_tint"`
-	WeaponStyle  string `json:"weapon_style"`
+	AppearanceType string `json:"appearance_type"` // "male" or "female"
+	ModelVariant   string `json:"model_variant"`
+	ShowHeadgear   bool   `json:"show_headgear"`
+	ShowCape       bool   `json:"show_cape"`
+	OutfitTint     string `json:"outfit_tint"`
+	WeaponStyle    string `json:"weapon_style"`
 }
 
 var allowedVariantsByClass = map[string]map[string]bool{
@@ -84,6 +85,12 @@ func ValidateAppearance(classID string, raw *Appearance) (Appearance, error) {
 		return defaultAppearance(classID), nil
 	}
 	app := *raw
+	app.AppearanceType = strings.ToLower(strings.TrimSpace(app.AppearanceType))
+	if app.AppearanceType == "" {
+		app.AppearanceType = "male"
+	} else if app.AppearanceType != "male" && app.AppearanceType != "female" {
+		return Appearance{}, errors.New("appearance_type must be male or female")
+	}
 	variants := allowedVariantsByClass[classID]
 	if app.ModelVariant == "" {
 		app.ModelVariant = defaultAppearance(classID).ModelVariant
@@ -120,16 +127,16 @@ func ValidateRegion(raw string) (string, error) {
 func defaultAppearance(classID string) Appearance {
 	switch classID {
 	case "warrior":
-		return Appearance{ModelVariant: "knight", ShowHeadgear: true, ShowCape: true, OutfitTint: "default", WeaponStyle: "sword_shield"}
+		return Appearance{AppearanceType: "male", ModelVariant: "knight", ShowHeadgear: true, ShowCape: true, OutfitTint: "default", WeaponStyle: "sword_shield"}
 	case "mage":
-		return Appearance{ModelVariant: "mage", ShowHeadgear: true, ShowCape: true, OutfitTint: "sapphire", WeaponStyle: "staff"}
+		return Appearance{AppearanceType: "male", ModelVariant: "mage", ShowHeadgear: true, ShowCape: true, OutfitTint: "sapphire", WeaponStyle: "staff"}
 	case "archer":
-		return Appearance{ModelVariant: "rogue_hooded", ShowHeadgear: true, ShowCape: true, OutfitTint: "emerald", WeaponStyle: "heavy_crossbow"}
+		return Appearance{AppearanceType: "male", ModelVariant: "rogue_hooded", ShowHeadgear: true, ShowCape: true, OutfitTint: "emerald", WeaponStyle: "heavy_crossbow"}
 	case "thief":
-		return Appearance{ModelVariant: "rogue", ShowHeadgear: false, ShowCape: true, OutfitTint: "obsidian", WeaponStyle: "dual_daggers"}
+		return Appearance{AppearanceType: "male", ModelVariant: "rogue", ShowHeadgear: false, ShowCape: true, OutfitTint: "obsidian", WeaponStyle: "dual_daggers"}
 	case "cleric":
-		return Appearance{ModelVariant: "mage", ShowHeadgear: false, ShowCape: true, OutfitTint: "gold", WeaponStyle: "wand_tome"}
+		return Appearance{AppearanceType: "male", ModelVariant: "mage", ShowHeadgear: false, ShowCape: true, OutfitTint: "gold", WeaponStyle: "wand_tome"}
 	default:
-		return Appearance{ModelVariant: "knight", ShowHeadgear: true, ShowCape: true, OutfitTint: "default", WeaponStyle: "sword_shield"}
+		return Appearance{AppearanceType: "male", ModelVariant: "knight", ShowHeadgear: true, ShowCape: true, OutfitTint: "default", WeaponStyle: "sword_shield"}
 	}
 }

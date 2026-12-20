@@ -23,7 +23,10 @@ var _back_button: Button
 
 var _classes: Array[Dictionary] = []
 var _selected_class_idx: int = 0
+var _selected_gender: String = "male"
 var _appearance: Dictionary = {}
+var _male_btn: Button
+var _female_btn: Button
 var _busy: bool = false
 var _gateway: Node
 
@@ -200,6 +203,24 @@ func _build_ui() -> void:
 	_name_input.text_submitted.connect(func(_t: String) -> void: _on_create_pressed())
 	right_vbox.add_child(_name_input)
 
+	right_vbox.add_child(EtheriaAuthTheme.make_field_label("APPEARANCE (MALE / FEMALE)"))
+	var gender_row := HBoxContainer.new()
+	gender_row.add_theme_constant_override("separation", 10)
+	right_vbox.add_child(gender_row)
+	_male_btn = Button.new()
+	_male_btn.text = "MALE"
+	_male_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_male_btn.custom_minimum_size = Vector2(0, 38)
+	_male_btn.pressed.connect(func() -> void: set_appearance_type("male"))
+	gender_row.add_child(_male_btn)
+	_female_btn = Button.new()
+	_female_btn.text = "FEMALE"
+	_female_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_female_btn.custom_minimum_size = Vector2(0, 38)
+	_female_btn.pressed.connect(func() -> void: set_appearance_type("female"))
+	gender_row.add_child(_female_btn)
+	_refresh_gender_buttons()
+
 	right_vbox.add_child(EtheriaAuthTheme.make_field_label("MODEL STYLE"))
 	_variant_option = OptionButton.new()
 	_variant_option.custom_minimum_size = Vector2(0, 36)
@@ -269,6 +290,7 @@ func _select_class(idx: int) -> void:
 	_selected_class_idx = clampi(idx, 0, _classes.size() - 1)
 	var cdef := _classes[_selected_class_idx]
 	_appearance = (cdef["default_appearance"] as Dictionary).duplicate(true)
+	_appearance["appearance_type"] = _selected_gender
 
 	for i in _class_buttons.size():
 		if i == _selected_class_idx:
@@ -330,6 +352,26 @@ func _select_class(idx: int) -> void:
 	_preview.show_character(str(cdef["id"]), _appearance)
 
 
+func set_appearance_type(gender: String) -> void:
+	var g := gender.to_lower().strip_edges()
+	if g != "male" and g != "female":
+		return
+	_selected_gender = g
+	_refresh_gender_buttons()
+	_sync_appearance_from_controls()
+
+
+func _refresh_gender_buttons() -> void:
+	if _male_btn == null or _female_btn == null:
+		return
+	if _selected_gender == "male":
+		EtheriaAuthTheme.style_primary_button(_male_btn)
+		EtheriaAuthTheme.style_secondary_button(_female_btn)
+	else:
+		EtheriaAuthTheme.style_secondary_button(_male_btn)
+		EtheriaAuthTheme.style_primary_button(_female_btn)
+
+
 func _on_appearance_changed(_idx: int) -> void:
 	_sync_appearance_from_controls()
 
@@ -338,6 +380,7 @@ func _sync_appearance_from_controls() -> void:
 	if _classes.is_empty():
 		return
 	var cdef := _classes[_selected_class_idx]
+	_appearance["appearance_type"] = _selected_gender
 	if _variant_option.selected >= 0:
 		_appearance["model_variant"] = str(_variant_option.get_item_metadata(_variant_option.selected))
 	if _weapon_option.selected >= 0:

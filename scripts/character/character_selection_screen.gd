@@ -768,9 +768,12 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	_char_name_label.text = str(ch.get("name", ""))
 	_char_meta_label.text = "%s  •  %s" % [str(ch.get("class_name", "")), str(ch.get("role", ""))]
 
+	var app: Dictionary = ch.get("appearance", {}) if ch.get("appearance") is Dictionary else {}
+	var gender_label := str(app.get("appearance_type", "male")).capitalize()
 	var region_str := str(ch.get("current_region", "ph-mnl")).to_upper()
 	var info_pairs := [
 		["Level", "Lv. %d" % int(ch.get("level", 1))],
+		["Appearance", gender_label],
 		["Experience", "%d EXP" % int(ch.get("experience", 0))],
 		["Region", region_str],
 		["Location", "Dawn Spire Sanctuary"],
@@ -793,8 +796,8 @@ func _select_character(idx: int, silent: bool = false) -> void:
 		vl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 		_info_grid.add_child(vl)
 
-	var app: Dictionary = ch.get("appearance", {}) if ch.get("appearance") is Dictionary else {}
-	_equip_label.text = "Style: %s\nWeapon: %s\nTint: %s\nHeadgear: %s  •  Cape: %s" % [
+	_equip_label.text = "Appearance: %s  •  Style: %s\nWeapon: %s\nTint: %s\nHeadgear: %s  •  Cape: %s" % [
+		gender_label,
 		str(app.get("model_variant", "knight")).capitalize(),
 		str(app.get("weapon_style", "sword_shield")).replace("_", " ").capitalize(),
 		str(app.get("outfit_tint", "default")).capitalize(),

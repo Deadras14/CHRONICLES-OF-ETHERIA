@@ -110,6 +110,10 @@ func (s *Service) itemHandler(w http.ResponseWriter, r *http.Request) {
 		s.travelToMap(w, r, ident.AccountID, charID)
 		return
 	}
+	if len(parts) == 2 && parts[1] == "gm_loadout" {
+		s.handleGMLoadout(w, r, ident.AccountID, charID)
+		return
+	}
 	if len(parts) != 1 {
 		writeJSONError(w, http.StatusNotFound, "not found")
 		return
