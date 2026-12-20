@@ -9,6 +9,7 @@ const WORLD_HALF_EXTENT := 62.0
 
 var _particles: GPUParticles3D
 var _gathering_nodes: Dictionary = {} # node_id -> GatheringNode
+var _spawner: WorldMonsterSpawner
 
 
 func _ready() -> void:
@@ -16,7 +17,15 @@ func _ready() -> void:
 	_build_terrain_and_bounds()
 	_build_frontier_landmarks()
 	_build_gathering_nodes()
+	_build_exploration_landmarks()
+	_spawner = WorldMonsterSpawner.new()
+	_spawner.name = "WorldMonsterSpawner"
+	add_child(_spawner)
 	_build_ambient_particles()
+
+
+func get_monster_spawner() -> WorldMonsterSpawner:
+	return _spawner
 
 
 func _build_atmosphere() -> void:
@@ -234,18 +243,36 @@ func _build_gathering_nodes() -> void:
 	portal.add_child(lbl)
 	add_child(portal)
 
-	# Outdoor Frontier Monsters (Easy Animated Enemy Pack by Quaternius)
-	var outdoor_spawns := [
-		{"type": "rat", "name": "Frontier Rat", "hp": 60, "atk": 5, "speed": 2.8, "pos": Vector3(-24.0, 0.0, -8.0)},
-		{"type": "frog", "name": "Riverbank Frog", "hp": 65, "atk": 6, "speed": 2.5, "pos": Vector3(14.0, 0.0, -34.0)},
-		{"type": "snake", "name": "Grassland Viper", "hp": 75, "atk": 8, "speed": 2.9, "pos": Vector3(24.0, 0.0, -10.0)},
-		{"type": "spider", "name": "Frontier Spider", "hp": 90, "atk": 10, "speed": 3.1, "pos": Vector3(-30.0, 0.0, 18.0)},
-		{"type": "wasp", "name": "Giant Hornet", "hp": 80, "atk": 9, "speed": 3.4, "pos": Vector3(26.0, 0.0, 16.0)},
+func _build_exploration_landmarks() -> void:
+	var lms := [
+		{"id": "lm_sunken_bridge_shrine", "prompt": "Discover Sunken Bridge Shrine", "pos": Vector3(-14.0, 0.0, -30.0), "color": Color(0.35, 0.85, 1.0)},
+		{"id": "lm_whispering_cairn", "prompt": "Discover Whispering Cairn", "pos": Vector3(18.0, 0.0, -24.0), "color": Color(0.76, 0.50, 0.98)},
+		{"id": "lm_hidden_frontier_cache", "prompt": "Discover Hidden Frontier Cache", "pos": Vector3(-36.0, 0.0, 22.0), "color": Color(0.96, 0.78, 0.32)},
 	]
-	for cfg in outdoor_spawns:
-		var om := DungeonMonster.new()
-		om.configure(cfg)
-		add_child(om)
+	for lm in lms:
+		var inter := Interactable.new()
+		inter.name = str(lm["id"])
+		inter.interaction_prompt = str(lm["prompt"])
+		inter.position = lm["pos"]
+		var col := CollisionShape3D.new()
+		var sph := SphereShape3D.new()
+		sph.radius = 2.0
+		col.shape = sph
+		col.position = Vector3(0.0, 1.0, 0.0)
+		inter.add_child(col)
+		var mesh := MeshInstance3D.new()
+		var prism := PrismMesh.new()
+		prism.size = Vector3(0.8, 1.4, 0.8)
+		mesh.mesh = prism
+		mesh.position = Vector3(0.0, 0.9, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = lm["color"]
+		mat.emission_enabled = true
+		mat.emission = lm["color"]
+		mat.emission_energy_multiplier = 1.1
+		mesh.material_override = mat
+		inter.add_child(mesh)
+		add_child(inter)
 
 
 func get_gathering_node(node_id: String) -> GatheringNode:

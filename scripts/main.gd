@@ -29,6 +29,7 @@ var _network_status_detail: String = ""
 var _is_showing_auth = true
 var _cinematic_director: CinematicDirector
 var _played_ch1_intro: bool = false
+var _public_event_mgr: PublicEventManager
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -347,6 +348,34 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 	if not _played_ch1_intro:
 		_played_ch1_intro = true
 		_cinematic_director.play_sequence("ch1_intro", "CHAPTER 1: THE FORGOTTEN CALLING", "Asteria — The Echoes of Etheria", 3.2)
+	if _public_event_mgr == null:
+		_public_event_mgr = PublicEventManager.new()
+		_public_event_mgr.name = "PublicEventManager"
+		add_child(_public_event_mgr)
+		_public_event_mgr.event_started.connect(_on_public_event_changed)
+		_public_event_mgr.event_updated.connect(_on_public_event_changed)
+		_public_event_mgr.event_completed.connect(func(snap: Dictionary, rews: Array[String]) -> void:
+			_on_public_event_changed(snap)
+			if _quest_manager != null:
+				_quest_manager.quest_feedback.emit("Public Event Cleared: %s (%s)" % [str(snap.get("title", "")), ", ".join(rews)])
+		)
+		_public_event_mgr.event_failed.connect(func(snap: Dictionary, reason: String) -> void:
+			_on_public_event_changed(snap)
+			if _quest_manager != null:
+				_quest_manager.quest_feedback.emit("Public Event Failed: %s" % reason)
+		)
+	var ff := get_node_or_null("World") as FirstFrontierWorld
+	if ff != null and ff.get_monster_spawner() != null:
+		var sp := ff.get_monster_spawner()
+		sp.set_player_target(_player)
+		if not sp.monster_damage_player.is_connected(_on_dungeon_player_damaged):
+			sp.monster_damage_player.connect(_on_dungeon_player_damaged)
+		if not sp.world_boss_hp_changed.is_connected(_on_world_boss_hp_changed):
+			sp.world_boss_hp_changed.connect(_on_world_boss_hp_changed)
+		if not sp.world_boss_telegraph.is_connected(_on_world_boss_telegraph):
+			sp.world_boss_telegraph.connect(_on_world_boss_telegraph)
+		if _world_hud != null and _world_hud.get_world_map_panel() != null:
+			_world_hud.get_world_map_panel().set_world_boss_marker(sp.get_world_boss() != null, WorldMonsterSpawner.VOID_TITAN_POS)
 
 
 func _on_player_interacted(target: Interactable) -> void:
@@ -356,6 +385,14 @@ func _on_player_interacted(target: Interactable) -> void:
 		_profession_manager.start_gathering((target as GatheringNode).node_id)
 		return
 	var prompt := target.get_interaction_prompt()
+	if prompt.begins_with("Discover "):
+		var lm_name := prompt.trim_prefix("Discover ")
+		if _world_hud != null and _world_hud.get_world_map_panel() != null:
+			_world_hud.get_world_map_panel().discover_landmark(target.name, lm_name, target.global_position)
+		_quest_manager.grant_rewards(120, 40)
+		_quest_manager.record_objective_event("discover_location", lm_name, 1)
+		_quest_manager.quest_feedback.emit("Landmark Discovered: %s (+120 XP, +40 Gold)" % lm_name)
+		return
 	if prompt == "Enter The Forgotten Catacombs (Lv. 5)":
 		enter_dungeon("forgotten_catacombs")
 		return
@@ -589,6 +626,33 @@ func _on_story_choice_selected(choice_id: String, option_id: String) -> void:
 
 func get_cinematic_director() -> CinematicDirector:
 	return _cinematic_director
+
+
+func get_public_event_manager() -> PublicEventManager:
+	return _public_event_mgr
+
+
+func _on_public_event_changed(snap: Dictionary) -> void:
+	if _world_hud != null:
+		if _world_hud.get_event_hud() != null:
+			_world_hud.get_event_hud().update_event(snap)
+		if _world_hud.get_world_map_panel() != null:
+			var active := str(snap.get("state", "")) == "active"
+			_world_hud.get_world_map_panel().set_active_event_marker(active, snap.get("pos", Vector3.ZERO), str(snap.get("title", "")))
+	if _network != null and _online_mode and _network.has_method("broadcast_world_event_state"):
+		_network.broadcast_world_event_state(snap)
+
+
+func _on_world_boss_hp_changed(bname: String, cur_hp: int, max_hp: int, phase: int) -> void:
+	if _world_hud != null and _world_hud.get_event_hud() != null:
+		_world_hud.get_event_hud().update_world_boss(bname, cur_hp, max_hp, phase)
+	if _network != null and _online_mode and _network.has_method("broadcast_world_boss_state"):
+		_network.broadcast_world_boss_state(bname, cur_hp, max_hp, phase)
+
+
+func _on_world_boss_telegraph(wt: String, dur: float) -> void:
+	if _world_hud != null and _world_hud.get_event_hud() != null:
+		_world_hud.get_event_hud().show_boss_warning(wt, dur)
 
 
 func _on_player_leveled_up_stats(_new_level: int, _is_max: bool) -> void:

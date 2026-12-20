@@ -24,6 +24,9 @@ var _player_dot: ColorRect
 var _coords_lbl: Label
 var _regions_vbox: VBoxContainer
 var _party_dots: Array[ColorRect] = []
+var _event_dot: ColorRect
+var _boss_dot: ColorRect
+var _discovered_landmarks: Dictionary = {} # id -> {label, pos, dot}
 
 
 func bind_context(player: PlayerController, social: SocialManager = null) -> void:
@@ -143,6 +146,20 @@ func _build_ui() -> void:
 	_player_dot.size = Vector2(12, 12)
 	_map_canvas.add_child(_player_dot)
 
+	_event_dot = ColorRect.new()
+	_event_dot.color = Color(0.75, 0.45, 1.0)
+	_event_dot.size = Vector2(12, 12)
+	_event_dot.visible = false
+	_event_dot.tooltip_text = "Active Public Event"
+	_map_canvas.add_child(_event_dot)
+
+	_boss_dot = ColorRect.new()
+	_boss_dot.color = Color(1.0, 0.25, 0.35)
+	_boss_dot.size = Vector2(14, 14)
+	_boss_dot.visible = false
+	_boss_dot.tooltip_text = "World Boss: The Void Titan"
+	_map_canvas.add_child(_boss_dot)
+
 	# RIGHT: 10-Region Continent Overview
 	var right_scroll := ScrollContainer.new()
 	right_scroll.custom_minimum_size = Vector2(360, 0)
@@ -192,6 +209,39 @@ func refresh_markers() -> void:
 		_player_dot.position = _world_to_map(p) - Vector2(6, 6)
 		if _coords_lbl != null:
 			_coords_lbl.text = "Asteria & First Frontier • Pos: (%.0f, %.0f)" % [p.x, p.z]
+
+
+func set_active_event_marker(active: bool, pos: Vector3 = Vector3.ZERO, title: String = "") -> void:
+	if _event_dot == null:
+		return
+	_event_dot.visible = active
+	if active:
+		_event_dot.position = _world_to_map(pos) - Vector2(6, 6)
+		_event_dot.tooltip_text = "Public Event: %s" % title
+
+
+func set_world_boss_marker(active: bool, pos: Vector3 = Vector3.ZERO) -> void:
+	if _boss_dot == null:
+		return
+	_boss_dot.visible = active
+	if active:
+		_boss_dot.position = _world_to_map(pos) - Vector2(7, 7)
+
+
+func discover_landmark(landmark_id: String, label: String, pos: Vector3) -> void:
+	if _discovered_landmarks.has(landmark_id) or _map_canvas == null:
+		return
+	var dot := ColorRect.new()
+	dot.color = Color(0.38, 0.94, 0.62)
+	dot.size = Vector2(10, 10)
+	dot.position = _world_to_map(pos) - Vector2(5, 5)
+	dot.tooltip_text = label
+	_map_canvas.add_child(dot)
+	_discovered_landmarks[landmark_id] = {"label": label, "pos": pos, "dot": dot}
+
+
+func get_discovered_landmark_count() -> int:
+	return _discovered_landmarks.size()
 
 
 func _world_to_map(pos: Vector3) -> Vector2:

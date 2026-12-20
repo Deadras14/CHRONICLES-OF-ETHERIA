@@ -50,6 +50,7 @@ var _dialogue_modal: NpcDialogueModal
 var _world_map_panel: WorldMapPanel
 var _skill_book_panel: SkillBookPanel
 var _settings_panel: SettingsPanel
+var _event_hud: WorldEventHud
 var _crafting_panel: CraftingPanel
 var _profession_manager: ProfessionManager
 var _gather_box: PanelContainer
@@ -752,6 +753,13 @@ func _build_ui() -> void:
 
 	_settings_panel = SettingsPanel.new()
 	root.add_child(_settings_panel)
+
+	_event_hud = WorldEventHud.new()
+	root.add_child(_event_hud)
+
+
+func get_event_hud() -> WorldEventHud:
+	return _event_hud
 
 
 func get_dialogue_modal() -> NpcDialogueModal:

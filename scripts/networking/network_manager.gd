@@ -22,6 +22,8 @@ signal party_dungeon_entry_synced(party_id: String, dungeon_id: String, instance
 signal player_vitals_synced(network_id: int, hp: int, max_hp: int, sp: int, max_sp: int)
 signal player_death_respawn_synced(network_id: int, is_dead: bool, pos: Vector3)
 signal dungeon_boss_state_synced(instance_id: String, boss_name: String, hp: int, max_hp: int, phase: int, warning_text: String)
+signal world_event_synced(snapshot: Dictionary)
+signal world_boss_synced(boss_name: String, hp: int, max_hp: int, phase: int)
 
 enum Mode {
 	NONE,
@@ -704,3 +706,44 @@ func _rpc_server_dungeon_boss_state(instance_id: String, boss_name: String, hp: 
 @rpc("authority", "call_remote", "reliable", 0)
 func _rpc_client_dungeon_boss_state(instance_id: String, boss_name: String, hp: int, max_hp: int, phase: int, warning_text: String) -> void:
 	dungeon_boss_state_synced.emit(instance_id, boss_name, hp, max_hp, phase, warning_text)
+
+
+func broadcast_world_event_state(snapshot: Dictionary) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_world_event.rpc(snapshot)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_world_event.rpc_id(1, snapshot)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_world_event(snapshot: Variant) -> void:
+	if mode != Mode.SERVER or not (snapshot is Dictionary):
+		return
+	world_event_synced.emit(snapshot as Dictionary)
+	_rpc_client_world_event.rpc(snapshot)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_world_event(snapshot: Variant) -> void:
+	if snapshot is Dictionary:
+		world_event_synced.emit(snapshot as Dictionary)
+
+
+func broadcast_world_boss_state(boss_name: String, hp: int, max_hp: int, phase: int) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_world_boss.rpc(boss_name, hp, max_hp, phase)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_world_boss.rpc_id(1, boss_name, hp, max_hp, phase)
+
+
+@rpc("any_peer", "call_remote", "unreliable", 0)
+func _rpc_server_world_boss(boss_name: String, hp: int, max_hp: int, phase: int) -> void:
+	if mode != Mode.SERVER:
+		return
+	world_boss_synced.emit(boss_name, hp, max_hp, phase)
+	_rpc_client_world_boss.rpc(boss_name, hp, max_hp, phase)
+
+
+@rpc("authority", "call_remote", "unreliable", 0)
+func _rpc_client_world_boss(boss_name: String, hp: int, max_hp: int, phase: int) -> void:
+	world_boss_synced.emit(boss_name, hp, max_hp, phase)
