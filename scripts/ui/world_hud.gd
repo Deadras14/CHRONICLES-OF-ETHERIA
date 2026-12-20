@@ -176,7 +176,7 @@ func bind_skill_controller(sc: SkillController) -> void:
 	for i in skills.size():
 		var s := skills[i]
 		var slot := SkillSlotButton.new()
-		slot.setup(s, str(i + 1), false)
+		slot.setup(s, str(i + 1), false, true)
 		var idx := i
 		slot.slot_pressed.connect(func(_sid: String) -> void:
 			_skill_ctrl.activate_slot(idx)
@@ -516,8 +516,10 @@ func _on_progression_updated(lv: int, xp: int, xp_to_next: int, gold: int, is_ma
 
 
 func _on_leveled_up(new_level: int, is_max: bool) -> void:
+	if _skill_tree_manager != null:
+		_skill_tree_manager.set_level(new_level)
 	if _level_up_banner != null and _level_up_label != null:
-		_level_up_label.text = "MAX LEVEL REACHED\nLEVEL 100" if is_max else "LEVEL UP!\nLEVEL %d" % new_level
+		_level_up_label.text = "MAX LEVEL REACHED\nLEVEL 100 • +3 SKILL POINTS" if is_max else "LEVEL UP! LEVEL %d\n+3 SKILL POINTS" % new_level
 		_level_up_banner.visible = true
 		var tw := create_tween()
 		tw.tween_interval(3.0)
@@ -765,12 +767,23 @@ func _build_ui() -> void:
 
 	_nav_drawer = PanelContainer.new()
 	_nav_drawer.visible = false
+	_nav_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_nav_drawer.offset_right = -236
+	_nav_drawer.offset_left = -468
+	_nav_drawer.offset_top = 14
+	_nav_drawer.offset_bottom = 410
 	_nav_drawer.add_theme_stylebox_override("panel", _panel_style())
-	tr_vbox.add_child(_nav_drawer)
+	root.add_child(_nav_drawer)
+
+	var nav_scroll := ScrollContainer.new()
+	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nav_scroll.custom_minimum_size = Vector2(210, 368)
+	_nav_drawer.add_child(nav_scroll)
 
 	var nav_vbox := VBoxContainer.new()
+	nav_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav_vbox.add_theme_constant_override("separation", 4)
-	_nav_drawer.add_child(nav_vbox)
+	nav_scroll.add_child(nav_vbox)
 
 	var nav_sections := [
 		{"hdr": "CHARACTER", "items": [
@@ -796,19 +809,30 @@ func _build_ui() -> void:
 		]},
 	]
 	for sec in nav_sections:
-		var slbl := Label.new()
-		slbl.text = str(sec["hdr"])
-		slbl.add_theme_font_size_override("font_size", 10)
-		slbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
-		nav_vbox.add_child(slbl)
+		var sec_box := VBoxContainer.new()
+		sec_box.add_theme_constant_override("separation", 3)
+		var hdr_btn := Button.new()
+		hdr_btn.text = "▼  %s" % str(sec["hdr"])
+		hdr_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		hdr_btn.custom_minimum_size = Vector2(196, 24)
+		hdr_btn.add_theme_font_size_override("font_size", 11)
+		hdr_btn.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+		EtheriaAuthTheme.style_secondary_button(hdr_btn)
+		nav_vbox.add_child(hdr_btn)
+		nav_vbox.add_child(sec_box)
+		var s_title := str(sec["hdr"])
+		hdr_btn.pressed.connect(func() -> void:
+			sec_box.visible = not sec_box.visible
+			hdr_btn.text = ("%s  %s" % ["▼" if sec_box.visible else "▶", s_title])
+		)
 		for it in sec["items"]:
 			var ib := Button.new()
 			ib.text = str(it["label"])
 			ib.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			ib.custom_minimum_size = Vector2(185, 28)
+			ib.custom_minimum_size = Vector2(196, 26)
 			EtheriaAuthTheme.style_secondary_button(ib)
 			ib.pressed.connect(it["fn"])
-			nav_vbox.add_child(ib)
+			sec_box.add_child(ib)
 
 	# Compact Quest Tracker below menu
 	_quest_tracker_panel = PanelContainer.new()
@@ -1046,6 +1070,8 @@ func get_boutique_panel() -> BoutiquePanel:
 
 func bind_skill_tree_manager(stm: SkillTreeManager, class_id: String) -> void:
 	_skill_tree_manager = stm
+	if _skill_ctrl != null:
+		_skill_ctrl.set_skill_tree_manager(stm)
 	if _skill_tree_panel != null:
 		_skill_tree_panel.bind_managers(stm, _skill_ctrl, class_id)
 

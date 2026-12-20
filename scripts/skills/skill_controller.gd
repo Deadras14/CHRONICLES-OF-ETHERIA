@@ -16,6 +16,7 @@ var _world: Node3D
 var _class_id: String = "warrior"
 var _skills: Array[SkillData] = []
 var _tree_skills: Array[SkillData] = []
+var _stm: SkillTreeManager
 var _cooldowns: Dictionary = {}
 var _totals: Dictionary = {}
 var _hp: int = 100
@@ -57,6 +58,16 @@ func setup(player: PlayerController, world: Node3D, class_id: String) -> Array[S
 
 func _on_player_attack_requested() -> void:
 	activate_slot(0)
+
+
+func set_skill_tree_manager(stm: SkillTreeManager) -> void:
+	_stm = stm
+
+
+func _effective_damage(skill: SkillData) -> int:
+	if _stm != null:
+		return _stm.get_rank_scaled_damage(skill)
+	return skill.damage
 
 
 func get_skills() -> Array[SkillData]:
@@ -121,28 +132,29 @@ func activate_skill(skill_id: String) -> bool:
 	var feedback := "%s activated!" % skill.skill_name
 	var sync_target := origin + forward * minf(skill.range_dist, 4.0)
 
+	var eff_dmg := _effective_damage(skill)
 	match skill.kind:
 		"melee", "aoe_melee":
 			var target_pos := origin + forward * minf(skill.range_dist, 1.8)
 			sync_target = target_pos
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, target_pos, false, muzzle, _player)
-			var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, skill.attack_angle_deg, skill.damage, skill.accent_color, true)
+			var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, skill.attack_angle_deg, eff_dmg, skill.accent_color, true)
 			if hits > 0:
-				feedback = "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
+				feedback = "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, eff_dmg]
 				_trigger_camera_shake(0.08 if skill.kind == "melee" else 0.14, 0.14)
 		"nova":
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 1.5, false, muzzle, _player)
-			var hits := _damage_targets_in_cone(origin, forward, skill.radius, 360.0, skill.damage, skill.accent_color, true)
+			var hits := _damage_targets_in_cone(origin, forward, skill.radius, 360.0, eff_dmg, skill.accent_color, true)
 			if hits > 0:
-				feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
+				feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, eff_dmg]
 			_trigger_camera_shake(0.13, 0.16)
 		"target_aoe":
 			var center := _find_target_point_ahead(origin, forward, skill.range_dist)
 			sync_target = center
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, center, false, muzzle, _player)
-			var hits := _damage_targets_in_cone(center, forward, skill.radius, 360.0, skill.damage, skill.accent_color, false)
+			var hits := _damage_targets_in_cone(center, forward, skill.radius, 360.0, eff_dmg, skill.accent_color, false)
 			if hits > 0:
-				feedback = "%s blasted %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
+				feedback = "%s blasted %d target(s) for %d DMG" % [skill.skill_name, hits, eff_dmg]
 				_trigger_camera_shake(0.11, 0.14)
 		"projectile":
 			var ray_res := _trace_projectile_ray(origin, forward, skill.range_dist)

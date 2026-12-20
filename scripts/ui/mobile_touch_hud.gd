@@ -139,9 +139,18 @@ func _build_ui() -> void:
 
 	for i in range(4):
 		var sb := Button.new()
-		sb.text = "S%d" % (i + 1)
+		sb.text = ""
 		sb.custom_minimum_size = Vector2(56, 56)
-		EtheriaAuthTheme.style_secondary_button(sb)
+		sb.expand_icon = true
+		sb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var csb := StyleBoxFlat.new()
+		csb.bg_color = Color(0.06, 0.09, 0.16, 0.88)
+		csb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
+		csb.set_border_width_all(2)
+		csb.set_corner_radius_all(28)
+		sb.add_theme_stylebox_override("normal", csb)
+		sb.add_theme_stylebox_override("hover", csb)
+		sb.add_theme_stylebox_override("pressed", csb)
 		var idx := i
 		sb.pressed.connect(func() -> void: _activate_touch_skill(idx))
 		sk_row.add_child(sb)
@@ -173,9 +182,16 @@ func _build_ui() -> void:
 	act_row.add_child(inter_btn)
 
 	var atk_btn := Button.new()
-	atk_btn.text = "ATTACK"
-	atk_btn.custom_minimum_size = Vector2(96, 64)
-	EtheriaAuthTheme.style_primary_button(atk_btn)
+	atk_btn.text = "ATK"
+	atk_btn.custom_minimum_size = Vector2(72, 72)
+	var asb := StyleBoxFlat.new()
+	asb.bg_color = Color(0.10, 0.30, 0.42, 0.92)
+	asb.border_color = EtheriaAuthTheme.COL_GOLD_BRIGHT
+	asb.set_border_width_all(3)
+	asb.set_corner_radius_all(36)
+	atk_btn.add_theme_stylebox_override("normal", asb)
+	atk_btn.add_theme_stylebox_override("hover", asb)
+	atk_btn.add_theme_stylebox_override("pressed", asb)
 	atk_btn.pressed.connect(func() -> void:
 		if _sc != null:
 			_sc.activate_slot(0)
@@ -215,12 +231,24 @@ func switch_skill_page() -> void:
 func _refresh_skill_buttons() -> void:
 	if _stm == null:
 		return
+	var tree := SkillTreeCatalog.get_tree_for_class(_stm.get_class_id())
+	var by_id: Dictionary = {}
+	for sk in tree:
+		by_id[sk.skill_id] = sk
 	var page := _stm.get_hotbar_page(_skill_page)
 	for i in range(_skill_btns.size()):
 		if i < page.size():
-			_skill_btns[i].text = str(page[i]).split("_")[-1].left(6).to_upper()
+			var sid := str(page[i])
+			var sk := by_id.get(sid, null) as SkillData
+			if sk != null and not sk.icon_path.is_empty() and ResourceLoader.exists(sk.icon_path):
+				_skill_btns[i].icon = load(sk.icon_path) as Texture2D
+				_skill_btns[i].text = ""
+			else:
+				_skill_btns[i].icon = null
+				_skill_btns[i].text = sid.split("_")[-1].left(5).to_upper()
 			_skill_btns[i].disabled = false
 		else:
+			_skill_btns[i].icon = null
 			_skill_btns[i].text = "-"
 			_skill_btns[i].disabled = true
 

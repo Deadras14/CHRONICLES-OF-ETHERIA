@@ -16,7 +16,7 @@ var _hotbar_pages: Array[Array] = [[], []] # 2 pages of 4-5 skill_ids
 func setup(class_id: String, level: int) -> void:
 	_class_id = class_id.to_lower()
 	_level = maxi(level, 1)
-	_unspent_points = maxi(_level, 1)
+	_unspent_points = maxi(_level - 1, 0) * 3
 	_allocations.clear()
 	# Seed default starter basic skill at rank 1 without spending extra
 	var tree := SkillTreeCatalog.get_tree_for_class(_class_id)
@@ -36,7 +36,7 @@ func set_level(lv: int) -> void:
 	var old_lv := _level
 	_level = maxi(lv, 1)
 	if _level > old_lv:
-		_unspent_points += (_level - old_lv)
+		_unspent_points += (_level - old_lv) * 3
 		skill_tree_updated.emit()
 
 
@@ -110,3 +110,17 @@ func get_passive_stat_bonuses() -> Dictionary:
 
 func get_hotbar_page(page_idx: int) -> Array:
 	return _hotbar_pages[clampi(page_idx, 0, _hotbar_pages.size() - 1)]
+
+
+func get_rank_scaled_damage(skill: SkillData, rank_override: int = -1) -> int:
+	if skill == null or skill.damage <= 0:
+		return 0
+	var r := rank_override if rank_override >= 0 else maxi(get_rank(skill.skill_id), 1)
+	return int(round(float(skill.damage) * (1.0 + 0.15 * float(maxi(r - 1, 0)))))
+
+
+func get_rank_scaled_heal(skill: SkillData, rank_override: int = -1) -> int:
+	if skill == null or skill.heal_amount <= 0:
+		return 0
+	var r := rank_override if rank_override >= 0 else maxi(get_rank(skill.skill_id), 1)
+	return int(round(float(skill.heal_amount) * (1.0 + 0.15 * float(maxi(r - 1, 0)))))

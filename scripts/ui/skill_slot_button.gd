@@ -24,32 +24,33 @@ var _flash_rect: ColorRect
 var _is_on_cooldown: bool = false
 
 
-func setup(p_skill: SkillData, p_key_label: String = "", compact: bool = false) -> void:
+func setup(p_skill: SkillData, p_key_label: String = "", compact: bool = false, circular: bool = false) -> void:
 	skill = p_skill
 	slot_key = p_key_label
-	_build_ui(compact)
+	_build_ui(compact, circular)
 
 
-func _build_ui(compact: bool) -> void:
+func _build_ui(compact: bool, circular: bool = false) -> void:
 	for c in get_children():
 		c.queue_free()
 
-	custom_minimum_size = Vector2(230, 52) if compact else Vector2(188, 66)
+	custom_minimum_size = Vector2(64, 64) if circular else (Vector2(230, 52) if compact else Vector2(188, 66))
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.075, 0.14, 0.90)
+	sb.bg_color = Color(0.05, 0.075, 0.14, 0.88)
 	sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(6)
+	sb.set_corner_radius_all(32 if circular else 8)
+	sb.set_content_margin_all(5 if circular else 6)
 	add_theme_stylebox_override("panel", sb)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 8)
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER if circular else BoxContainer.ALIGNMENT_BEGIN
+	hbox.add_theme_constant_override("separation", 0 if circular else 8)
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hbox)
 
 	# Dominant square icon box with cooldown overlay & keybind badge
-	var icon_sz := 40 if compact else 50
+	var icon_sz := 48 if circular else (40 if compact else 50)
 	var icon_box := Control.new()
 	icon_box.custom_minimum_size = Vector2(icon_sz, icon_sz)
 	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -97,8 +98,9 @@ func _build_ui(compact: bool) -> void:
 		_key_label.add_theme_constant_override("outline_size", 3)
 		icon_box.add_child(_key_label)
 
-	# Skill Name + Ready/Cooldown sublabel
+	# Skill Name + Ready/Cooldown sublabel (hidden in minimalist circular hotbar mode)
 	var txt_col := VBoxContainer.new()
+	txt_col.visible = not circular
 	txt_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	txt_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	txt_col.mouse_filter = Control.MOUSE_FILTER_IGNORE

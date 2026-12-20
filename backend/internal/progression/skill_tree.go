@@ -15,6 +15,13 @@ type SkillRule struct {
 	Prereq  string
 }
 
+func ComputeSkillPointsForLevel(level int) int {
+	if level <= 1 {
+		return 0
+	}
+	return (level - 1) * 3
+}
+
 func (s *Service) skillTreeHandler(w http.ResponseWriter, r *http.Request) {
 	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
 	if !ok {
@@ -28,15 +35,29 @@ func (s *Service) skillTreeHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusForbidden, "character not owned")
 			return
 		}
+		var charLv int
+		_ = s.DB.QueryRowContext(r.Context(), `SELECT level FROM characters WHERE id = $1`, charID).Scan(&charLv)
+		expectedTotal := ComputeSkillPointsForLevel(charLv)
 		_, _ = s.DB.ExecContext(r.Context(), `
-			INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, 1)
+			INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2)
 			ON CONFLICT (character_id) DO NOTHING
-		`, charID)
+		`, charID, expectedTotal)
 		var pts int
 		var allocRaw, hbRaw string
 		_ = s.DB.QueryRowContext(r.Context(), `
 			SELECT unspent_points, allocations::text, hotbar_slots::text FROM character_skill_trees WHERE character_id = $1
 		`, charID).Scan(&pts, &allocRaw, &hbRaw)
+		// Safe one-time reconciliation for existing characters: never reset allocations, never grant duplicates
+		alloc := map[string]int{}
+		_ = json.Unmarshal([]byte(allocRaw), &alloc)
+		spent := 0
+		for _, v := range alloc {
+			spent += v
+		}
+		if spent+pts < expectedTotal {
+			pts = expectedTotal - spent
+			_, _ = s.DB.ExecContext(r.Context(), `UPDATE character_skill_trees SET unspent_points = $1 WHERE character_id = $2`, pts, charID)
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"character_id": charID, "unspent_points": pts,
 			"allocations": json.RawMessage(allocRaw), "hotbar_slots": json.RawMessage(hbRaw),

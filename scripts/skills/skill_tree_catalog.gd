@@ -25,9 +25,15 @@ static func get_tree_for_class(class_id: String) -> Array[SkillData]:
 			ex.job_tier = str(d.get("job_tier", "basic"))
 			ex.prereq_skill_id = str(d.get("prereq_skill_id", ""))
 			ex.max_rank = int(d.get("max_rank", 5))
+			var unique_p := "res://assets/ui/skill_icons/%s/%s.png" % [cid, sid]
+			if ex.icon_path.is_empty() and ResourceLoader.exists(unique_p):
+				ex.icon_path = unique_p
 			out.append(ex)
 		else:
-			if d.get("icon_path", "").is_empty():
+			var unique_path := "res://assets/ui/skill_icons/%s/%s.png" % [cid, sid]
+			if ResourceLoader.exists(unique_path):
+				d["icon_path"] = unique_path
+			elif d.get("icon_path", "").is_empty():
 				d["icon_path"] = _fallback_icon(cid)
 			out.append(SkillData.create_entry(d))
 
