@@ -10,11 +10,36 @@ const PREFS_PATH := "user://audio_prefs.cfg"
 const MUSIC_BUS := "Music"
 const SFX_BUS := "SFX"
 const AMBIENT_BUS := "Ambient"
+const UI_BUS := "UI"
+
+const EXTERNAL_LOGIN_MUSIC := [
+	"res://assets/audio/music/login_theme.ogg",
+	"res://assets/audio/music/login_theme.wav",
+]
 
 const EXTERNAL_CHAR_SELECT_MUSIC := [
 	"res://assets/audio/music/character_select.ogg",
 	"res://assets/audio/music/character_select.wav",
 ]
+
+const MAP_MUSIC_PATHS := {
+	"asteria": [
+		"res://assets/audio/music/asteria_world.ogg",
+		"res://assets/audio/music/asteria_world.wav",
+	],
+	"first_frontier": [
+		"res://assets/audio/music/asteria_world.ogg",
+		"res://assets/audio/music/asteria_world.wav",
+	],
+	"beginner_meadow": [
+		"res://assets/audio/music/asteria_world.ogg",
+		"res://assets/audio/music/asteria_world.wav",
+	],
+	"forgotten_catacombs": [
+		"res://assets/audio/music/forgotten_catacombs.ogg",
+		"res://assets/audio/music/forgotten_catacombs.wav",
+	],
+}
 
 const EXTERNAL_SFX := {
 	"select": "res://assets/audio/sfx/ui_select.wav",
@@ -29,16 +54,20 @@ const EXTERNAL_SFX := {
 	"class_cleric": "res://assets/audio/sfx/class_cleric.wav",
 }
 
+var master_volume: float = 1.0
 var music_volume: float = 0.75
 var sfx_volume: float = 0.85
 var ambient_volume: float = 0.80
+var music_muted: bool = false
 var muted: bool = false
 
 var _music_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
+var _ui_player: AudioStreamPlayer
 var _current_track_id: String = ""
 var _music_tween: Tween
 var _sfx_cache: Dictionary = {}
+var _has_external_login_track: bool = false
 
 
 func _ready() -> void:
@@ -49,7 +78,7 @@ func _ready() -> void:
 
 
 func _ensure_audio_buses() -> void:
-	for bus_name in [MUSIC_BUS, SFX_BUS, AMBIENT_BUS]:
+	for bus_name in [MUSIC_BUS, SFX_BUS, AMBIENT_BUS, UI_BUS]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			var idx := AudioServer.bus_count
 			AudioServer.add_bus(idx)
@@ -69,24 +98,47 @@ func _ensure_players() -> void:
 		_sfx_player.name = "SfxPlayer"
 		_sfx_player.bus = SFX_BUS
 		add_child(_sfx_player)
+	if _ui_player == null:
+		_ui_player = AudioStreamPlayer.new()
+		_ui_player.name = "UiPlayer"
+		_ui_player.bus = UI_BUS
+		add_child(_ui_player)
 
 
 func load_preferences() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PREFS_PATH) == OK:
+		master_volume = clampf(float(cfg.get_value("audio", "master_volume", 1.0)), 0.0, 1.0)
 		music_volume = clampf(float(cfg.get_value("audio", "music_volume", 0.75)), 0.0, 1.0)
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.85)), 0.0, 1.0)
 		ambient_volume = clampf(float(cfg.get_value("audio", "ambient_volume", 0.80)), 0.0, 1.0)
+		music_muted = bool(cfg.get_value("audio", "music_muted", false))
 		muted = bool(cfg.get_value("audio", "muted", false))
 
 
 func save_preferences() -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "master_volume", master_volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "ambient_volume", ambient_volume)
+	cfg.set_value("audio", "music_muted", music_muted)
 	cfg.set_value("audio", "muted", muted)
 	cfg.save(PREFS_PATH)
+
+
+func set_master_volume(linear: float) -> void:
+	master_volume = clampf(linear, 0.0, 1.0)
+	_apply_bus_volumes()
+	save_preferences()
+	settings_changed.emit()
+
+
+func set_music_muted(is_muted: bool) -> void:
+	music_muted = is_muted
+	_apply_bus_volumes()
+	save_preferences()
+	settings_changed.emit()
 
 
 func set_music_volume(linear: float) -> void:
@@ -121,31 +173,103 @@ func _apply_bus_volumes() -> void:
 	var master_idx := AudioServer.get_bus_index("Master")
 	if master_idx >= 0:
 		AudioServer.set_bus_mute(master_idx, muted)
+		AudioServer.set_bus_volume_db(master_idx, -80.0 if master_volume <= 0.001 else linear_to_db(master_volume))
 	var music_idx := AudioServer.get_bus_index(MUSIC_BUS)
 	if music_idx >= 0:
+		AudioServer.set_bus_mute(music_idx, music_muted)
 		AudioServer.set_bus_volume_db(music_idx, -80.0 if music_volume <= 0.001 else linear_to_db(music_volume))
 	var sfx_idx := AudioServer.get_bus_index(SFX_BUS)
 	if sfx_idx >= 0:
 		AudioServer.set_bus_volume_db(sfx_idx, -80.0 if sfx_volume <= 0.001 else linear_to_db(sfx_volume))
+	var ui_idx := AudioServer.get_bus_index(UI_BUS)
+	if ui_idx >= 0:
+		AudioServer.set_bus_volume_db(ui_idx, -80.0 if sfx_volume <= 0.001 else linear_to_db(sfx_volume))
 	var amb_idx := AudioServer.get_bus_index(AMBIENT_BUS)
 	if amb_idx >= 0:
 		AudioServer.set_bus_volume_db(amb_idx, -80.0 if ambient_volume <= 0.001 else linear_to_db(ambient_volume))
 
 
-func play_character_select_music(fade_seconds: float = 1.2) -> void:
+func play_login_music(fade_seconds: float = 1.4) -> void:
 	_ensure_players()
-	if _current_track_id == "character_select" and _music_player.playing:
-		# Smoothly ensure volume is faded in if returning from a brief fade
+	if _current_track_id == "login_lobby" and _music_player.playing:
 		_fade_music_to(0.0, 0.5)
 		return
-	var stream := _load_character_select_stream()
+	var stream := _load_login_stream()
 	if stream == null:
 		return
-	_current_track_id = "character_select"
-	_music_player.stream = stream
-	_music_player.volume_db = -40.0
-	_music_player.play()
-	_fade_music_to(0.0, fade_seconds)
+	_crossfade_to_track("login_lobby", stream, fade_seconds)
+
+
+func play_character_select_music(fade_seconds: float = 1.2) -> void:
+	# Continuous soundtrack across Login, Registration, Character Select & Creation
+	play_login_music(fade_seconds)
+
+
+func play_map_music(map_id: String, fade_seconds: float = 1.2) -> void:
+	_ensure_players()
+	var mid := map_id.to_lower().strip_edges()
+	if not MAP_MUSIC_PATHS.has(mid):
+		fade_out_music(0.6)
+		return
+	var track_id := "map_" + ("catacombs" if mid == "forgotten_catacombs" else "asteria")
+	if _current_track_id == track_id and _music_player.playing:
+		_fade_music_to(0.0, 0.5)
+		return
+	var stream: AudioStream = null
+	for p in MAP_MUSIC_PATHS[mid]:
+		if ResourceLoader.exists(str(p)):
+			stream = load(str(p)) as AudioStream
+			if stream != null:
+				break
+	if stream == null:
+		stream = _synthesize_fantasy_lobby_theme()
+	_crossfade_to_track(track_id, stream, fade_seconds)
+
+
+func _crossfade_to_track(track_id: String, stream: AudioStream, fade_seconds: float) -> void:
+	_current_track_id = track_id
+	if _music_tween != null and _music_tween.is_valid():
+		_music_tween.kill()
+	if _music_player.playing:
+		_music_tween = create_tween()
+		_music_tween.tween_property(_music_player, "volume_db", -42.0, 0.45)
+		_music_tween.tween_callback(func() -> void:
+			if _music_player != null:
+				_music_player.stream = stream
+				_music_player.volume_db = -42.0
+				_music_player.play()
+				_fade_music_to(0.0, fade_seconds)
+		)
+	else:
+		_music_player.stream = stream
+		_music_player.volume_db = -42.0
+		_music_player.play()
+		_fade_music_to(0.0, fade_seconds)
+
+
+func get_current_track_id() -> String:
+	return _current_track_id
+
+
+func has_external_login_soundtrack() -> bool:
+	return _has_external_login_track
+
+
+func _load_login_stream() -> AudioStream:
+	for path in EXTERNAL_LOGIN_MUSIC:
+		if ResourceLoader.exists(path):
+			var loaded := load(path) as AudioStream
+			if loaded != null:
+				_has_external_login_track = true
+				return loaded
+	for path in EXTERNAL_CHAR_SELECT_MUSIC:
+		if ResourceLoader.exists(path):
+			var loaded := load(path) as AudioStream
+			if loaded != null:
+				_has_external_login_track = true
+				return loaded
+	_has_external_login_track = false
+	return _synthesize_fantasy_lobby_theme()
 
 
 func fade_out_music(fade_seconds: float = 0.65) -> void:

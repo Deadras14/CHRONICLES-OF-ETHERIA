@@ -252,6 +252,9 @@ func spawn_local_player() -> PlayerController:
 		if not bool(val["valid"]):
 			push_warning("[LOCATION_FALLBACK] Invalid saved location (%s %s); safely fell back to Asteria." % [saved_map, str(saved_pos)])
 		print("[ENTER_WORLD] Spawned '%s' (%s Lv.%d) in '%s' at %s" % [str(char_data.get("name", "")), str(char_data.get("class_id", "")), int(char_data.get("level", 1)), _current_map_id, str(_player.global_position)])
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_map_music"):
+			am.play_map_music(_current_map_id, 1.2)
 	else:
 		push_warning("[ENTER_WORLD] AuthGateway.selected_character is empty; ensure character selection completed.")
 	if _player_hud != null:
@@ -595,6 +598,9 @@ func travel_to_map(dest_map_id: String) -> bool:
 	_current_map_id = str(m["map_id"])
 	if _quest_nav != null:
 		_quest_nav.set_current_map_id(_current_map_id)
+	var am_tr := get_node_or_null("/root/AudioManager")
+	if am_tr != null and am_tr.has_method("play_map_music"):
+		am_tr.play_map_music(_current_map_id, 1.2)
 	_discovered_maps[_current_map_id] = true
 	if _player != null and is_instance_valid(_player):
 		_player.global_position = m["arrival_pos"]

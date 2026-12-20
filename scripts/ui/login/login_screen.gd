@@ -42,6 +42,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_update_responsive_layout)
 	_fade_in()
 	_ping_server()
+	_build_audio_controls()
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_login_music"):
+		am.play_login_music(1.4)
 	if login_username_field != null and login_username_field.text.is_empty():
 		login_username_field.grab_focus()
 	elif login_password_field != null:
@@ -432,6 +436,75 @@ func _update_responsive_layout() -> void:
 		_right_margin.add_theme_constant_override("margin_right", side_pad)
 		_right_margin.add_theme_constant_override("margin_top", vert_pad)
 		_right_margin.add_theme_constant_override("margin_bottom", int(maxf(14.0, vert_pad * 0.72)))
+
+
+func _build_audio_controls() -> void:
+	if _root == null:
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am == null:
+		return
+	var holder := VBoxContainer.new()
+	holder.name = "LoginAudioControls"
+	holder.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	holder.offset_right = -18
+	holder.offset_top = 14
+	holder.offset_left = -250
+	holder.add_theme_constant_override("separation", 6)
+	_root.add_child(holder)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_END
+	holder.add_child(btn_row)
+
+	var toggle_btn := Button.new()
+	toggle_btn.text = "AUDIO SETTINGS"
+	toggle_btn.custom_minimum_size = Vector2(138, 30)
+	EtheriaAuthTheme.style_secondary_button(toggle_btn)
+	btn_row.add_child(toggle_btn)
+
+	var panel := PanelContainer.new()
+	panel.visible = false
+	panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	holder.add_child(panel)
+	toggle_btn.pressed.connect(func() -> void: panel.visible = not panel.visible)
+
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 6)
+	panel.add_child(pv)
+
+	for sdef in [
+		{"lbl": "Master Volume", "val": float(am.get("master_volume")), "fn": func(v: float) -> void: am.set_master_volume(v)},
+		{"lbl": "Music Volume", "val": float(am.get("music_volume")), "fn": func(v: float) -> void: am.set_music_volume(v)},
+		{"lbl": "SFX Volume", "val": float(am.get("sfx_volume")), "fn": func(v: float) -> void: am.set_sfx_volume(v)},
+		{"lbl": "Ambient Volume", "val": float(am.get("ambient_volume")), "fn": func(v: float) -> void: am.set_ambient_volume(v)},
+	]:
+		var l := Label.new()
+		l.text = str(sdef["lbl"])
+		l.add_theme_font_size_override("font_size", 11)
+		l.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+		pv.add_child(l)
+		var sl := HSlider.new()
+		sl.min_value = 0.0
+		sl.max_value = 1.0
+		sl.step = 0.05
+		sl.value = float(sdef["val"])
+		var fn: Callable = sdef["fn"]
+		sl.value_changed.connect(fn)
+		pv.add_child(sl)
+
+	var mute_music_chk := CheckBox.new()
+	mute_music_chk.text = "Mute Music"
+	mute_music_chk.button_pressed = bool(am.get("music_muted"))
+	mute_music_chk.toggled.connect(func(on: bool) -> void: am.set_music_muted(on))
+	pv.add_child(mute_music_chk)
+
+	var mute_all_chk := CheckBox.new()
+	mute_all_chk.text = "Mute All Audio"
+	mute_all_chk.button_pressed = bool(am.get("muted"))
+	mute_all_chk.toggled.connect(func(on: bool) -> void: am.set_muted(on))
+	pv.add_child(mute_all_chk)
 
 
 func _fade_in() -> void:
