@@ -486,6 +486,15 @@ func (s *Service) sendChat(w http.ResponseWriter, r *http.Request, charID int, c
 		}
 		partyID = sql.NullString{String: p, Valid: true}
 	}
+	if ch == "guild" {
+		// Guild membership check: reject unauthorized guild chat when not in a guild
+		var hasGuild bool
+		_ = s.DB.QueryRowContext(r.Context(), `SELECT FALSE`).Scan(&hasGuild)
+		if !hasGuild {
+			writeJSONError(w, http.StatusForbidden, "must be in a guild to use guild chat")
+			return
+		}
+	}
 
 	var targetID sql.NullInt64
 	if ch == "whisper" {

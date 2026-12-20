@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+<defs><linearGradient id="g-forest" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#62c95a"/><stop offset="1" stop-color="#1f7a2e"/></linearGradient></defs>
+<g stroke="#231a29" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<rect x="7" y="7" width="114" height="114" rx="18" fill="url(#g-forest)" stroke-width="4"/>
+<rect x="13" y="13" width="102" height="102" rx="13" fill="none" stroke="#d4f6cc" stroke-width="2.5" opacity=".6"/>
+<rect x="36.0" y="90.0" width="8.0" height="14.0" fill="#8a5a3a"/><path d="M40 42.0 L62.0 90.0 H18.0 Z" fill="#5fbf3a"/><path d="M40 42.0 L62.0 90.0 H40 Z" fill="#1f6a2a" stroke="none" opacity=".6"/><path d="M40 42.0 L62.0 90.0 H18.0 Z" fill="none"/><rect x="84.0" y="90.0" width="8.0" height="14.0" fill="#8a5a3a"/><path d="M88 42.0 L110.0 90.0 H66.0 Z" fill="#5fbf3a"/><path d="M88 42.0 L110.0 90.0 H88 Z" fill="#1f6a2a" stroke="none" opacity=".6"/><path d="M88 42.0 L110.0 90.0 H66.0 Z" fill="none"/><rect x="58.8" y="89.8" width="10.4" height="18.2" fill="#8a5a3a"/><path d="M64 27.39999999999999 L92.6 89.8 H35.4 Z" fill="#5fbf3a"/><path d="M64 27.39999999999999 L92.6 89.8 H64 Z" fill="#1f6a2a" stroke="none" opacity=".6"/><path d="M64 27.39999999999999 L92.6 89.8 H35.4 Z" fill="none"/>
+</g>
+</svg>

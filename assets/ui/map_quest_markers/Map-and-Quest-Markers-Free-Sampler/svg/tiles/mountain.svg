@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+<defs><linearGradient id="g-mountain" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#8a8e9c"/><stop offset="1" stop-color="#33363f"/></linearGradient></defs>
+<g stroke="#231a29" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<rect x="7" y="7" width="114" height="114" rx="18" fill="url(#g-mountain)" stroke-width="4"/>
+<rect x="13" y="13" width="102" height="102" rx="13" fill="none" stroke="#dadde6" stroke-width="2.5" opacity=".6"/>
+<path d="M8 106 L48 34 L66 62 L80 46 L120 106 Z" fill="#9a9eaa"/><path d="M48 34 L66 62 L80 46 L120 106 H82 Z" fill="#4a4e5a" stroke="none" opacity=".6"/><path d="M8 106 L48 34 L66 62 L80 46 L120 106 Z" fill="none"/><path d="M48 34 L58 52 L50 50 L42 56 L38 52 Z" fill="#ffffff"/><path d="M48 34 L58 52 L50 50 L42 56 L38 52 Z" fill="none"/><path d="M80 46 L88 58 L82 56 L76 60 L72 58 Z" fill="#ffffff"/><path d="M80 46 L88 58 L82 56 L76 60 L72 58 Z" fill="none"/>
+</g>
+</svg>

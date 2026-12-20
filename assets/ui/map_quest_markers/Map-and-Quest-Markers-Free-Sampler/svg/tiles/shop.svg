@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+<defs><linearGradient id="g-shop" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#62c95a"/><stop offset="1" stop-color="#1f7a2e"/></linearGradient></defs>
+<g stroke="#231a29" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<rect x="7" y="7" width="114" height="114" rx="18" fill="url(#g-shop)" stroke-width="4"/>
+<rect x="13" y="13" width="102" height="102" rx="13" fill="none" stroke="#d4f6cc" stroke-width="2.5" opacity=".6"/>
+<path d="M22 58 H106 V108 H22 Z" fill="#f3e2c4"/><path d="M106 58 V108 H90 V58 Z" fill="#b8a080" stroke="none" opacity=".6"/><path d="M22 58 H106 V108 H22 Z" fill="none"/><path d="M20 40 H38 V58 C38 64 20 64 20 58 Z" fill="#e8283b"/><path d="M38 40 H56 V58 C56 64 38 64 38 58 Z" fill="#ffffff"/><path d="M56 40 H74 V58 C74 64 56 64 56 58 Z" fill="#e8283b"/><path d="M74 40 H92 V58 C92 64 74 64 74 58 Z" fill="#ffffff"/><path d="M92 40 H110 V58 C110 64 92 64 92 58 Z" fill="#e8283b"/><path d="M40 74 H88 V96 H40 Z" fill="#6fc0ff"/><circle cx="64" cy="85" r="9" fill="#ffd34d" stroke-width="2.5"/>
+</g>
+</svg>

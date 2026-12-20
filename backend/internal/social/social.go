@@ -21,6 +21,7 @@ var ValidChannels = map[string]bool{
 	"local":   true,
 	"global":  true,
 	"party":   true,
+	"guild":   true,
 	"whisper": true,
 	"system":  true,
 }

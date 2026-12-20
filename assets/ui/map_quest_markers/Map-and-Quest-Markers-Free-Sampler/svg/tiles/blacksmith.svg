@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+<defs><linearGradient id="g-blacksmith" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#8a8e9c"/><stop offset="1" stop-color="#33363f"/></linearGradient></defs>
+<g stroke="#231a29" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<rect x="7" y="7" width="114" height="114" rx="18" fill="url(#g-blacksmith)" stroke-width="4"/>
+<rect x="13" y="13" width="102" height="102" rx="13" fill="none" stroke="#dadde6" stroke-width="2.5" opacity=".6"/>
+<path d="M14 50 C30 50 40 54 46 58 H104 V70 C94 70 88 74 86 80 H72 V92 H90 V104 H38 V92 H56 V80 H46 C40 70 26 60 14 50 Z" fill="#8a8e9c"/><path d="M104 58 V70 C94 70 88 74 86 80 H72 V92 H90 V104 H64 V58 Z" fill="#3a3e4a" stroke="none" opacity=".6"/><path d="M14 50 C30 50 40 54 46 58 H104 V70 C94 70 88 74 86 80 H72 V92 H90 V104 H38 V92 H56 V80 H46 C40 70 26 60 14 50 Z" fill="none"/><path d="M48 62 H98" fill="none" stroke="#ffffff" stroke-width="3" opacity=".85"/><g transform="rotate(-35 90 30)"><rect x="84" y="16" width="12" height="40" rx="3" fill="#a8683a"/><path d="M74 10 H106 V26 H74 Z" fill="#c4cad6"/><path d="M74 10 H106 V26 H74 Z" fill="none"/></g>
+</g>
+</svg>

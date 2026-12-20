@@ -23,10 +23,13 @@ var _friend_requests: Array[Dictionary] = [] # {id, sender_id, target_id, status
 var _blocks: Dictionary = {} # blocker_id -> Array[int]
 var _parties: Dictionary = {} # party_id -> {party_id, leader_id, members: Array[int]}
 var _char_to_party: Dictionary = {} # char_id -> party_id
+var _char_to_guild: Dictionary = {} # char_id -> guild_id
 var _party_invites: Array[Dictionary] = [] # {invite_id, party_id, inviter_id, target_id, status, expires_at}
 var _chat_history: Array[Dictionary] = []
 var _seen_msg_ids: Dictionary = {}
 var _chat_timestamps: Dictionary = {} # char_id -> Array[float]
+var _last_whisper_sender: String = ""
+var _reports: Array[Dictionary] = []
 var _seq: int = 1
 
 
@@ -400,7 +403,7 @@ func distribute_party_reward(xp_total: int, gold_total: int, quest_mgr: QuestMan
 func send_chat(channel: String, raw_content: String, target_name: String = "", sender_id: int = -1) -> Dictionary:
 	var sid := get_self_id() if sender_id < 0 else sender_id
 	var ch := channel.to_lower().strip_edges()
-	if not ch in ["local", "global", "party", "whisper"]:
+	if not ch in ["local", "global", "party", "guild", "whisper"]:
 		return _fail("Invalid chat channel.")
 	var text := raw_content.strip_edges()
 	if text.is_empty():
@@ -427,13 +430,21 @@ func send_chat(channel: String, raw_content: String, target_name: String = "", s
 		if pty.is_empty():
 			return _fail("You must be in a party to use Party chat.")
 		party_id = str(pty["party_id"])
+	elif ch == "guild":
+		var gid := get_guild_id(sid)
+		if gid.is_empty():
+			return _fail("You must be in a guild to use Guild chat.")
+		party_id = gid
 
 	var target_id := 0
 	if ch == "whisper":
 		var t := find_player_by_name(target_name)
 		if t.is_empty():
-			return _fail("Whisper target '%s' not found." % target_name)
+			return _fail("Whisper target '%s' is offline or not found." % target_name)
+		if not bool(t.get("online", true)):
+			return _fail("Whisper target '%s' is offline." % target_name)
 		target_id = int(t["character_id"])
+		_last_whisper_sender = str(t["name"])
 
 	var sender := get_player_identity(sid)
 	var msg_id := "msg_%d_%d" % [sid, _seq]
@@ -456,6 +467,31 @@ func send_chat(channel: String, raw_content: String, target_name: String = "", s
 	return {"ok": true, "message": msg}
 
 
+func set_guild_id(guild_id: String, actor_id: int = -1) -> void:
+	var aid := get_self_id() if actor_id < 0 else actor_id
+	if guild_id.strip_edges().is_empty():
+		_char_to_guild.erase(aid)
+	else:
+		_char_to_guild[aid] = guild_id.strip_edges()
+
+
+func get_guild_id(actor_id: int = -1) -> String:
+	var aid := get_self_id() if actor_id < 0 else actor_id
+	return str(_char_to_guild.get(aid, ""))
+
+
+func get_last_whisper_sender() -> String:
+	return _last_whisper_sender
+
+
+func report_player(target_name: String, reason: String) -> Dictionary:
+	var t := find_player_by_name(target_name)
+	var row := {"target": target_name, "target_id": int(t.get("character_id", 0)), "reason": reason.strip_edges(), "ts": Time.get_unix_time_from_system()}
+	_reports.append(row)
+	social_feedback.emit("Reported %s for review." % target_name, false)
+	return {"ok": true, "report": row}
+
+
 func deliver_chat_message(msg: Dictionary) -> bool:
 	var mid := str(msg.get("msg_id", ""))
 	if not mid.is_empty() and _seen_msg_ids.has(mid):
@@ -469,11 +505,17 @@ func deliver_chat_message(msg: Dictionary) -> bool:
 		var my_pty := str(_char_to_party.get(my_id, ""))
 		if my_pty.is_empty() or my_pty != str(msg.get("party_id", "")):
 			return false
+	elif ch == "guild":
+		var my_g := get_guild_id(my_id)
+		if my_g.is_empty() or my_g != str(msg.get("party_id", "")):
+			return false
 	elif ch == "whisper":
 		var tid := int(msg.get("target_id", 0))
 		var sid := int(msg.get("sender_id", 0))
 		if my_id != tid and my_id != sid:
 			return false
+		if my_id == tid:
+			_last_whisper_sender = str(msg.get("sender_name", ""))
 	elif ch == "local":
 		var sid := int(msg.get("sender_id", 0))
 		if sid != my_id:

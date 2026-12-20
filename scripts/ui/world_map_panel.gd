@@ -5,7 +5,23 @@ extends Control
 ## compact non-overlapping icon markers with hover/click tooltips, player facing,
 ## legend, and the 10-region progression selector.
 
+const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
+const MARKER_DIR := "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/"
 const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
+
+const MARKER_ICONS := {
+	"★": "village.png",
+	"⚒": "blacksmith.png",
+	"◈": "shop.png",
+	"✚": "healer.png",
+	"⌂": "tavern.png",
+	"✦": "waypoint.png",
+	"!": "quest-available.png",
+	"◎": "compass.png",
+	"☠": "dungeon.png",
+	"❖": "treasure-spot.png",
+	"⚔": "boss.png",
+}
 
 const WORLD_MARKERS: Array[Dictionary] = [
 	{"id": "save_asteria", "label": "Asteria Sanctuary (Save Point)", "cat": "discovery", "pos": Vector3(0, 0, 0), "color": Color(0.35, 0.85, 1.0), "sym": "✦"},
@@ -55,6 +71,8 @@ func bind_context(player: PlayerController, social: SocialManager = null) -> voi
 
 
 func _ready() -> void:
+	if ResourceLoader.exists(CLASSIC_THEME_PATH):
+		theme = load(CLASSIC_THEME_PATH) as Theme
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
@@ -312,10 +330,18 @@ func _build_markers() -> void:
 
 func _create_marker_button(sym: String, col: Color, full_label: String, wpos: Vector3) -> Button:
 	var btn := Button.new()
-	btn.text = sym
-	btn.custom_minimum_size = Vector2(22, 22)
-	btn.size = Vector2(22, 22)
-	btn.position = _world_to_map(wpos) - Vector2(11, 11)
+	var icon_file := str(MARKER_ICONS.get(sym, "map-pin.png"))
+	var icon_path := MARKER_DIR + icon_file
+	if ResourceLoader.exists(icon_path):
+		btn.icon = load(icon_path) as Texture2D
+		btn.expand_icon = true
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.text = ""
+	else:
+		btn.text = sym
+	btn.custom_minimum_size = Vector2(26, 26)
+	btn.size = Vector2(26, 26)
+	btn.position = _world_to_map(wpos) - Vector2(13, 13)
 	btn.tooltip_text = full_label
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.08, 0.16, 0.88)

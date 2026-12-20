@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+<defs><linearGradient id="g-compass" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#e0b878"/><stop offset="1" stop-color="#8a5a1e"/></linearGradient></defs>
+<g stroke="#231a29" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<rect x="7" y="7" width="114" height="114" rx="18" fill="url(#g-compass)" stroke-width="4"/>
+<rect x="13" y="13" width="102" height="102" rx="13" fill="none" stroke="#fff0cc" stroke-width="2.5" opacity=".6"/>
+<path d="M64 14 C92 14 114 36 114 64 C114 92 92 114 64 114 C36 114 14 92 14 64 C14 36 36 14 64 14 Z" fill="#fff4dc"/><path d="M64 14 C92 14 114 36 114 64 C114 92 92 114 64 114 C36 114 14 92 14 64 C14 36 36 14 64 14 Z" fill="none"/><circle cx="64" cy="64" r="40" fill="none" stroke="#c8a060" stroke-width="3"/><path d="M64 22 L74 64 H54 Z" fill="#e8283b"/><path d="M64 22 L74 64 H64 Z" fill="#7a0a18" stroke="none" opacity=".6"/><path d="M64 22 L74 64 H54 Z" fill="none"/><path d="M64 106 L54 64 H74 Z" fill="#ffffff"/><path d="M64 106 L74 64 H64 Z" fill="#b8b8c4" stroke="none" opacity=".6"/><path d="M64 106 L54 64 H74 Z" fill="none"/><circle cx="64" cy="64" r="6" fill="#ffd34d"/>
+</g>
+</svg>

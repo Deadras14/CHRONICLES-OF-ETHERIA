@@ -620,8 +620,21 @@ func broadcast_chat_message(channel: String, sender_id: int, sender_name: String
 func _rpc_server_chat_message(payload: Variant) -> void:
 	if mode != Mode.SERVER or not (payload is Dictionary):
 		return
-	chat_message_synced.emit(payload as Dictionary)
-	_rpc_client_chat_message.rpc(payload)
+	var d := payload as Dictionary
+	var ch := str(d.get("channel", "")).to_lower().strip_edges()
+	var content := str(d.get("content", "")).strip_edges()
+	if not ch in ["local", "global", "party", "guild", "whisper"] or content.is_empty() or content.length() > 240:
+		return
+	chat_message_synced.emit(d)
+	if ch == "whisper":
+		var target_peer := int(d.get("target_peer_id", 0))
+		var sender_peer := multiplayer.get_remote_sender_id()
+		if sender_peer > 0:
+			_rpc_client_chat_message.rpc_id(sender_peer, d)
+		if target_peer > 0 and target_peer != sender_peer:
+			_rpc_client_chat_message.rpc_id(target_peer, d)
+	else:
+		_rpc_client_chat_message.rpc(d)
 
 
 @rpc("authority", "call_remote", "reliable", 0)

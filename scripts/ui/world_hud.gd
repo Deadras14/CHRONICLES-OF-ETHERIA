@@ -6,6 +6,10 @@ extends CanvasLayer
 
 signal return_to_characters_requested()
 
+const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
+const PANEL_IRON_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/windows_panels/panel_iron_dark.png"
+const MINIMAP_FRAME_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/minimap_square_frame.png"
+const MINIMAP_ARROW_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/minimap_player_arrow.png"
 const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 const CLASS_ICONS := {
@@ -758,6 +762,17 @@ func _build_ui() -> void:
 	_minimap_quest_dot.visible = false
 	map_bg.add_child(_minimap_quest_dot)
 
+	if ResourceLoader.exists(MINIMAP_FRAME_TEX):
+		var mm_frame := NinePatchRect.new()
+		mm_frame.texture = load(MINIMAP_FRAME_TEX) as Texture2D
+		mm_frame.patch_margin_left = 12
+		mm_frame.patch_margin_top = 12
+		mm_frame.patch_margin_right = 12
+		mm_frame.patch_margin_bottom = 12
+		mm_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+		mm_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		map_bg.add_child(mm_frame)
+
 	var mm_row := HBoxContainer.new()
 	mm_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	mm_row.add_theme_constant_override("separation", 6)
@@ -777,6 +792,13 @@ func _build_ui() -> void:
 	EtheriaAuthTheme.style_secondary_button(mm_exp_btn)
 	mm_exp_btn.pressed.connect(toggle_minimap_size)
 	mm_row.add_child(mm_exp_btn)
+
+	var mm_map_btn := Button.new()
+	mm_map_btn.text = "MAP"
+	mm_map_btn.custom_minimum_size = Vector2(42, 20)
+	EtheriaAuthTheme.style_secondary_button(mm_map_btn)
+	mm_map_btn.pressed.connect(toggle_world_map)
+	mm_row.add_child(mm_map_btn)
 
 	var _nav_toggle := Button.new()
 	_nav_toggle_btn = _nav_toggle
@@ -1298,7 +1320,22 @@ func get_dungeon_hud() -> DungeonHud:
 	return _dungeon_hud
 
 
-func _panel_style() -> StyleBoxFlat:
+func _panel_style() -> StyleBox:
+	if ResourceLoader.exists(PANEL_IRON_TEX):
+		var tex := load(PANEL_IRON_TEX) as Texture2D
+		if tex != null:
+			var st := StyleBoxTexture.new()
+			st.texture = tex
+			st.texture_margin_left = 18
+			st.texture_margin_top = 18
+			st.texture_margin_right = 18
+			st.texture_margin_bottom = 18
+			st.content_margin_left = 12
+			st.content_margin_top = 10
+			st.content_margin_right = 12
+			st.content_margin_bottom = 10
+			st.modulate_color = Color(1.0, 1.0, 1.0, 0.92)
+			return st
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.07, 0.14, 0.85)
 	sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
