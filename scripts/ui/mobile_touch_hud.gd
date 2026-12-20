@@ -19,7 +19,10 @@ var _touch_move_vec: Vector2 = Vector2.ZERO
 var _joy_active: bool = false
 var _joy_center: Vector2 = Vector2.ZERO
 var joystick_sensitivity: float = 1.0
+var camera_sensitivity: float = 0.0065
 var _control_scale: float = 1.0
+var _control_opacity: float = 0.90
+var _cam_touch_idx: int = -1
 var _right_box: VBoxContainer
 
 var _joy_bg: Panel
@@ -48,6 +51,87 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
+	_load_preferences()
+	_apply_safe_area()
+
+
+func _apply_safe_area() -> void:
+	var safe := DisplayServer.get_display_safe_area()
+	var win := DisplayServer.window_get_size()
+	if win.x <= 0 or win.y <= 0 or safe.size.x <= 0:
+		return
+	var left_pad := maxi(safe.position.x, 0)
+	var right_pad := maxi(win.x - (safe.position.x + safe.size.x), 0)
+	var bottom_pad := maxi(win.y - (safe.position.y + safe.size.y), 0)
+	if _joy_bg != null:
+		_joy_bg.offset_left = 44 + left_pad
+		_joy_bg.offset_right = 174 + left_pad
+		_joy_bg.offset_bottom = -44 - bottom_pad
+		_joy_bg.offset_top = -174 - bottom_pad
+	if _right_box != null:
+		_right_box.offset_right = -24 - right_pad
+		_right_box.offset_bottom = -28 - bottom_pad
+
+
+func set_control_opacity(alpha: float) -> void:
+	_control_opacity = clampf(alpha, 0.35, 1.0)
+	if _joy_bg != null:
+		_joy_bg.modulate.a = _control_opacity
+	if _right_box != null:
+		_right_box.modulate.a = _control_opacity
+	_save_preferences()
+
+
+func set_camera_sensitivity(sens: float) -> void:
+	camera_sensitivity = clampf(sens, 0.002, 0.02)
+	_save_preferences()
+
+
+func restore_defaults() -> void:
+	_control_scale = 1.0
+	_control_opacity = 0.90
+	joystick_sensitivity = 1.0
+	camera_sensitivity = 0.0065
+	set_control_opacity(_control_opacity)
+	_save_preferences()
+
+
+func _save_preferences() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("mobile", "scale", _control_scale)
+	cfg.set_value("mobile", "opacity", _control_opacity)
+	cfg.set_value("mobile", "joy_sens", joystick_sensitivity)
+	cfg.set_value("mobile", "cam_sens", camera_sensitivity)
+	cfg.save("user://mobile_controls.cfg")
+
+
+func _load_preferences() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://mobile_controls.cfg") == OK:
+		_control_scale = clampf(float(cfg.get_value("mobile", "scale", 1.0)), 0.75, 1.35)
+		_control_opacity = clampf(float(cfg.get_value("mobile", "opacity", 0.90)), 0.35, 1.0)
+		joystick_sensitivity = clampf(float(cfg.get_value("mobile", "joy_sens", 1.0)), 0.5, 2.0)
+		camera_sensitivity = clampf(float(cfg.get_value("mobile", "cam_sens", 0.0065)), 0.002, 0.02)
+	set_control_opacity(_control_opacity)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or _player == null:
+		return
+	var rig := _player.get_camera_rig()
+	if rig == null:
+		return
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		var vp_w := get_viewport_rect().size.x
+		if st.pressed and st.position.x > vp_w * 0.35 and _cam_touch_idx == -1:
+			_cam_touch_idx = st.index
+		elif not st.pressed and st.index == _cam_touch_idx:
+			_cam_touch_idx = -1
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if sd.index == _cam_touch_idx and rig.has_method("apply_look_delta"):
+			rig.apply_look_delta(sd.relative * (camera_sensitivity / 0.0065))
 
 
 func _build_ui() -> void:

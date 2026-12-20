@@ -562,8 +562,11 @@ func get_current_map_id() -> String:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_last_location(true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		if is_inside_tree():
+			GraphicsProfileManager.apply_profile(GraphicsProfileManager.get_current_profile(), get_tree(), false)
 
 
 func travel_to_map(dest_map_id: String) -> bool:
