@@ -20,6 +20,7 @@ var _log: RichTextLabel
 var _msg_input: LineEdit
 var _collapse_btn: Button
 var _size_btn: Button
+var _sfx_btn: Button
 var _body_box: VBoxContainer
 var _ctx_menu: PopupMenu
 var _ctx_target_name: String = ""
@@ -83,6 +84,14 @@ func _build_ui() -> void:
 	_hdr_lbl.add_theme_font_size_override("font_size", 12)
 	_hdr_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 	hdr.add_child(_hdr_lbl)
+
+	_sfx_btn = Button.new()
+	_sfx_btn.text = "SFX"
+	_sfx_btn.tooltip_text = "Toggle Chat Notification Audio"
+	_sfx_btn.custom_minimum_size = Vector2(36, 22)
+	EtheriaAuthTheme.style_secondary_button(_sfx_btn)
+	_sfx_btn.pressed.connect(toggle_sfx)
+	hdr.add_child(_sfx_btn)
 
 	_size_btn = Button.new()
 	_size_btn.text = "M"
@@ -149,6 +158,7 @@ func _build_ui() -> void:
 	row.add_child(send_btn)
 
 	_ctx_menu = PopupMenu.new()
+	_ctx_menu.add_item("View Character", 5)
 	_ctx_menu.add_item("Whisper", 0)
 	_ctx_menu.add_item("Add Friend", 1)
 	_ctx_menu.add_item("Invite to Party", 2)
@@ -156,6 +166,16 @@ func _build_ui() -> void:
 	_ctx_menu.add_item("Report Player", 4)
 	_ctx_menu.id_pressed.connect(_on_ctx_action)
 	add_child(_ctx_menu)
+
+
+func toggle_sfx() -> void:
+	_notify_sfx = not _notify_sfx
+	if _sfx_btn != null:
+		_sfx_btn.text = "SFX" if _notify_sfx else "MUTE"
+
+
+func is_sfx_enabled() -> bool:
+	return _notify_sfx
 
 
 func cycle_size() -> void:
@@ -324,3 +344,10 @@ func _on_ctx_action(id: int) -> void:
 		4: # Report
 			if _social != null:
 				_social.report_player(_ctx_target_name, "Chat report")
+		5: # View Character
+			if _social != null:
+				var p := _social.find_player_by_name(_ctx_target_name)
+				if not p.is_empty():
+					_social.emit_system_message("%s • Lv.%d %s" % [str(p.get("name", _ctx_target_name)), int(p.get("level", 1)), str(p.get("class_id", "Adventurer")).capitalize()])
+				else:
+					_social.emit_system_message("Player '%s' is offline." % _ctx_target_name)
