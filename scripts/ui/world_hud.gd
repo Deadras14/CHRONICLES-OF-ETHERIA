@@ -38,6 +38,8 @@ var _skill_ctrl: SkillController
 var _hotbar_hbox: HBoxContainer
 var _hotbar_slots: Dictionary = {}
 var _tooltip: SkillTooltipPanel
+var _inventory_panel: InventoryPanel
+var _inventory_manager: InventoryManager
 
 
 func _ready() -> void:
@@ -139,6 +141,20 @@ func bind_quest_manager(qm: QuestManager) -> void:
 			qm.leveled_up.connect(_on_leveled_up)
 		if not qm.quest_feedback.is_connected(_on_quest_feedback):
 			qm.quest_feedback.connect(_on_quest_feedback)
+
+
+func bind_inventory_manager(inv: InventoryManager) -> void:
+	_inventory_manager = inv
+	if _inventory_panel != null:
+		_inventory_panel.bind_manager(inv, _quest_manager.get_gold() if _quest_manager != null else 0)
+
+
+func toggle_inventory() -> void:
+	if _inventory_panel != null:
+		_inventory_panel.visible = not _inventory_panel.visible
+		if _inventory_panel.visible:
+			_inventory_panel.set_gold(_quest_manager.get_gold() if _quest_manager != null else 0)
+			_inventory_panel.refresh()
 
 
 func toggle_quest_journal() -> void:
@@ -352,6 +368,13 @@ func _build_ui() -> void:
 	journal_btn.pressed.connect(toggle_quest_journal)
 	tr_vbox.add_child(journal_btn)
 
+	var inv_btn := Button.new()
+	inv_btn.text = "INVENTORY (I)"
+	EtheriaAuthTheme.style_secondary_button(inv_btn)
+	inv_btn.custom_minimum_size = Vector2(220, 36)
+	inv_btn.pressed.connect(toggle_inventory)
+	tr_vbox.add_child(inv_btn)
+
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
 	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -399,6 +422,9 @@ func _build_ui() -> void:
 
 	_quest_journal = QuestJournalPanel.new()
 	root.add_child(_quest_journal)
+
+	_inventory_panel = InventoryPanel.new()
+	root.add_child(_inventory_panel)
 
 
 func _panel_style() -> StyleBoxFlat:

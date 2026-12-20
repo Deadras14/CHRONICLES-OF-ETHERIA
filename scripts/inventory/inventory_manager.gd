@@ -1,0 +1,360 @@
+class_name InventoryManager
+extends Node
+
+## Manages character inventory (24 slots), stacking, sorting, equipment slots (10),
+## class/level validation, consumable usage, and PlayerController stat/appearance sync.
+
+signal inventory_changed()
+signal equipment_changed()
+signal stats_updated(stats: Dictionary)
+signal inventory_feedback(message: String, is_error: bool)
+
+const DEFAULT_CAPACITY := 24
+const CONSUMABLE_COOLDOWN := 1.0
+
+var capacity: int = DEFAULT_CAPACITY
+var _class_id: String = "warrior"
+var _level: int = 1
+var _slots: Array = [] # Array of null or {item_id: String, quantity: int}
+var _equipped: Dictionary = {} # slot_name -> item_id
+var _player: PlayerController
+var _consumable_cd: float = 0.0
+
+
+func setup(char_data: Dictionary, player: PlayerController = null) -> void:
+	_player = player
+	_class_id = str(char_data.get("class_id", "warrior")).to_lower()
+	_level = clampi(int(char_data.get("level", 1)), 1, 100)
+	_slots.resize(capacity)
+	for i in capacity:
+		_slots[i] = null
+	_equipped.clear()
+
+	# Load persisted inventory/equipment from character dict if present; otherwise starter kit
+	var saved_inv: Variant = char_data.get("inventory_items", null)
+	var saved_eq: Variant = char_data.get("equipped_items", null)
+	if saved_inv is Array and not (saved_inv as Array).is_empty():
+		for entry in (saved_inv as Array):
+			if entry is Dictionary:
+				var idx := int(entry.get("slot_index", -1))
+				var iid := str(entry.get("item_id", ""))
+				var qty := int(entry.get("quantity", 1))
+				if idx >= 0 and idx < capacity and ItemCatalog.get_item(iid) != null and qty > 0:
+					_slots[idx] = {"item_id": iid, "quantity": qty}
+	else:
+		_grant_starter_kit()
+
+	if saved_eq is Dictionary:
+		for sname in (saved_eq as Dictionary).keys():
+			var iid := str(saved_eq[sname])
+			if ItemCatalog.get_item(iid) != null:
+				_equipped[str(sname)] = iid
+
+	_sync_player_stats_and_visuals(true)
+	inventory_changed.emit()
+	equipment_changed.emit()
+
+
+func _process(delta: float) -> void:
+	if _consumable_cd > 0.0:
+		_consumable_cd = maxf(_consumable_cd - delta, 0.0)
+
+
+func set_level(new_level: int) -> void:
+	_level = clampi(new_level, 1, 100)
+	_sync_player_stats_and_visuals()
+
+
+func get_slot(idx: int) -> Dictionary:
+	if idx < 0 or idx >= capacity or _slots[idx] == null:
+		return {}
+	return _slots[idx] as Dictionary
+
+
+func get_equipped() -> Dictionary:
+	return _equipped.duplicate()
+
+
+func get_used_slot_count() -> int:
+	var c := 0
+	for s in _slots:
+		if s != null:
+			c += 1
+	return c
+
+
+func can_add_item(item_id: String, quantity: int = 1) -> bool:
+	var item := ItemCatalog.get_item(item_id)
+	if item == null or quantity <= 0:
+		return false
+	var rem := quantity
+	if item.max_stack > 1:
+		for s in _slots:
+			if s != null and str(s["item_id"]) == item_id:
+				var space := item.max_stack - int(s["quantity"])
+				if space > 0:
+					rem -= space
+					if rem <= 0:
+						return true
+	for s in _slots:
+		if s == null:
+			rem -= item.max_stack
+			if rem <= 0:
+				return true
+	return false
+
+
+func add_item(item_id: String, quantity: int = 1) -> bool:
+	var item := ItemCatalog.get_item(item_id)
+	if item == null or quantity <= 0 or not can_add_item(item_id, quantity):
+		if item != null and not can_add_item(item_id, quantity):
+			inventory_feedback.emit("Inventory is full! Could not receive %s." % item.item_name, true)
+		return false
+
+	var rem := quantity
+	if item.max_stack > 1:
+		for i in capacity:
+			if _slots[i] != null and str(_slots[i]["item_id"]) == item_id:
+				var cur := int(_slots[i]["quantity"])
+				var add := mini(rem, item.max_stack - cur)
+				if add > 0:
+					_slots[i]["quantity"] = cur + add
+					rem -= add
+				if rem <= 0:
+					break
+	while rem > 0:
+		var free_idx := _find_first_free_slot()
+		if free_idx < 0:
+			break
+		var put := mini(rem, item.max_stack)
+		_slots[free_idx] = {"item_id": item_id, "quantity": put}
+		rem -= put
+
+	_persist_to_gateway()
+	inventory_changed.emit()
+	return true
+
+
+func remove_item_at(slot_idx: int, quantity: int = 1) -> bool:
+	if slot_idx < 0 or slot_idx >= capacity or _slots[slot_idx] == null or quantity <= 0:
+		return false
+	var cur := int(_slots[slot_idx]["quantity"])
+	if cur < quantity:
+		return false
+	if cur == quantity:
+		_slots[slot_idx] = null
+	else:
+		_slots[slot_idx]["quantity"] = cur - quantity
+	_persist_to_gateway()
+	inventory_changed.emit()
+	return true
+
+
+func sort_inventory() -> void:
+	var non_empty: Array[Dictionary] = []
+	for s in _slots:
+		if s != null:
+			non_empty.append(s as Dictionary)
+	non_empty.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ia := ItemCatalog.get_item(str(a["item_id"]))
+		var ib := ItemCatalog.get_item(str(b["item_id"]))
+		if ia == null or ib == null:
+			return false
+		if ia.category != ib.category:
+			return ia.category < ib.category
+		var ra := ItemCatalog.get_rarity_rank(ia.rarity)
+		var rb := ItemCatalog.get_rarity_rank(ib.rarity)
+		if ra != rb:
+			return ra > rb
+		return ia.item_name < ib.item_name
+	)
+	for i in capacity:
+		_slots[i] = non_empty[i] if i < non_empty.size() else null
+	_persist_to_gateway()
+	inventory_changed.emit()
+
+
+func equip_from_slot(slot_idx: int, preferred_slot: String = "") -> bool:
+	var entry := get_slot(slot_idx)
+	if entry.is_empty():
+		return false
+	var item := ItemCatalog.get_item(str(entry["item_id"]))
+	if item == null or item.equip_slot.is_empty():
+		inventory_feedback.emit("This item cannot be equipped.", true)
+		return false
+	if _level < item.min_level:
+		inventory_feedback.emit("Requires Level %d to equip %s." % [item.min_level, item.item_name], true)
+		return false
+	if not item.allowed_classes.is_empty() and not item.allowed_classes.has(_class_id):
+		inventory_feedback.emit("%s cannot equip %s." % [_class_id.capitalize(), item.item_name], true)
+		return false
+
+	var target_slot := item.equip_slot
+	if (target_slot == "ring_1" or target_slot == "ring_2") and (preferred_slot == "ring_1" or preferred_slot == "ring_2"):
+		target_slot = preferred_slot
+
+	var prev_id := str(_equipped.get(target_slot, ""))
+	_equipped[target_slot] = item.item_id
+	if prev_id.is_empty():
+		_slots[slot_idx] = null
+	else:
+		_slots[slot_idx] = {"item_id": prev_id, "quantity": 1}
+
+	_sync_player_stats_and_visuals()
+	_persist_to_gateway()
+	inventory_changed.emit()
+	equipment_changed.emit()
+	inventory_feedback.emit("Equipped %s." % item.item_name, false)
+	return true
+
+
+func unequip_slot(slot_name: String) -> bool:
+	if not _equipped.has(slot_name):
+		return false
+	var item_id := str(_equipped[slot_name])
+	var free_idx := _find_first_free_slot()
+	if free_idx < 0:
+		inventory_feedback.emit("Inventory is full! Cannot unequip.", true)
+		return false
+	_equipped.erase(slot_name)
+	_slots[free_idx] = {"item_id": item_id, "quantity": 1}
+	_sync_player_stats_and_visuals()
+	_persist_to_gateway()
+	inventory_changed.emit()
+	equipment_changed.emit()
+	return true
+
+
+func use_consumable(slot_idx: int) -> bool:
+	if _consumable_cd > 0.0:
+		inventory_feedback.emit("Consumable on cooldown (%.1fs)." % _consumable_cd, true)
+		return false
+	var entry := get_slot(slot_idx)
+	if entry.is_empty():
+		return false
+	var item := ItemCatalog.get_item(str(entry["item_id"]))
+	if item == null or item.category != "consumable":
+		inventory_feedback.emit("Item is not consumable.", true)
+		return false
+	if _player == null:
+		inventory_feedback.emit("No active character to apply consumable.", true)
+		return false
+
+	var need_hp := item.heal_hp > 0 and _player.get_hit_points() < _player.get_max_hit_points()
+	var need_sp := item.heal_sp > 0 and _player.get_skill_points() < _player.get_max_skill_points()
+	if not need_hp and not need_sp:
+		inventory_feedback.emit("HP and SP are already full.", true)
+		return false
+
+	if item.heal_hp > 0:
+		_player.set_vitals(
+			mini(_player.get_hit_points() + item.heal_hp, _player.get_max_hit_points()),
+			_player.get_max_hit_points(),
+			_player.get_skill_points(),
+			_player.get_max_skill_points()
+		)
+	if item.heal_sp > 0:
+		_player.set_vitals(
+			_player.get_hit_points(),
+			_player.get_max_hit_points(),
+			mini(_player.get_skill_points() + item.heal_sp, _player.get_max_skill_points()),
+			_player.get_max_skill_points()
+		)
+
+	_consumable_cd = CONSUMABLE_COOLDOWN
+	remove_item_at(slot_idx, 1)
+	inventory_feedback.emit("Used %s." % item.item_name, false)
+	return true
+
+
+func get_computed_stats() -> Dictionary:
+	return StatCalculator.compute_stats(_class_id, _level, _equipped)
+
+
+func _grant_starter_kit() -> void:
+	add_item("potion_health_minor", 3)
+	add_item("potion_mana_minor", 2)
+	add_item("potion_recovery_basic", 1)
+	match _class_id:
+		"warrior":
+			add_item("wpn_iron_sword", 1)
+			add_item("off_oak_shield", 1)
+			add_item("arm_iron_helm", 1)
+		"mage":
+			add_item("wpn_apprentice_staff", 1)
+			add_item("off_arcane_tome", 1)
+			add_item("arm_veil_robe", 1)
+		"archer":
+			add_item("wpn_ranger_crossbow", 1)
+			add_item("arm_frontier_chest", 1)
+		"thief":
+			add_item("wpn_shadow_dagger", 1)
+			add_item("off_twin_dagger", 1)
+		"cleric":
+			add_item("wpn_sanctuary_staff", 1)
+			add_item("off_oak_shield", 1)
+			add_item("arm_veil_robe", 1)
+	add_item("acc_frontier_ring", 1)
+	add_item("mat_iron_ore", 4)
+
+
+func _find_first_free_slot() -> int:
+	for i in capacity:
+		if _slots[i] == null:
+			return i
+	return -1
+
+
+func _sync_player_stats_and_visuals(fill_vitals: bool = false) -> void:
+	var stats := get_computed_stats()
+	stats_updated.emit(stats)
+	if _player == null or not is_instance_valid(_player):
+		return
+	var total: Dictionary = stats["total"]
+	var new_max_hp := int(total["hp"])
+	var new_max_sp := int(total["sp"])
+	var cur_hp := new_max_hp if fill_vitals else mini(_player.get_hit_points(), new_max_hp)
+	var cur_sp := new_max_sp if fill_vitals else mini(_player.get_skill_points(), new_max_sp)
+	_player.set_vitals(cur_hp, new_max_hp, cur_sp, new_max_sp)
+	_player.run_speed = float(total["move_speed"])
+	_update_equipped_weapon_meshes()
+
+
+func _update_equipped_weapon_meshes() -> void:
+	if _player == null:
+		return
+	var visual := _player.get_node_or_null("Visual")
+	var model := visual.get_node_or_null("Model") if visual != null else null
+	var skel := model.get_node_or_null("Rig/Skeleton3D") as Skeleton3D if model != null else null
+	if skel == null:
+		return
+
+	var wanted_meshes: Array[String] = []
+	for slot_name in ["main_hand", "off_hand"]:
+		if _equipped.has(slot_name):
+			var it := ItemCatalog.get_item(str(_equipped[slot_name]))
+			if it != null:
+				wanted_meshes.append_array(it.visual_meshes)
+	if wanted_meshes.is_empty():
+		return
+
+	for attach_name in ["handslot_l", "handslot_r"]:
+		var attach := skel.find_child(attach_name, true, false) as BoneAttachment3D
+		if attach == null:
+			continue
+		for child in attach.get_children():
+			if child is MeshInstance3D:
+				(child as MeshInstance3D).visible = wanted_meshes.has(String(child.name))
+
+
+func _persist_to_gateway() -> void:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not (gw.get("selected_character") is Dictionary):
+		return
+	var ch: Dictionary = gw.get("selected_character")
+	var arr := []
+	for i in capacity:
+		if _slots[i] != null:
+			arr.append({"slot_index": i, "item_id": _slots[i]["item_id"], "quantity": _slots[i]["quantity"]})
+	ch["inventory_items"] = arr
+	ch["equipped_items"] = _equipped.duplicate()

@@ -1,0 +1,392 @@
+class_name InventoryPanel
+extends Control
+
+## FIELDWARD-styled MMORPG Inventory, Equipment, Stat Summary & Comparison UI.
+
+const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
+
+var _inv: InventoryManager
+var _gold: int = 0
+var _selected_slot: int = -1
+
+var _equip_grid: VBoxContainer
+var _stats_label: Label
+var _gold_label: Label
+var _cap_label: Label
+var _inv_grid: GridContainer
+var _detail_name: Label
+var _detail_meta: Label
+var _detail_desc: Label
+var _detail_compare: Label
+var _action_btn: Button
+var _feedback_label: Label
+
+
+func bind_manager(inv: InventoryManager, gold: int = 0) -> void:
+	_inv = inv
+	_gold = gold
+	if _inv != null:
+		if not _inv.inventory_changed.is_connected(refresh):
+			_inv.inventory_changed.connect(refresh)
+		if not _inv.equipment_changed.is_connected(refresh):
+			_inv.equipment_changed.connect(refresh)
+		if not _inv.inventory_feedback.is_connected(_on_feedback):
+			_inv.inventory_feedback.connect(_on_feedback)
+	refresh()
+
+
+func set_gold(g: int) -> void:
+	_gold = g
+	if _gold_label != null:
+		_gold_label.text = "Gold: %d" % _gold
+
+
+func _ready() -> void:
+	visible = false
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_ui()
+
+
+func _build_ui() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.015, 0.02, 0.05, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(980, 560)
+	panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	center.add_child(panel)
+
+	var main_vbox := VBoxContainer.new()
+	main_vbox.add_theme_constant_override("separation", 10)
+	panel.add_child(main_vbox)
+
+	var f_title := EtheriaAuthTheme.font_title()
+	var f_body := EtheriaAuthTheme.font_body()
+
+	# Header
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	main_vbox.add_child(hdr)
+
+	var title := Label.new()
+	title.text = "INVENTORY & EQUIPMENT"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if f_title != null:
+		title.add_theme_font_override("font", f_title)
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
+	hdr.add_child(title)
+
+	_gold_label = Label.new()
+	_gold_label.text = "Gold: 0"
+	if f_title != null:
+		_gold_label.add_theme_font_override("font", f_title)
+	_gold_label.add_theme_font_size_override("font_size", 14)
+	_gold_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	hdr.add_child(_gold_label)
+
+	var sort_btn := Button.new()
+	sort_btn.text = "SORT"
+	EtheriaAuthTheme.style_secondary_button(sort_btn)
+	sort_btn.custom_minimum_size = Vector2(88, 34)
+	sort_btn.pressed.connect(func() -> void:
+		if _inv != null:
+			_inv.sort_inventory()
+	)
+	hdr.add_child(sort_btn)
+
+	var close_btn := Button.new()
+	close_btn.text = "CLOSE (I)"
+	EtheriaAuthTheme.style_secondary_button(close_btn)
+	close_btn.custom_minimum_size = Vector2(105, 34)
+	close_btn.pressed.connect(func() -> void: visible = false)
+	hdr.add_child(close_btn)
+
+	main_vbox.add_child(EtheriaAuthTheme.make_gold_divider())
+
+	# 3-Column Content
+	var cols := HBoxContainer.new()
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 14)
+	main_vbox.add_child(cols)
+
+	# LEFT: Equipment + Stats
+	var eq_col := VBoxContainer.new()
+	eq_col.custom_minimum_size = Vector2(275, 0)
+	eq_col.add_theme_constant_override("separation", 6)
+	cols.add_child(eq_col)
+
+	var eq_scroll := ScrollContainer.new()
+	eq_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	eq_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	eq_col.add_child(eq_scroll)
+
+	_equip_grid = VBoxContainer.new()
+	_equip_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_equip_grid.add_theme_constant_override("separation", 4)
+	eq_scroll.add_child(_equip_grid)
+
+	_stats_label = Label.new()
+	_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_stats_label.add_theme_font_override("font", f_body)
+	_stats_label.add_theme_font_size_override("font_size", 12)
+	_stats_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
+	eq_col.add_child(_stats_label)
+
+	# CENTER: 24-slot Inventory Grid
+	var bag_col := VBoxContainer.new()
+	bag_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bag_col.add_theme_constant_override("separation", 6)
+	cols.add_child(bag_col)
+
+	_cap_label = Label.new()
+	_cap_label.text = "BAG (0 / 24)"
+	if f_title != null:
+		_cap_label.add_theme_font_override("font", f_title)
+	_cap_label.add_theme_font_size_override("font_size", 12)
+	_cap_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+	bag_col.add_child(_cap_label)
+
+	_inv_grid = GridContainer.new()
+	_inv_grid.columns = 6
+	_inv_grid.add_theme_constant_override("h_separation", 6)
+	_inv_grid.add_theme_constant_override("v_separation", 6)
+	bag_col.add_child(_inv_grid)
+
+	# RIGHT: Item Detail + Comparison
+	var det_panel := PanelContainer.new()
+	det_panel.custom_minimum_size = Vector2(265, 0)
+	var d_sb := StyleBoxFlat.new()
+	d_sb.bg_color = Color(0.06, 0.08, 0.14, 0.85)
+	d_sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
+	d_sb.set_border_width_all(1)
+	d_sb.set_corner_radius_all(6)
+	d_sb.set_content_margin_all(10)
+	det_panel.add_theme_stylebox_override("panel", d_sb)
+	cols.add_child(det_panel)
+
+	var det_vbox := VBoxContainer.new()
+	det_vbox.add_theme_constant_override("separation", 6)
+	det_panel.add_child(det_vbox)
+
+	_detail_name = Label.new()
+	_detail_name.text = "Select an Item"
+	_detail_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_title != null:
+		_detail_name.add_theme_font_override("font", f_title)
+	_detail_name.add_theme_font_size_override("font_size", 14)
+	_detail_name.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
+	det_vbox.add_child(_detail_name)
+
+	_detail_meta = Label.new()
+	_detail_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_detail_meta.add_theme_font_override("font", f_body)
+	_detail_meta.add_theme_font_size_override("font_size", 12)
+	_detail_meta.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+	det_vbox.add_child(_detail_meta)
+
+	_detail_desc = Label.new()
+	_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_detail_desc.add_theme_font_override("font", f_body)
+	_detail_desc.add_theme_font_size_override("font_size", 12)
+	det_vbox.add_child(_detail_desc)
+
+	_detail_compare = Label.new()
+	_detail_compare.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_detail_compare.add_theme_font_override("font", f_body)
+	_detail_compare.add_theme_font_size_override("font_size", 12)
+	_detail_compare.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	det_vbox.add_child(_detail_compare)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	det_vbox.add_child(spacer)
+
+	_action_btn = Button.new()
+	_action_btn.text = "EQUIP / USE"
+	_action_btn.visible = false
+	EtheriaAuthTheme.style_primary_button(_action_btn)
+	_action_btn.custom_minimum_size = Vector2(0, 40)
+	_action_btn.pressed.connect(_on_action_pressed)
+	det_vbox.add_child(_action_btn)
+
+	_feedback_label = Label.new()
+	_feedback_label.text = ""
+	_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_body != null:
+		_feedback_label.add_theme_font_override("font", f_body)
+	_feedback_label.add_theme_font_size_override("font_size", 13)
+	_feedback_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	main_vbox.add_child(_feedback_label)
+
+
+func refresh() -> void:
+	if _inv == null or _equip_grid == null or _inv_grid == null:
+		return
+
+	# 1. Equipment Slots
+	for c in _equip_grid.get_children():
+		c.queue_free()
+	var eq := _inv.get_equipped()
+	for slot_def in ItemCatalog.EQUIP_SLOTS:
+		var sid := str(slot_def["id"])
+		var label := str(slot_def["label"])
+		var iid := str(eq.get(sid, ""))
+		var item := ItemCatalog.get_item(iid) if not iid.is_empty() else null
+		var btn := Button.new()
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(0, 32)
+		EtheriaAuthTheme.style_secondary_button(btn)
+		if item != null:
+			btn.text = "%s: %s" % [label, item.item_name]
+			btn.add_theme_color_override("font_color", ItemCatalog.get_rarity_color(item.rarity))
+			if ResourceLoader.exists(item.icon_path):
+				btn.icon = load(item.icon_path) as Texture2D
+				btn.expand_icon = true
+			var s_copy := sid
+			btn.pressed.connect(func() -> void: _inv.unequip_slot(s_copy))
+		else:
+			btn.text = "%s: [Empty]" % label
+			btn.disabled = true
+		_equip_grid.add_child(btn)
+
+	# 2. Stats
+	var stats := _inv.get_computed_stats()
+	var tot: Dictionary = stats["total"]
+	var bon: Dictionary = stats["bonus"]
+	_stats_label.text = (
+		"HP: %d (+%d)  •  SP: %d (+%d)\n"
+		+ "ATK: %d (+%d)  •  DEF: %d (+%d)\n"
+		+ "MATK: %d (+%d)  •  MDEF: %d (+%d)\n"
+		+ "CRIT: %d%%  •  SPD: %d"
+	) % [
+		tot["hp"], bon["hp"], tot["sp"], bon["sp"],
+		tot["attack"], bon["attack"], tot["defense"], bon["defense"],
+		tot["magic_attack"], bon["magic_attack"], tot["magic_defense"], bon["magic_defense"],
+		tot["crit_rate"], tot["move_speed"]
+	]
+
+	# 3. Inventory Grid
+	for c in _inv_grid.get_children():
+		c.queue_free()
+	_cap_label.text = "BAG (%d / %d)" % [_inv.get_used_slot_count(), _inv.capacity]
+
+	for i in _inv.capacity:
+		var entry := _inv.get_slot(i)
+		var slot_panel := PanelContainer.new()
+		slot_panel.custom_minimum_size = Vector2(64, 64)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.07, 0.13, 0.92)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+
+		var item := ItemCatalog.get_item(str(entry.get("item_id", ""))) if not entry.is_empty() else null
+		if item != null:
+			sb.border_color = EtheriaAuthTheme.COL_GOLD_BRIGHT if i == _selected_slot else ItemCatalog.get_rarity_color(item.rarity)
+		else:
+			sb.border_color = Color(0.22, 0.28, 0.40, 0.55)
+		slot_panel.add_theme_stylebox_override("panel", sb)
+		_inv_grid.add_child(slot_panel)
+
+		if item != null:
+			var icon := TextureRect.new()
+			icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if ResourceLoader.exists(item.icon_path):
+				icon.texture = load(item.icon_path) as Texture2D
+			slot_panel.add_child(icon)
+
+			var qty := int(entry.get("quantity", 1))
+			if qty > 1:
+				var qlbl := Label.new()
+				qlbl.text = str(qty)
+				qlbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+				qlbl.offset_left = -24
+				qlbl.offset_top = -18
+				qlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				qlbl.add_theme_font_size_override("font_size", 12)
+				qlbl.add_theme_color_override("font_outline_color", Color.BLACK)
+				qlbl.add_theme_constant_override("outline_size", 3)
+				slot_panel.add_child(qlbl)
+
+			var btn := Button.new()
+			btn.flat = true
+			btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+			var idx := i
+			btn.pressed.connect(func() -> void:
+				_selected_slot = idx
+				refresh()
+			)
+			slot_panel.add_child(btn)
+
+	_refresh_detail()
+
+
+func _refresh_detail() -> void:
+	var entry := _inv.get_slot(_selected_slot) if _inv != null and _selected_slot >= 0 else {}
+	var item := ItemCatalog.get_item(str(entry.get("item_id", ""))) if not entry.is_empty() else null
+	if item == null:
+		_detail_name.text = "Select an Item"
+		_detail_meta.text = ""
+		_detail_desc.text = "Click an inventory item to inspect details, compare stats, equip, or use."
+		_detail_compare.text = ""
+		_action_btn.visible = false
+		return
+
+	_detail_name.text = item.item_name
+	_detail_name.add_theme_color_override("font_color", ItemCatalog.get_rarity_color(item.rarity))
+	var cls_txt := "All Classes" if item.allowed_classes.is_empty() else ", ".join(item.allowed_classes).capitalize()
+	_detail_meta.text = "%s %s  •  Lv. %d+\nClasses: %s" % [ItemCatalog.get_rarity_label(item.rarity), item.category.capitalize(), item.min_level, cls_txt]
+	_detail_desc.text = item.description
+
+	if not item.equip_slot.is_empty():
+		var eq := _inv.get_equipped()
+		var cur_item := ItemCatalog.get_item(str(eq.get(item.equip_slot, "")))
+		var lines: Array[String] = ["Slot: %s" % item.equip_slot.replace("_", " ").capitalize()]
+		for k in item.stats.keys():
+			var val := int(item.stats[k])
+			var cur_val := int(cur_item.stats.get(k, 0)) if cur_item != null else 0
+			var diff := val - cur_val
+			var dstr := (" (+%d)" % diff) if diff > 0 else ((" (%d)" % diff) if diff < 0 else " (±0)")
+			lines.append("%s: +%d%s" % [str(k).to_upper(), val, dstr if cur_item != null else ""])
+		_detail_compare.text = "\n".join(lines)
+		_action_btn.text = "EQUIP"
+		_action_btn.visible = true
+	elif item.category == "consumable":
+		_detail_compare.text = ""
+		_action_btn.text = "USE"
+		_action_btn.visible = true
+	else:
+		_detail_compare.text = ""
+		_action_btn.visible = false
+
+
+func _on_action_pressed() -> void:
+	if _inv == null or _selected_slot < 0:
+		return
+	var entry := _inv.get_slot(_selected_slot)
+	var item := ItemCatalog.get_item(str(entry.get("item_id", ""))) if not entry.is_empty() else null
+	if item == null:
+		return
+	if not item.equip_slot.is_empty():
+		_inv.equip_from_slot(_selected_slot)
+	elif item.category == "consumable":
+		_inv.use_consumable(_selected_slot)
+
+
+func _on_feedback(msg: String, is_err: bool) -> void:
+	if _feedback_label != null:
+		_feedback_label.text = msg
+		_feedback_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45) if is_err else EtheriaAuthTheme.COL_GOLD_BRIGHT)

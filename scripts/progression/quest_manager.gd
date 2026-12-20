@@ -15,6 +15,11 @@ var _xp: int = 0
 var _gold: int = 0
 var _quest_states: Dictionary = {} # quest_id -> {status, progress: Dictionary, completion_count: int}
 var _gateway: Node
+var _inventory: InventoryManager
+
+
+func set_inventory_manager(inv: InventoryManager) -> void:
+	_inventory = inv
 
 
 func setup(char_data: Dictionary) -> void:
@@ -128,6 +133,14 @@ func claim_quest(quest_id: String) -> bool:
 	var st: Dictionary = _quest_states.get(quest_id, {})
 	if str(st.get("status", "")) != "completed":
 		return false
+
+	# Quest item reward capacity check (never silently delete rewards)
+	var reward_item_id := "potion_health_minor" if quest_id == "ast_01_awakening" else ("acc_frontier_ring" if quest_id == "ast_05_seal_of_asteria" else "")
+	if not reward_item_id.is_empty() and _inventory != null:
+		if not _inventory.can_add_item(reward_item_id, 1):
+			quest_feedback.emit("Inventory full! Free a slot before claiming '%s'." % q.title)
+			return false
+		_inventory.add_item(reward_item_id, 1)
 
 	st["status"] = "claimed"
 	st["completion_count"] = int(st.get("completion_count", 0)) + 1

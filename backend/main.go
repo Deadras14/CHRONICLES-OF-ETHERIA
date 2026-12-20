@@ -11,6 +11,7 @@ import (
 
 	"chronicles-backend/backend/internal/auth"
 	"chronicles-backend/backend/internal/characters"
+	"chronicles-backend/backend/internal/inventory"
 	"chronicles-backend/backend/internal/progression"
 	_ "github.com/lib/pq"
 )
@@ -44,10 +45,12 @@ func main() {
 	svc := auth.NewService(db)
 	charSvc := characters.NewService(db)
 	progSvc := progression.NewService(db)
+	invSvc := inventory.NewService(db)
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
 	charSvc.RegisterRoutes(mux)
 	progSvc.RegisterRoutes(mux)
+	invSvc.RegisterRoutes(mux)
 
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))

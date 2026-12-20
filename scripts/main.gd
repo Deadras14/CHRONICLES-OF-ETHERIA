@@ -13,6 +13,7 @@ var _player_hud: PlayerHud
 var _world_hud: WorldHud
 var _quest_manager: QuestManager
 var _skill_ctrl: SkillController
+var _inventory_manager: InventoryManager
 var _debug_overlay: PlayerDebugOverlay
 var _connect_panel: MultiplayerConnectPanel
 var _spawned_players: Dictionary = {}
@@ -208,6 +209,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		if ke.keycode == KEY_J and _world_hud != null:
 			_world_hud.toggle_quest_journal()
+		elif event.is_action_pressed("toggle_inventory") and _world_hud != null:
+			_world_hud.toggle_inventory()
 		elif _skill_ctrl != null:
 			if ke.keycode == KEY_1:
 				_skill_ctrl.activate_slot(0)
@@ -225,6 +228,12 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_quest_manager.name = "QuestManager"
 		add_child(_quest_manager)
 		_quest_manager.setup(char_data)
+	if _inventory_manager == null and _player != null:
+		_inventory_manager = InventoryManager.new()
+		_inventory_manager.name = "InventoryManager"
+		add_child(_inventory_manager)
+		_inventory_manager.setup(char_data, _player)
+		_quest_manager.set_inventory_manager(_inventory_manager)
 	var world_node := get_node_or_null("World") as Node3D
 	if _skill_ctrl == null and _player != null and world_node != null:
 		_skill_ctrl = SkillController.new()
@@ -238,6 +247,8 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.return_to_characters_requested.connect(_on_return_to_character_selection)
 	_world_hud.bind_world_state(_player, char_data, "Etheria: The First Frontier\nTown of Asteria", status_text)
 	_world_hud.bind_quest_manager(_quest_manager)
+	if _inventory_manager != null:
+		_world_hud.bind_inventory_manager(_inventory_manager)
 	if _skill_ctrl != null:
 		_world_hud.bind_skill_controller(_skill_ctrl)
 	if _player != null and not _player.interaction_triggered.is_connected(_on_player_interacted):

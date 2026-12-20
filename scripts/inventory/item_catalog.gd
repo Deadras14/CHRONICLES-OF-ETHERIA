@@ -1,0 +1,213 @@
+class_name ItemCatalog
+extends RefCounted
+
+## Central item database mirroring the Go backend inventory catalog,
+## including rarity tiers, colors, drop weights, and verified icon paths.
+
+const RARITY_INFO := {
+	"common": {"label": "Common", "color": Color(0.76, 0.78, 0.82), "weight": 60, "rank": 1},
+	"uncommon": {"label": "Uncommon", "color": Color(0.32, 0.86, 0.48), "weight": 25, "rank": 2},
+	"rare": {"label": "Rare", "color": Color(0.32, 0.66, 1.0), "weight": 10, "rank": 3},
+	"epic": {"label": "Epic", "color": Color(0.72, 0.38, 1.0), "weight": 4, "rank": 4},
+	"legendary": {"label": "Legendary", "color": Color(1.0, 0.74, 0.22), "weight": 1, "rank": 5},
+	"mythic": {"label": "Mythic", "color": Color(1.0, 0.30, 0.35), "weight": 0, "rank": 6},
+}
+
+const EQUIP_SLOTS := [
+	{"id": "main_hand", "label": "Main Hand"},
+	{"id": "off_hand", "label": "Off Hand"},
+	{"id": "head", "label": "Head"},
+	{"id": "chest", "label": "Chest"},
+	{"id": "legs", "label": "Legs"},
+	{"id": "hands", "label": "Hands"},
+	{"id": "feet", "label": "Feet"},
+	{"id": "necklace", "label": "Necklace"},
+	{"id": "ring_1", "label": "Ring 1"},
+	{"id": "ring_2", "label": "Ring 2"},
+]
+
+const ICON_POTION := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/potion_red.png"
+const ICON_GEM := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/gem.png"
+const ICON_HELM := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/helmet.png"
+const ICON_RING := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/ring.png"
+const ICON_SHIELD := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/shield.png"
+const ICON_SWORD := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/sword.png"
+
+static var _items: Dictionary = {}
+
+
+static func get_rarity_color(rarity: String) -> Color:
+	var info: Dictionary = RARITY_INFO.get(rarity.to_lower(), RARITY_INFO["common"])
+	return info["color"] as Color
+
+
+static func get_rarity_label(rarity: String) -> String:
+	var info: Dictionary = RARITY_INFO.get(rarity.to_lower(), RARITY_INFO["common"])
+	return str(info["label"])
+
+
+static func get_rarity_rank(rarity: String) -> int:
+	var info: Dictionary = RARITY_INFO.get(rarity.to_lower(), RARITY_INFO["common"])
+	return int(info["rank"])
+
+
+static func get_item(item_id: String) -> ItemData:
+	if _items.is_empty():
+		_build_catalog()
+	return _items.get(item_id, null) as ItemData
+
+
+static func get_all_items() -> Array[ItemData]:
+	if _items.is_empty():
+		_build_catalog()
+	var out: Array[ItemData] = []
+	for k in _items.keys():
+		out.append(_items[k] as ItemData)
+	return out
+
+
+static func _build_catalog() -> void:
+	var defs := [
+		{
+			"item_id": "potion_health_minor", "item_name": "Health Potion",
+			"description": "Restores 45 HP immediately.",
+			"category": "consumable", "rarity": "common", "min_level": 1, "max_stack": 20,
+			"heal_hp": 45, "icon_path": ICON_POTION,
+		},
+		{
+			"item_id": "potion_mana_minor", "item_name": "Mana Potion",
+			"description": "Restores 35 SP immediately.",
+			"category": "consumable", "rarity": "common", "min_level": 1, "max_stack": 20,
+			"heal_sp": 35, "icon_path": "res://assets/ui/skill_icons/mage/magic_bolt.png",
+		},
+		{
+			"item_id": "potion_recovery_basic", "item_name": "Basic Recovery Potion",
+			"description": "Restores 40 HP and 30 SP.",
+			"category": "consumable", "rarity": "uncommon", "min_level": 1, "max_stack": 10,
+			"heal_hp": 40, "heal_sp": 30, "icon_path": "res://assets/ui/skill_icons/cleric/heal.png",
+		},
+		{
+			"item_id": "wpn_iron_sword", "item_name": "Asteria Iron Sword",
+			"description": "Standard garrison blade forged in Asteria.",
+			"category": "weapon", "rarity": "common", "min_level": 1, "equip_slot": "main_hand",
+			"allowed_classes": ["warrior"], "stats": {"attack": 12, "crit_rate": 2},
+			"icon_path": "res://assets/ui/skill_icons/warrior/basic_attack.png",
+			"visual_meshes": ["1H_Sword"],
+		},
+		{
+			"item_id": "wpn_dawn_greatsword", "item_name": "Dawnbreaker Greatsword",
+			"description": "Heavy two-handed blade radiating frontier embers.",
+			"category": "weapon", "rarity": "rare", "min_level": 3, "equip_slot": "main_hand",
+			"allowed_classes": ["warrior"], "stats": {"attack": 26, "hp": 25, "crit_damage": 15},
+			"icon_path": "res://assets/ui/skill_icons/warrior/power_strike.png",
+			"visual_meshes": ["2H_Sword"],
+		},
+		{
+			"item_id": "off_oak_shield", "item_name": "Garrison Kite Shield",
+			"description": "Reinforced shield issued to Asteria defenders.",
+			"category": "armor", "rarity": "uncommon", "min_level": 1, "equip_slot": "off_hand",
+			"allowed_classes": ["warrior", "cleric"], "stats": {"defense": 14, "hp": 20},
+			"icon_path": "res://assets/ui/skill_icons/warrior/shield_guard.png",
+			"visual_meshes": ["Round_Shield"],
+		},
+		{
+			"item_id": "wpn_apprentice_staff", "item_name": "Sapphire Apprentice Staff",
+			"description": "Channeling staff attuned to the First Frontier.",
+			"category": "weapon", "rarity": "common", "min_level": 1, "equip_slot": "main_hand",
+			"allowed_classes": ["mage"], "stats": {"magic_attack": 15, "sp": 18},
+			"icon_path": "res://assets/ui/skill_icons/mage/arcane_burst.png",
+			"visual_meshes": ["2H_Staff"],
+		},
+		{
+			"item_id": "off_arcane_tome", "item_name": "Veilkeeper Tome",
+			"description": "Ancient grimoire amplifying arcane & divine channeling.",
+			"category": "accessory", "rarity": "rare", "min_level": 2, "equip_slot": "off_hand",
+			"allowed_classes": ["mage", "cleric"], "stats": {"magic_attack": 12, "magic_defense": 10, "sp": 20},
+			"icon_path": ICON_GEM,
+			"visual_meshes": ["Spellbook_open"],
+		},
+		{
+			"item_id": "wpn_ranger_crossbow", "item_name": "Frontier Heavy Crossbow",
+			"description": "Precision repeating crossbow for frontier scouts.",
+			"category": "weapon", "rarity": "uncommon", "min_level": 1, "equip_slot": "main_hand",
+			"allowed_classes": ["archer"], "stats": {"attack": 16, "crit_rate": 6},
+			"icon_path": "res://assets/ui/skill_icons/archer/piercing_arrow.png",
+			"visual_meshes": ["2H_Crossbow"],
+		},
+		{
+			"item_id": "wpn_shadow_dagger", "item_name": "Nightshade Dagger",
+			"description": "Balanced steel dagger favored by agile rogues.",
+			"category": "weapon", "rarity": "uncommon", "min_level": 1, "equip_slot": "main_hand",
+			"allowed_classes": ["thief"], "stats": {"attack": 13, "crit_rate": 8, "move_speed": 1},
+			"icon_path": "res://assets/ui/skill_icons/thief/dagger_strike.png",
+			"visual_meshes": ["Knife"],
+		},
+		{
+			"item_id": "off_twin_dagger", "item_name": "Twin Fang Offhand",
+			"description": "Razor-edged offhand blade for rapid twin strikes.",
+			"category": "weapon", "rarity": "rare", "min_level": 2, "equip_slot": "off_hand",
+			"allowed_classes": ["thief"], "stats": {"attack": 11, "crit_rate": 7, "crit_damage": 12},
+			"icon_path": "res://assets/ui/skill_icons/thief/double_slash.png",
+			"visual_meshes": ["Knife_Offhand"],
+		},
+		{
+			"item_id": "wpn_sanctuary_staff", "item_name": "Sanctuary Holy Staff",
+			"description": "Blessed staff of Asteria's sanctuary healers.",
+			"category": "weapon", "rarity": "uncommon", "min_level": 1, "equip_slot": "main_hand",
+			"allowed_classes": ["cleric"], "stats": {"magic_attack": 14, "magic_defense": 8, "sp": 15},
+			"icon_path": "res://assets/ui/skill_icons/cleric/divine_light.png",
+			"visual_meshes": ["2H_Staff"],
+		},
+		{
+			"item_id": "arm_iron_helm", "item_name": "Vanguard Helm",
+			"description": "Heavy steel helm guarding against frontier blows.",
+			"category": "armor", "rarity": "uncommon", "min_level": 1, "equip_slot": "head",
+			"allowed_classes": ["warrior"], "stats": {"defense": 10, "hp": 18},
+			"icon_path": ICON_HELM,
+		},
+		{
+			"item_id": "arm_frontier_chest", "item_name": "Frontier Brigandine",
+			"description": "Reinforced leather-and-steel cuirass.",
+			"category": "armor", "rarity": "rare", "min_level": 2, "equip_slot": "chest",
+			"allowed_classes": ["warrior", "archer", "thief"], "stats": {"defense": 16, "hp": 30},
+			"icon_path": ICON_SHIELD,
+		},
+		{
+			"item_id": "arm_veil_robe", "item_name": "Scholar's Silk Robe",
+			"description": "Woven arcane vestments infused with sapphire thread.",
+			"category": "armor", "rarity": "rare", "min_level": 2, "equip_slot": "chest",
+			"allowed_classes": ["mage", "cleric"], "stats": {"magic_defense": 18, "sp": 25, "hp": 15},
+			"icon_path": "res://assets/ui/skill_icons/cleric/holy_protection.png",
+		},
+		{
+			"item_id": "acc_frontier_ring", "item_name": "Signet of Asteria",
+			"description": "Ceremonial ring awarded to defenders of the First Frontier.",
+			"category": "accessory", "rarity": "epic", "min_level": 1, "equip_slot": "ring_1",
+			"allowed_classes": ["warrior", "mage", "archer", "thief", "cleric"],
+			"stats": {"hp": 25, "attack": 6, "magic_attack": 6, "crit_rate": 4},
+			"icon_path": ICON_RING,
+		},
+		{
+			"item_id": "acc_celestial_amulet", "item_name": "Amulet of the Dawn",
+			"description": "Legendary talisman pulsing with Etheria's light.",
+			"category": "accessory", "rarity": "legendary", "min_level": 5, "equip_slot": "necklace",
+			"allowed_classes": ["warrior", "mage", "archer", "thief", "cleric"],
+			"stats": {"hp": 60, "sp": 35, "defense": 12, "magic_defense": 12},
+			"icon_path": "res://assets/ui/skill_icons/cleric/blessing.png",
+		},
+		{
+			"item_id": "mat_iron_ore", "item_name": "Highland Iron Ore",
+			"description": "Raw ore sought by Blacksmith Doran.",
+			"category": "material", "rarity": "common", "min_level": 1, "max_stack": 50,
+			"icon_path": ICON_SWORD,
+		},
+		{
+			"item_id": "qst_survey_ledger", "item_name": "Frontier Survey Ledger",
+			"description": "Sealed dispatch bound for Merchant Pip.",
+			"category": "quest", "rarity": "uncommon", "min_level": 1, "max_stack": 1,
+			"icon_path": ICON_GEM,
+		},
+	]
+	for d in defs:
+		var it := ItemData.from_dict(d)
+		_items[it.item_id] = it
