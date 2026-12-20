@@ -14,6 +14,8 @@ signal character_created(success: bool, character: Dictionary, error_message: St
 signal character_fetched(success: bool, character: Dictionary, error_message: String)
 signal character_deleted(success: bool, deleted_id: int, error_message: String)
 signal world_entry_verified(success: bool, handoff_data: Dictionary, error_message: String)
+signal servers_loaded(success: bool, data: Dictionary, error_message: String)
+signal server_selected_result(success: bool, data: Dictionary, error_message: String)
 
 const DEFAULT_HTTP_URL := "http://127.0.0.1:8080"
 const DEFAULT_HTTPS_URL := "https://127.0.0.1:8443"
@@ -25,6 +27,7 @@ var session_token: String = ""
 var account_id: int = 0
 var username: String = ""
 var selected_region: Dictionary = {}
+var selected_server: Dictionary = {}
 var selected_character: Dictionary = {}
 var _tls_options: TLSOptions
 var _auto_detect: bool = true
@@ -438,3 +441,63 @@ func _on_enter_world_completed(result: int, response_code: int, _headers: Packed
 	if response_code == 401:
 		clear_session()
 	world_entry_verified.emit(false, data, str(data.get("error", "World entry authorization failed (Code: %d)" % response_code)))
+
+
+func fetch_servers() -> Error:
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_fetch_servers_completed.bind(http))
+	var url := "%s/api/servers" % base_url
+	return http.request(url, PackedStringArray(["Accept: application/json"]), HTTPClient.METHOD_GET)
+
+
+func _on_fetch_servers_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		servers_loaded.emit(false, {}, "Could not reach the server directory.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300:
+		servers_loaded.emit(true, data, "")
+		return
+	servers_loaded.emit(false, data, str(data.get("error", "Failed to load servers (Code: %d)" % response_code)))
+
+
+func select_server(server_id: String, character_id: int = 0) -> Error:
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_select_server_completed.bind(http))
+	var url := "%s/api/servers/select" % base_url
+	var headers := PackedStringArray([
+		"Content-Type: application/json",
+		"Accept: application/json",
+		"Authorization: Bearer %s" % session_token,
+	])
+	var payload := JSON.stringify({"server_id": server_id, "character_id": character_id})
+	return http.request(url, headers, HTTPClient.METHOD_POST, payload)
+
+
+func _on_select_server_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		server_selected_result.emit(false, {}, "Could not reach the authentication server.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and bool(data.get("ok", false)):
+		selected_server = data
+		server_selected_result.emit(true, data, "")
+		return
+	if response_code == 401:
+		clear_session()
+	server_selected_result.emit(false, data, str(data.get("error", "Server selection failed (Code: %d)" % response_code)))
+
+
+func disconnect_server() -> Error:
+	if not is_authenticated():
+		return OK
+	var http := _create_http_request(4.0)
+	http.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray) -> void: http.queue_free())
+	var url := "%s/api/servers/disconnect" % base_url
+	var headers := PackedStringArray([
+		"Content-Type: application/json",
+		"Authorization: Bearer %s" % session_token,
+	])
+	return http.request(url, headers, HTTPClient.METHOD_POST, "{}")

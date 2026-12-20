@@ -1,96 +1,83 @@
 class_name RegionCatalog
 extends RefCounted
 
-## Loads regional server definitions from res://config/regions.example.json.
-## Never invents production IPs or fake online status.
+## Loads Asia — Philippines server definitions from backend /api/servers or
+## fallback config/regions.example.json. Never invents online status or fake counts.
 
 const REGIONS_CONFIG_PATH := "res://config/regions.example.json"
-
-const COUNTRY_CODES := {
-	"ph-mnl": "PH",
-	"sg-sin": "SG",
-	"jp-tyo": "JP",
-	"kr-sel": "KR",
-	"hk-hkg": "HK",
-	"th-bkk": "TH",
-	"id-jkt": "ID",
-	"my-kul": "MY",
-}
-
-const SERVER_NAMES := {
-	"ph-mnl": "Etheria Philippines — Main Realm",
-	"sg-sin": "Etheria Singapore — Azure Gate",
-	"jp-tyo": "Etheria Japan — Dawn Spire",
-	"kr-sel": "Etheria Korea — Iron Citadel",
-	"hk-hkg": "Etheria Hong Kong — Jade Harbor",
-	"th-bkk": "Etheria Thailand — Golden Sanctuary",
-	"id-jkt": "Etheria Indonesia — Emerald Archipelago",
-	"my-kul": "Etheria Malaysia — Crescent Keep",
-}
+const ACTIVE_REGION_ID := "ASIA_PHILIPPINES"
+const ACTIVE_REGION_DISPLAY := "Asia — Philippines"
 
 
-static func load_regions(include_local_dev: bool = true) -> Array[Dictionary]:
+static func normalize_server_list(raw_servers: Array) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
+	for item: Variant in raw_servers:
+		if not (item is Dictionary):
+			continue
+		var d := item as Dictionary
+		var rid := str(d.get("region_id", ACTIVE_REGION_ID))
+		if rid != ACTIVE_REGION_ID:
+			continue
+		var host := str(d.get("host", ""))
+		var port := int(d.get("port", 0))
+		var status := str(d.get("status", "offline")).to_lower()
+		var online := int(d.get("online_players", 0))
+		var max_cap := maxi(int(d.get("max_capacity", 500)), 1)
+		var pct := int(d.get("population_pct", 0))
+		var pop_lvl := str(d.get("population_level", "LOW"))
+		var pop_col := str(d.get("population_color", "green"))
+		var is_full := bool(d.get("is_full", online >= max_cap))
+		var maint := bool(d.get("maintenance_mode", false))
+		var enabled := bool(d.get("is_enabled", true))
+		var selectable := bool(d.get("is_selectable", enabled and not maint and status == "online" and not is_full and not host.is_empty() and port > 0))
+		entries.append({
+			"server_id": str(d.get("server_id", "")),
+			"server_number": int(d.get("server_number", entries.size() + 1)),
+			"server_name": str(d.get("server_name", "Asteria")),
+			"region_id": rid,
+			"region_display": str(d.get("region_display", ACTIVE_REGION_DISPLAY)),
+			"location": str(d.get("location", "Philippines")),
+			"host": host,
+			"port": port,
+			"has_endpoint": not host.is_empty() and port > 0,
+			"online_players": online,
+			"max_capacity": max_cap,
+			"population_pct": pct,
+			"population_level": pop_lvl,
+			"population_color": pop_col,
+			"status": status,
+			"is_full": is_full,
+			"is_selectable": selectable,
+			"is_enabled": enabled,
+			"maintenance_mode": maint,
+			"maintenance_message": str(d.get("maintenance_message", "")),
+			"latency_ms": int(d.get("latency_ms", -1)),
+		})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["server_number"]) < int(b["server_number"]))
+	return entries
+
+
+static func load_fallback_servers() -> Array[Dictionary]:
 	if FileAccess.file_exists(REGIONS_CONFIG_PATH):
 		var raw := FileAccess.get_file_as_string(REGIONS_CONFIG_PATH)
 		var json := JSON.new()
 		if json.parse(raw) == OK and json.get_data() is Dictionary:
 			var root_dict := json.get_data() as Dictionary
-			var featured_id := str(root_dict.get("featured_region_id", "ph-mnl"))
-			var raw_list: Variant = root_dict.get("regions", [])
+			var raw_list: Variant = root_dict.get("servers", [])
 			if raw_list is Array:
-				for item: Variant in raw_list:
-					if not (item is Dictionary):
-						continue
-					var d := item as Dictionary
-					var rid := str(d.get("id", ""))
-					var endpoint_val: Variant = d.get("endpoint", null)
-					var ip_val: Variant = d.get("ip", null)
-					var port_val: Variant = d.get("port", null)
-					var has_endpoint := endpoint_val != null or (ip_val != null and port_val != null)
-					entries.append({
-						"id": rid,
-						"code": str(COUNTRY_CODES.get(rid, "AS")),
-						"country": str(d.get("country", "")),
-						"city": str(d.get("city", "")),
-						"region_name": _format_region_name(str(d.get("country", "")), str(d.get("city", ""))),
-						"server_name": str(SERVER_NAMES.get(rid, d.get("display_name", rid))),
-						"priority": int(d.get("priority", 99)),
-						"recommended": rid == featured_id or bool(d.get("featured_community", false)),
-						"status": str(d.get("status", "planned")),
-						"ip": str(ip_val) if ip_val != null else "",
-						"port": int(port_val) if port_val != null else 0,
-						"has_endpoint": has_endpoint,
-						"latency_ms": -1,
-						"population": "N/A",
-					})
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["priority"]) < int(b["priority"]))
-	if include_local_dev:
-		var dev_host := OS.get_environment("ETHERIA_SERVER_ADDRESS").strip_edges()
-		if dev_host.is_empty():
-			dev_host = ClientConfig.DEFAULT_SERVER_ADDRESS
-		var dev_port_str := OS.get_environment("ETHERIA_SERVER_PORT").strip_edges()
-		var dev_port := int(dev_port_str) if dev_port_str.is_valid_int() else ClientConfig.DEFAULT_PORT
-		entries.append({
-			"id": "local-dev",
-			"code": "DEV",
-			"country": "Localhost",
-			"city": "Development",
-			"region_name": "LOCAL DEVELOPMENT",
-			"server_name": "Local Dedicated Server (%s:%d)" % [dev_host, dev_port],
-			"priority": 999,
-			"recommended": false,
-			"status": "local_dev",
-			"ip": dev_host,
-			"port": dev_port,
-			"has_endpoint": true,
-			"latency_ms": -1,
-			"population": "N/A",
-		})
-	return entries
+				return normalize_server_list(raw_list as Array)
+	return []
 
 
-static func _format_region_name(country: String, city: String) -> String:
-	if city.is_empty() or city.to_lower() == country.to_lower():
-		return country.to_upper()
-	return "%s — %s" % [country.to_upper(), city.to_upper()]
+static func population_color_to_godot(col_name: String, status: String) -> Color:
+	if status != "online":
+		return Color(0.55, 0.60, 0.70)
+	match col_name.to_lower():
+		"green":
+			return Color(0.28, 0.85, 0.48)
+		"orange":
+			return Color(0.96, 0.64, 0.22)
+		"red":
+			return Color(0.94, 0.28, 0.28)
+		_:
+			return Color(0.55, 0.60, 0.70)

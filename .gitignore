@@ -30,3 +30,4 @@ res:/
 # Exported builds
 build/
 exports/
+*.7z

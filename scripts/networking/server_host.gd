@@ -35,6 +35,8 @@ var _rate_limiters: Dictionary = {}
 var _pending_peers: Dictionary = {}
 var _spawn_transforms: Dictionary = {}
 var _stats: Dictionary = {}
+var _heartbeat_accum: float = 0.0
+const HEARTBEAT_INTERVAL_SEC: float = 10.0
 
 
 func setup(new_config: ServerConfig, new_players_root: Node3D, new_spawn_transform: Transform3D = Transform3D.IDENTITY) -> void:
@@ -88,6 +90,7 @@ func start() -> Error:
 		"malformed_messages": 0,
 	}
 	NetworkLog.info("SERVER", "Listening on %s port=%d max_players=%d snapshot_rate=%.1fHz" % [config.bind_address, config.port, config.max_players, config.snapshot_rate_hz])
+	_send_server_heartbeat()
 	return OK
 
 
@@ -95,6 +98,7 @@ func stop() -> void:
 	if not _running and _stopping:
 		return
 	_stopping = true
+	_send_server_shutdown()
 	var previous_players := registry.count()
 	if multiplayer != null and multiplayer.has_multiplayer_peer():
 		var peer := multiplayer.multiplayer_peer
@@ -108,6 +112,66 @@ func stop() -> void:
 	_running = false
 	_stopping = false
 	NetworkLog.info("SERVER", "Stopped port=%d remaining_players=%d" % [config.port, previous_players])
+
+
+func _send_server_heartbeat() -> void:
+	if not is_inside_tree():
+		return
+	var sid := OS.get_environment("ETHERIA_SERVER_ID").strip_edges()
+	if sid.is_empty():
+		sid = "ph-asteria"
+	var secret := OS.get_environment("ETHERIA_SERVER_SECRET").strip_edges()
+	if secret.is_empty():
+		secret = "etheria-dev-server-secret"
+	var auth_url := OS.get_environment("ETHERIA_AUTH_URL").strip_edges()
+	if auth_url.is_empty():
+		auth_url = "https://127.0.0.1:8443"
+	var host := config.bind_address if not config.bind_address.is_empty() and config.bind_address != "0.0.0.0" else "127.0.0.1"
+	var http := HTTPRequest.new()
+	if auth_url.begins_with("https://") and FileAccess.file_exists("res://config/dev_tls/cert.pem"):
+		var cert := X509Certificate.new()
+		if cert.load("res://config/dev_tls/cert.pem") == OK:
+			http.set_tls_options(TLSOptions.client(cert))
+	add_child(http)
+	http.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray) -> void: http.queue_free())
+	var headers := PackedStringArray([
+		"Content-Type: application/json",
+		"X-Server-Secret: %s" % secret,
+	])
+	var payload := JSON.stringify({
+		"server_id": sid,
+		"host": host,
+		"port": config.port,
+		"online_players": registry.count(),
+		"max_capacity": config.max_players,
+	})
+	http.request("%s/api/servers/heartbeat" % auth_url, headers, HTTPClient.METHOD_POST, payload)
+
+
+func _send_server_shutdown() -> void:
+	if not is_inside_tree():
+		return
+	var sid := OS.get_environment("ETHERIA_SERVER_ID").strip_edges()
+	if sid.is_empty():
+		sid = "ph-asteria"
+	var secret := OS.get_environment("ETHERIA_SERVER_SECRET").strip_edges()
+	if secret.is_empty():
+		secret = "etheria-dev-server-secret"
+	var auth_url := OS.get_environment("ETHERIA_AUTH_URL").strip_edges()
+	if auth_url.is_empty():
+		auth_url = "https://127.0.0.1:8443"
+	var http := HTTPRequest.new()
+	if auth_url.begins_with("https://") and FileAccess.file_exists("res://config/dev_tls/cert.pem"):
+		var cert := X509Certificate.new()
+		if cert.load("res://config/dev_tls/cert.pem") == OK:
+			http.set_tls_options(TLSOptions.client(cert))
+	add_child(http)
+	http.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray) -> void: http.queue_free())
+	var headers := PackedStringArray([
+		"Content-Type: application/json",
+		"X-Server-Secret: %s" % secret,
+	])
+	http.request("%s/api/servers/shutdown" % auth_url, headers, HTTPClient.METHOD_POST, JSON.stringify({"server_id": sid}))
 
 
 func handle_peer_connected(peer_id: int) -> void:
@@ -231,6 +295,10 @@ func _physics_process(delta: float) -> void:
 	if _snapshot_accumulator >= snapshot_interval:
 		_snapshot_accumulator = maxf(_snapshot_accumulator - snapshot_interval, 0.0)
 		_emit_snapshot()
+	_heartbeat_accum += delta
+	if _heartbeat_accum >= HEARTBEAT_INTERVAL_SEC:
+		_heartbeat_accum = 0.0
+		_send_server_heartbeat()
 
 
 func _expire_pending_peers(now_msec: int) -> void:
