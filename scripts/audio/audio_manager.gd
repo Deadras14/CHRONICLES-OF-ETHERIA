@@ -5,6 +5,20 @@ extends Node
 ## smooth fade-in/fade-out and anti-restart logic, and UI/interaction SFX.
 
 signal settings_changed()
+signal music_state_changed(state_name: String, track_id: String)
+
+enum MusicState {
+	LOGIN,
+	CHARACTER_SELECTION,
+	TOWN,
+	EXPLORATION,
+	COMBAT,
+	ELITE_COMBAT,
+	DUNGEON,
+	BOSS_BATTLE,
+	VICTORY,
+	DEFEAT,
+}
 
 const PREFS_PATH := "user://audio_prefs.cfg"
 const MUSIC_BUS := "Music"
@@ -58,13 +72,17 @@ var master_volume: float = 1.0
 var music_volume: float = 0.75
 var sfx_volume: float = 0.85
 var ambient_volume: float = 0.80
+var ui_volume: float = 0.85
 var music_muted: bool = false
 var muted: bool = false
 
 var _music_player: AudioStreamPlayer
+var _ambient_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
 var _ui_player: AudioStreamPlayer
 var _current_track_id: String = ""
+var _current_map_id: String = ""
+var _music_state: MusicState = MusicState.LOGIN
 var _music_tween: Tween
 var _sfx_cache: Dictionary = {}
 var _has_external_login_track: bool = false
@@ -103,6 +121,11 @@ func _ensure_players() -> void:
 		_ui_player.name = "UiPlayer"
 		_ui_player.bus = UI_BUS
 		add_child(_ui_player)
+	if _ambient_player == null:
+		_ambient_player = AudioStreamPlayer.new()
+		_ambient_player.name = "AmbientPlayer"
+		_ambient_player.bus = AMBIENT_BUS
+		add_child(_ambient_player)
 
 
 func load_preferences() -> void:
@@ -112,6 +135,7 @@ func load_preferences() -> void:
 		music_volume = clampf(float(cfg.get_value("audio", "music_volume", 0.75)), 0.0, 1.0)
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.85)), 0.0, 1.0)
 		ambient_volume = clampf(float(cfg.get_value("audio", "ambient_volume", 0.80)), 0.0, 1.0)
+		ui_volume = clampf(float(cfg.get_value("audio", "ui_volume", 0.85)), 0.0, 1.0)
 		music_muted = bool(cfg.get_value("audio", "music_muted", false))
 		muted = bool(cfg.get_value("audio", "muted", false))
 
@@ -122,9 +146,17 @@ func save_preferences() -> void:
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "ambient_volume", ambient_volume)
+	cfg.set_value("audio", "ui_volume", ui_volume)
 	cfg.set_value("audio", "music_muted", music_muted)
 	cfg.set_value("audio", "muted", muted)
 	cfg.save(PREFS_PATH)
+
+
+func set_ui_volume(linear: float) -> void:
+	ui_volume = clampf(linear, 0.0, 1.0)
+	_apply_bus_volumes()
+	save_preferences()
+	settings_changed.emit()
 
 
 func set_master_volume(linear: float) -> void:
@@ -183,7 +215,7 @@ func _apply_bus_volumes() -> void:
 		AudioServer.set_bus_volume_db(sfx_idx, -80.0 if sfx_volume <= 0.001 else linear_to_db(sfx_volume))
 	var ui_idx := AudioServer.get_bus_index(UI_BUS)
 	if ui_idx >= 0:
-		AudioServer.set_bus_volume_db(ui_idx, -80.0 if sfx_volume <= 0.001 else linear_to_db(sfx_volume))
+		AudioServer.set_bus_volume_db(ui_idx, -80.0 if ui_volume <= 0.001 else linear_to_db(ui_volume))
 	var amb_idx := AudioServer.get_bus_index(AMBIENT_BUS)
 	if amb_idx >= 0:
 		AudioServer.set_bus_volume_db(amb_idx, -80.0 if ambient_volume <= 0.001 else linear_to_db(ambient_volume))
@@ -191,60 +223,159 @@ func _apply_bus_volumes() -> void:
 
 func play_login_music(fade_seconds: float = 1.4) -> void:
 	_ensure_players()
+	_music_state = MusicState.LOGIN
+	_stop_ambient()
 	if _current_track_id == "login_lobby" and _music_player.playing:
 		_fade_music_to(0.0, 0.5)
+		music_state_changed.emit(get_music_state_name(), _current_track_id)
 		return
 	var stream := _load_login_stream()
 	if stream == null:
 		return
-	_crossfade_to_track("login_lobby", stream, fade_seconds)
+	_crossfade_to_track("login_lobby", stream, fade_seconds, 0.45)
 
 
 func play_character_select_music(fade_seconds: float = 1.2) -> void:
-	# Continuous soundtrack across Login, Registration, Character Select & Creation
-	play_login_music(fade_seconds)
+	_ensure_players()
+	_music_state = MusicState.CHARACTER_SELECTION
+	_stop_ambient()
+	if _current_track_id == "login_lobby" and _music_player.playing:
+		_fade_music_to(0.0, 0.5)
+		music_state_changed.emit(get_music_state_name(), _current_track_id)
+		return
+	var stream := _load_login_stream()
+	if stream == null:
+		return
+	_crossfade_to_track("login_lobby", stream, fade_seconds, 0.45)
 
 
-func play_map_music(map_id: String, fade_seconds: float = 1.2) -> void:
+func play_map_music(map_id: String, fade_seconds: float = -1.0) -> void:
 	_ensure_players()
 	var mid := map_id.to_lower().strip_edges()
-	if not MAP_MUSIC_PATHS.has(mid):
+	var entry := WorldMusicRegistry.get_map_entry(mid)
+	if entry.is_empty() or not bool(entry.get("playable", false)):
+		_current_map_id = ""
+		_stop_ambient()
 		fade_out_music(0.6)
 		return
-	var track_id := "map_" + ("catacombs" if mid == "forgotten_catacombs" else "asteria")
+	_current_map_id = mid
+	var st_str := str(entry.get("default_state", "EXPLORATION"))
+	_music_state = MusicState.TOWN if st_str == "TOWN" else (MusicState.DUNGEON if st_str == "DUNGEON" else MusicState.EXPLORATION)
+	_play_map_ambient(entry)
+	var track_id := "map_" + mid
 	if _current_track_id == track_id and _music_player.playing:
-		_fade_music_to(0.0, 0.5)
+		_fade_music_to(float(entry.get("volume_db", 0.0)), 0.5)
+		music_state_changed.emit(get_music_state_name(), _current_track_id)
 		return
-	var stream: AudioStream = null
-	for p in MAP_MUSIC_PATHS[mid]:
-		if ResourceLoader.exists(str(p)):
-			stream = load(str(p)) as AudioStream
-			if stream != null:
-				break
+	var stream := _load_first_existing(entry.get("bgm_paths", []))
 	if stream == null:
 		stream = _synthesize_fantasy_lobby_theme()
-	_crossfade_to_track(track_id, stream, fade_seconds)
+	var f_out := float(entry.get("fade_out_sec", 2.0)) if fade_seconds < 0.0 else maxf(fade_seconds * 0.4, 0.1)
+	var f_in := float(entry.get("fade_in_sec", 3.0)) if fade_seconds < 0.0 else maxf(fade_seconds, 0.1)
+	_crossfade_to_track(track_id, stream, f_in, f_out)
 
 
-func _crossfade_to_track(track_id: String, stream: AudioStream, fade_seconds: float) -> void:
+func enter_combat(is_elite: bool = false, is_boss: bool = false, boss_id: String = "") -> void:
+	_ensure_players()
+	var next_state := MusicState.BOSS_BATTLE if is_boss else (MusicState.ELITE_COMBAT if is_elite else MusicState.COMBAT)
+	var track_id := "boss_" + (boss_id if not boss_id.is_empty() else "battle") if is_boss else ("elite_combat" if is_elite else ("dungeon_combat" if _current_map_id == "forgotten_catacombs" else "combat"))
+	if _music_state == next_state and _current_track_id == track_id and _music_player.playing:
+		return # Never restart on repeated attacks
+	_music_state = next_state
+	var paths: Array = WorldMusicRegistry.SPECIAL_TRACKS.get(track_id, WorldMusicRegistry.SPECIAL_TRACKS["combat"])
+	var stream := _load_first_existing(paths)
+	if stream == null:
+		stream = _synthesize_fantasy_lobby_theme()
+	_crossfade_to_track(track_id, stream, 0.8, 0.4)
+
+
+func exit_combat(victory: bool = false) -> void:
+	if victory:
+		_music_state = MusicState.VICTORY
+		var v_stream := _load_first_existing(WorldMusicRegistry.SPECIAL_TRACKS["victory"])
+		if v_stream == null:
+			v_stream = _synthesize_fantasy_lobby_theme()
+		_crossfade_to_track("victory", v_stream, 0.25, 0.2)
+		if is_inside_tree():
+			get_tree().create_timer(2.0).timeout.connect(func() -> void:
+				if _music_state == MusicState.VICTORY and not _current_map_id.is_empty():
+					play_map_music(_current_map_id, 1.0)
+			)
+		return
+	if not _current_map_id.is_empty():
+		play_map_music(_current_map_id, 1.0)
+
+
+func play_defeat_transition() -> void:
+	_ensure_players()
+	_music_state = MusicState.DEFEAT
+	var d_stream := _load_first_existing(WorldMusicRegistry.SPECIAL_TRACKS["defeat"])
+	if d_stream == null:
+		fade_out_music(0.5)
+		music_state_changed.emit(get_music_state_name(), "defeat")
+		return
+	_crossfade_to_track("defeat", d_stream, 0.2, 0.2)
+
+
+func on_respawn_completed(map_id: String) -> void:
+	play_map_music(map_id if not map_id.is_empty() else "asteria", 1.0)
+
+
+func get_music_state() -> MusicState:
+	return _music_state
+
+
+func get_music_state_name() -> String:
+	return str(MusicState.keys()[_music_state])
+
+
+func _play_map_ambient(entry: Dictionary) -> void:
+	if _ambient_player == null:
+		return
+	var amb := _load_first_existing(entry.get("ambient_paths", []))
+	if amb != null:
+		_ambient_player.stream = amb
+		if not _ambient_player.playing:
+			_ambient_player.play()
+	else:
+		_stop_ambient()
+
+
+func _stop_ambient() -> void:
+	if _ambient_player != null and _ambient_player.playing:
+		_ambient_player.stop()
+
+
+func _load_first_existing(paths: Array) -> AudioStream:
+	for p in paths:
+		var sp := str(p)
+		if not sp.is_empty() and ResourceLoader.exists(sp):
+			var loaded := load(sp) as AudioStream
+			if loaded != null:
+				return loaded
+	return null
+
+
+func _crossfade_to_track(track_id: String, stream: AudioStream, fade_in_sec: float, fade_out_sec: float = 0.45) -> void:
 	_current_track_id = track_id
+	music_state_changed.emit(get_music_state_name(), _current_track_id)
 	if _music_tween != null and _music_tween.is_valid():
 		_music_tween.kill()
 	if _music_player.playing:
 		_music_tween = create_tween()
-		_music_tween.tween_property(_music_player, "volume_db", -42.0, 0.45)
+		_music_tween.tween_property(_music_player, "volume_db", -42.0, maxf(fade_out_sec, 0.05))
 		_music_tween.tween_callback(func() -> void:
 			if _music_player != null:
 				_music_player.stream = stream
 				_music_player.volume_db = -42.0
 				_music_player.play()
-				_fade_music_to(0.0, fade_seconds)
+				_fade_music_to(0.0, fade_in_sec)
 		)
 	else:
 		_music_player.stream = stream
 		_music_player.volume_db = -42.0
 		_music_player.play()
-		_fade_music_to(0.0, fade_seconds)
+		_fade_music_to(0.0, fade_in_sec)
 
 
 func get_current_track_id() -> String:

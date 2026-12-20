@@ -1,17 +1,36 @@
-CHRONICLES OF ETHERIA — MUSIC ASSET DROP-IN DIRECTORY
+CHRONICLES OF ETHERIA — DYNAMIC WORLD MUSIC & AMBIENT DROP-IN REGISTRY
 
-Place original or commercially licensed looping OGG Vorbis (.ogg) or WAV (.wav)
-soundtrack files here. AudioManager automatically detects and crossfades them:
+Place original or commercially licensed looping OGG Vorbis (.ogg) files here.
+WorldMusicRegistry & AudioManager automatically detect and crossfade them:
 
-1. Login / Registration / Character Selection / Character Creation (continuous):
-   res://assets/audio/music/login_theme.ogg   (or login_theme.wav)
+--- LOBBY ---
+res://assets/audio/music/login_theme.ogg
 
-2. Asteria & First Frontier World Soundtrack:
-   res://assets/audio/music/asteria_world.ogg (or asteria_world.wav)
+--- PLAYABLE MAPS ---
+res://assets/audio/music/asteria_town.ogg        (Town of Asteria)
+res://assets/audio/music/beginner_meadow.ogg     (Beginner Meadow)
+res://assets/audio/music/whispering_fields.ogg   (Whispering Fields)
+res://assets/audio/music/forest_outskirts.ogg    (Forest Outskirts)
+res://assets/audio/music/ancient_forest.ogg      (Ancient Forest)
+res://assets/audio/music/forgotten_catacombs.ogg (The Forgotten Catacombs)
 
-3. Forgotten Catacombs Dungeon Soundtrack:
-   res://assets/audio/music/forgotten_catacombs.ogg (or forgotten_catacombs.wav)
+--- COMBAT, BOSS, VICTORY & DEFEAT ---
+res://assets/audio/music/frontier_combat.ogg
+res://assets/audio/music/elite_combat.ogg
+res://assets/audio/music/dungeon_combat.ogg
+res://assets/audio/music/boss_battle.ogg
+res://assets/audio/music/boss_void_titan.ogg
+res://assets/audio/music/boss_crypt_lord.ogg
+res://assets/audio/music/victory_fanfare.ogg
+res://assets/audio/music/defeat_sting.ogg
 
-When an external soundtrack file is not yet placed here, AudioManager falls back
-to its built-in synthesized D-minor fantasy pad so the audio pipeline remains
-functional without errors.
+--- AMBIENT SOUNDSCAPES (assets/audio/ambient/) ---
+res://assets/audio/ambient/asteria_town_amb.ogg
+res://assets/audio/ambient/meadow_wind_birds.ogg
+res://assets/audio/ambient/fields_breeze.ogg
+res://assets/audio/ambient/forest_leaves_birds.ogg
+res://assets/audio/ambient/ancient_forest_magic.ogg
+res://assets/audio/ambient/catacombs_echoes.ogg
+
+Until external soundtrack files are supplied, AudioManager falls back to
+lightweight synthesized audio so state transitions remain testable and error-free.

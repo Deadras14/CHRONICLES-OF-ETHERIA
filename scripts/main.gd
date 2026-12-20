@@ -782,6 +782,9 @@ func _on_player_died(source_type: String) -> void:
 	var sp: Dictionary = _player.get_save_point()
 	var reason := "Slain by %s enemy." % source_type.capitalize()
 	_world_hud.get_death_modal().show_death(cname, reason, xp_lost, str(sp.get("name", "Asteria Sanctuary")))
+	var am_d := get_node_or_null("/root/AudioManager")
+	if am_d != null and am_d.has_method("play_defeat_transition"):
+		am_d.play_defeat_transition()
 	if _network != null and _online_mode and _network.has_method("broadcast_player_death_respawn"):
 		_network.broadcast_player_death_respawn(_player.get_network_id(), true, _player.global_position)
 
@@ -793,6 +796,9 @@ func _on_respawn_requested() -> void:
 		exit_dungeon()
 	var sp: Dictionary = _player.get_save_point()
 	_player.respawn_at(sp.get("pos", Vector3(0.0, 0.2, 6.0)), 0.75, 0.60)
+	var am_r := get_node_or_null("/root/AudioManager")
+	if am_r != null and am_r.has_method("on_respawn_completed"):
+		am_r.on_respawn_completed(_current_map_id)
 	if _network != null and _online_mode and _network.has_method("broadcast_player_death_respawn"):
 		_network.broadcast_player_death_respawn(_player.get_network_id(), false, _player.global_position)
 
