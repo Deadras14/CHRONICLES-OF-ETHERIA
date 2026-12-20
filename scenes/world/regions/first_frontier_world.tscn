@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/first_frontier_world.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/world/asteria_town.gd" id="2_town"]
+
+[node name="FirstFrontierWorld" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="AsteriaTown" type="Node3D" parent="."]
+script = ExtResource("2_town")
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 11)

@@ -1,0 +1,159 @@
+class_name FirstFrontierWorld
+extends Node3D
+
+## First explorable MMORPG region: Etheria — The First Frontier.
+## Hosts the Town of Asteria, surrounding frontier grasslands, river & mountain
+## landmarks, world boundaries, atmospheric lighting/particles, and PlayerSpawn.
+
+const WORLD_HALF_EXTENT := 62.0
+
+var _particles: GPUParticles3D
+
+
+func _ready() -> void:
+	_build_atmosphere()
+	_build_terrain_and_bounds()
+	_build_frontier_landmarks()
+	_build_ambient_particles()
+
+
+func _build_atmosphere() -> void:
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.14, 0.28, 0.58)
+	sky_mat.sky_horizon_color = Color(0.56, 0.72, 0.90)
+	sky_mat.ground_bottom_color = Color(0.12, 0.16, 0.14)
+	sky_mat.ground_horizon_color = Color(0.42, 0.56, 0.64)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.65
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.58, 0.72, 0.88)
+	env.fog_density = 0.0055
+	world_env.environment = env
+	add_child(world_env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
+	sun.light_color = Color(1.0, 0.95, 0.84)
+	sun.light_energy = 1.45
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _build_terrain_and_bounds() -> void:
+	# Solid walkable ground plane (140x140m)
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "FrontierGround"
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(140.0, 2.0, 140.0)
+	col.shape = box
+	col.position = Vector3(0.0, -1.0, 0.0)
+	ground_body.add_child(col)
+	add_child(ground_body)
+
+	var grass := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(140.0, 140.0)
+	grass.mesh = plane
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.22, 0.42, 0.25)
+	gmat.roughness = 0.92
+	grass.material_override = gmat
+	add_child(grass)
+
+	# Perimeter world boundaries so players cannot walk off the edge
+	var walls := [
+		[Vector3(0.0, 4.0, -WORLD_HALF_EXTENT), Vector3(130.0, 10.0, 2.0)],
+		[Vector3(0.0, 4.0, WORLD_HALF_EXTENT), Vector3(130.0, 10.0, 2.0)],
+		[Vector3(-WORLD_HALF_EXTENT, 4.0, 0.0), Vector3(2.0, 10.0, 130.0)],
+		[Vector3(WORLD_HALF_EXTENT, 4.0, 0.0), Vector3(2.0, 10.0, 130.0)],
+	]
+	for w in walls:
+		var wb := StaticBody3D.new()
+		var wc := CollisionShape3D.new()
+		var wbox := BoxShape3D.new()
+		wbox.size = w[1]
+		wc.shape = wbox
+		wc.position = w[0]
+		wb.add_child(wc)
+		add_child(wb)
+
+
+func _build_frontier_landmarks() -> void:
+	# Stylized river running along the northern frontier (Z = -42)
+	var river := MeshInstance3D.new()
+	var rmesh := PlaneMesh.new()
+	rmesh.size = Vector2(140.0, 10.0)
+	river.mesh = rmesh
+	river.position = Vector3(0.0, 0.04, -42.0)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.18, 0.56, 0.84, 0.88)
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.roughness = 0.12
+	river.material_override = rmat
+	add_child(river)
+
+	# Stone bridge crossing the river at X = 0, Z = -42
+	var bridge := MeshInstance3D.new()
+	var bmesh := BoxMesh.new()
+	bmesh.size = Vector3(6.5, 0.4, 12.0)
+	bridge.mesh = bmesh
+	bridge.position = Vector3(0.0, 0.15, -42.0)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.42, 0.44, 0.50)
+	bridge.material_override = bmat
+	add_child(bridge)
+
+	# Distant low-poly mountain ring
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(0.24, 0.28, 0.38)
+	mmat.roughness = 0.95
+	for i in 16:
+		var ang := float(i) * (TAU / 16.0)
+		var dist := 78.0 + float(i % 3) * 8.0
+		var mtn := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 1.5
+		cone.bottom_radius = 16.0 + float(i % 4) * 3.0
+		cone.height = 24.0 + float(i % 5) * 6.0
+		cone.radial_segments = 6
+		mtn.mesh = cone
+		mtn.material_override = mmat
+		mtn.position = Vector3(cos(ang) * dist, cone.height * 0.42, sin(ang) * dist)
+		add_child(mtn)
+
+
+func _build_ambient_particles() -> void:
+	_particles = GPUParticles3D.new()
+	_particles.amount = 36
+	_particles.lifetime = 5.0
+	_particles.position = Vector3(0.0, 2.5, 0.0)
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat.emission_box_extents = Vector3(28.0, 3.0, 28.0)
+	pmat.direction = Vector3(0.2, 0.5, 0.1)
+	pmat.initial_velocity_min = 0.2
+	pmat.initial_velocity_max = 0.6
+	pmat.gravity = Vector3.ZERO
+	pmat.scale_min = 0.05
+	pmat.scale_max = 0.12
+	pmat.color = Color(0.85, 0.95, 1.0, 0.65)
+	_particles.process_material = pmat
+
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.45
+	sphere.height = 0.9
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(0.85, 0.95, 1.0, 0.65)
+	sphere.material = smat
+	_particles.draw_pass_1 = sphere
+	add_child(_particles)

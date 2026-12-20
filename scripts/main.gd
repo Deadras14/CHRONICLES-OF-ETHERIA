@@ -5,9 +5,12 @@ const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
 const PLAYER_HUD_SCENE_PATH := "res://scenes/ui/player_hud.tscn"
 const PLAYER_SPAWN_PATH := "World/PlayerSpawn"
 
+const CHAR_SELECT_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"
+
 var _network_ids: NetworkIdAllocator = NetworkIdAllocator.new()
 var _player: PlayerController
 var _player_hud: PlayerHud
+var _world_hud: WorldHud
 var _debug_overlay: PlayerDebugOverlay
 var _connect_panel: MultiplayerConnectPanel
 var _spawned_players: Dictionary = {}
@@ -41,6 +44,7 @@ func _setup_multiplayer_ui() -> void:
 	if _connect_panel == null:
 		_connect_panel = MultiplayerConnectPanel.new()
 		_connect_panel.name = "MultiplayerConnectPanel"
+		_connect_panel.visible = false
 		add_child(_connect_panel)
 		_connect_panel.connect_requested.connect(_on_connect_requested)
 		_connect_panel.disconnect_requested.connect(_on_disconnect_requested)
@@ -108,8 +112,14 @@ func _on_connection_succeeded(_network_id: int) -> void:
 	if own == null:
 		return
 	_player = own
+	var gw := get_node_or_null("/root/AuthGateway")
+	var char_data: Dictionary = gw.get("selected_character") if gw != null and gw.get("selected_character") is Dictionary else {}
+	if not char_data.is_empty():
+		CharacterAppearanceHelper.apply_to_player(_player, char_data)
 	if _player_hud != null:
 		_player_hud.bind_player(_player)
+		_player_hud.visible = false
+	_ensure_world_hud(char_data, "Multiplayer Connected")
 	if _debug_overlay == null:
 		_debug_overlay = PlayerDebugOverlay.new()
 		_debug_overlay.name = "PlayerDebugOverlay"
@@ -175,14 +185,37 @@ func spawn_local_player() -> PlayerController:
 	_spawned_players[assigned_id] = inserted_player
 	inserted_player.acquire_local_authority()
 	_player = inserted_player
+	var gw := get_node_or_null("/root/AuthGateway")
+	var char_data: Dictionary = gw.get("selected_character") if gw != null and gw.get("selected_character") is Dictionary else {}
+	if not char_data.is_empty():
+		CharacterAppearanceHelper.apply_to_player(_player, char_data)
 	if _player_hud != null:
 		_player_hud.bind_player(_player)
+		_player_hud.visible = false
+	_ensure_world_hud(char_data, "Local Exploration")
 	if _debug_overlay == null:
 		_debug_overlay = PlayerDebugOverlay.new()
 		_debug_overlay.name = "PlayerDebugOverlay"
 		add_child(_debug_overlay)
 	_debug_overlay.bind_player(_player)
 	return _player
+
+
+func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
+	if _world_hud == null:
+		_world_hud = WorldHud.new()
+		_world_hud.name = "WorldHud"
+		add_child(_world_hud)
+		_world_hud.return_to_characters_requested.connect(_on_return_to_character_selection)
+	_world_hud.bind_world_state(_player, char_data, "Etheria: The First Frontier\nTown of Asteria", status_text)
+
+
+func _on_return_to_character_selection() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _network != null and _online_mode:
+		_network.stop_client("return_to_character_select")
+	if ResourceLoader.exists(CHAR_SELECT_SCENE_PATH):
+		get_tree().change_scene_to_file(CHAR_SELECT_SCENE_PATH)
 
 func get_local_player() -> PlayerController:
 	return _player
