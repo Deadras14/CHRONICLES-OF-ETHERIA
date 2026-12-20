@@ -19,6 +19,7 @@ func _ready() -> void:
 	_build_gathering_nodes()
 	_build_exploration_landmarks()
 	_build_zone_npcs()
+	_build_travel_portals()
 	_spawner = WorldMonsterSpawner.new()
 	_spawner.name = "WorldMonsterSpawner"
 	add_child(_spawner)
@@ -329,3 +330,16 @@ func _build_zone_npcs() -> void:
 	]
 	for znpc in zone_npcs:
 		NpcVisualBuilder.build_npc(str(znpc["name"]), znpc["pos"], float(znpc["yaw"]), self)
+
+
+func _build_travel_portals() -> void:
+	var portals := [
+		{"id": "p_asteria_meadow", "src": "asteria", "dst": "beginner_meadow", "pos": Vector3(-12.5, 0.0, 17.5), "yaw": deg_to_rad(-35.0)},
+		{"id": "p_meadow_fields", "src": "beginner_meadow", "dst": "whispering_fields", "pos": Vector3(14.0, 0.0, 14.0), "yaw": deg_to_rad(45.0)},
+		{"id": "p_fields_outskirts", "src": "whispering_fields", "dst": "forest_outskirts", "pos": Vector3(-14.0, 0.0, -5.5), "yaw": deg_to_rad(-135.0)},
+		{"id": "p_outskirts_ancient", "src": "forest_outskirts", "dst": "ancient_forest", "pos": Vector3(-12.0, 0.0, -25.0), "yaw": deg_to_rad(10.0)},
+	]
+	for p in portals:
+		var tp := TravelPortal.new()
+		tp.setup(str(p["id"]), str(p["src"]), str(p["dst"]), p["pos"], float(p["yaw"]))
+		add_child(tp)

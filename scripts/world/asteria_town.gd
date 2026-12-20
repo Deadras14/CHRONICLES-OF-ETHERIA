@@ -239,6 +239,7 @@ func _build_npc_placeholders() -> void:
 		{"name": "Grand Elder Aurelion", "model": "mage", "pos": Vector3(0.0, 0.0, -7.2), "yaw": deg_to_rad(0.0)},
 		{"name": "Scholar Eldrin", "model": "mage", "pos": Vector3(6.5, 0.0, -7.2), "yaw": deg_to_rad(-35.0)},
 		{"name": "Kaelen, the Veiled Wanderer", "model": "rogue_hooded", "pos": Vector3(-11.0, 0.0, 9.5), "yaw": deg_to_rad(60.0)},
+		{"name": "Teleport Guide Seraphina", "model": "mage", "pos": Vector3(4.2, 0.0, 14.5), "yaw": deg_to_rad(-20.0)},
 	]
 	for npc in npcs:
 		NpcVisualBuilder.build_npc(str(npc["name"]), npc["pos"], float(npc["yaw"]), self)

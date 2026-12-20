@@ -94,6 +94,22 @@ func (s *Service) itemHandler(w http.ResponseWriter, r *http.Request) {
 		s.enterWorld(w, r, ident.AccountID, charID)
 		return
 	}
+	if len(parts) == 2 && parts[1] == "location" {
+		if r.Method != http.MethodPost {
+			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		s.saveLocation(w, r, ident.AccountID, charID)
+		return
+	}
+	if len(parts) == 2 && parts[1] == "travel" {
+		if r.Method != http.MethodPost {
+			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		s.travelToMap(w, r, ident.AccountID, charID)
+		return
+	}
 	if len(parts) != 1 {
 		writeJSONError(w, http.StatusNotFound, "not found")
 		return
@@ -303,15 +319,16 @@ func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accoun
 
 func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, charID int) {
 	ctx := r.Context()
-	var name, classID, region string
+	var name, classID, region, lastMap string
 	var level int
+	var wx, wy, wz, wyaw float64
 	err := s.DB.QueryRowContext(ctx,
 		`UPDATE characters
 		 SET last_played_at = NOW()
 		 WHERE id = $1 AND account_id = $2
-		 RETURNING name, class_id, level, current_region`,
+		 RETURNING name, class_id, level, current_region, last_map_id, world_x, world_y, world_z, world_yaw`,
 		charID, accountID,
-	).Scan(&name, &classID, &level, &region)
+	).Scan(&name, &classID, &level, &region, &lastMap, &wx, &wy, &wz, &wyaw)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "character not found")
 		return
@@ -320,6 +337,7 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		writeJSONError(w, http.StatusInternalServerError, "could not prepare world entry")
 		return
 	}
+	validMap, vx, vy, vz, vyaw, locValid := ValidateSavedLocation(lastMap, wx, wy, wz, wyaw)
 
 	_, _ = s.DB.ExecContext(ctx,
 		`INSERT INTO account_security_events (account_id, event_type, ip_address, metadata)
@@ -334,8 +352,13 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		"class_id":       classID,
 		"level":          level,
 		"current_region": region,
+		"last_map_id":    validMap,
+		"world_x":        vx,
+		"world_y":        vy,
+		"world_z":        vz,
+		"world_yaw":      vyaw,
+		"location_valid": locValid,
 		"handoff_status": "ticket_pending",
-		"note":           "Character ownership verified. Signed game-server ticket exchange is pending future ticket phase.",
 	})
 }
 

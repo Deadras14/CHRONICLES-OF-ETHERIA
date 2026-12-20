@@ -83,6 +83,7 @@ var _nav_status_lbl: Label
 var _nav_btn: Button
 var _nav_cancel_btn: Button
 var _quest_nav: QuestAutoNavigator
+var _teleport_modal: TeleportModal
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -1043,6 +1044,9 @@ func _build_ui() -> void:
 	_boutique_panel = BoutiquePanel.new()
 	root.add_child(_boutique_panel)
 
+	_teleport_modal = TeleportModal.new()
+	root.add_child(_teleport_modal)
+
 	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
 	_monster_target_box = PanelContainer.new()
 	_monster_target_box.visible = false
@@ -1139,6 +1143,20 @@ func get_skill_tree_panel() -> SkillTreePanel:
 
 func get_mobile_hud() -> MobileTouchHud:
 	return _mobile_hud
+
+
+func get_teleport_modal() -> TeleportModal:
+	return _teleport_modal
+
+
+func open_teleport_modal(char_level: int, discovered: Dictionary = {}) -> void:
+	if _teleport_modal != null:
+		_teleport_modal.open_teleport(char_level, discovered)
+
+
+func set_location_text(txt: String) -> void:
+	if _location_label != null:
+		_location_label.text = txt
 
 
 func bind_quest_navigator(nav: QuestAutoNavigator) -> void:

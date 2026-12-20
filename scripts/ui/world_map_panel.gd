@@ -17,6 +17,8 @@ const WORLD_MARKERS: Array[Dictionary] = [
 	{"id": "npc_lyra", "label": "Alchemist Lyra (Healer)", "cat": "npc", "pos": Vector3(-6.2, 0, 4.2), "color": Color(0.96, 0.82, 0.36), "sym": "✚"},
 	{"id": "npc_mara", "label": "Innkeeper Mara (Inn)", "cat": "npc", "pos": Vector3(-9.2, 0, -3.2), "color": Color(0.96, 0.82, 0.36), "sym": "⌂"},
 	{"id": "npc_kaelen", "label": "Kaelen, the Veiled Wanderer", "cat": "npc", "pos": Vector3(-11.0, 0, 9.5), "color": Color(0.96, 0.82, 0.36), "sym": "★"},
+	{"id": "npc_seraphina", "label": "Teleport Guide Seraphina (Waypoint Travel)", "cat": "npc", "pos": Vector3(4.2, 0, 14.5), "color": Color(0.35, 0.88, 1.0), "sym": "✦"},
+	{"id": "portal_meadow", "label": "Travel Gate: Beginner Meadow (Lv. 1-3)", "cat": "activity", "pos": Vector3(-12.5, 0, 17.5), "color": Color(0.35, 0.88, 1.0), "sym": "◎"},
 	{"id": "npc_elwen", "label": "Meadow Caretaker Elwen (Beginner Meadow Lv.1-3)", "cat": "npc", "pos": Vector3(-15.5, 0, 21.0), "color": Color(0.45, 0.92, 0.55), "sym": "!"},
 	{"id": "npc_bram", "label": "Farmer Bram (Whispering Fields Lv.3-5)", "cat": "npc", "pos": Vector3(19.5, 0, 12.0), "color": Color(0.94, 0.76, 0.42), "sym": "!"},
 	{"id": "npc_kael", "label": "Ranger Kael (Forest Outskirts Lv.5-7)", "cat": "npc", "pos": Vector3(-18.5, 0, -9.5), "color": Color(0.42, 0.88, 0.62), "sym": "!"},

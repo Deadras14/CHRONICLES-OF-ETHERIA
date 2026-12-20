@@ -33,6 +33,9 @@ var _public_event_mgr: PublicEventManager
 var _boutique_mgr: BoutiqueManager
 var _skill_tree_mgr: SkillTreeManager
 var _quest_nav: QuestAutoNavigator
+var _current_map_id: String = "asteria"
+var _discovered_maps: Dictionary = {"asteria": true, "beginner_meadow": true}
+var _autosave_timer: float = 0.0
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -230,13 +233,31 @@ func spawn_local_player() -> PlayerController:
 	var char_data: Dictionary = gw.get("selected_character") if gw != null and gw.get("selected_character") is Dictionary else {}
 	if not char_data.is_empty():
 		CharacterAppearanceHelper.apply_to_player(_player, char_data)
-		print("[ENTER_WORLD] Spawned '%s' (%s Lv.%d) at %s" % [str(char_data.get("name", "")), str(char_data.get("class_id", "")), int(char_data.get("level", 1)), str(_player.global_position)])
+		var saved_map := str(char_data.get("last_map_id", "asteria"))
+		var saved_pos := Vector3(
+			float(char_data.get("world_x", 0.0)),
+			float(char_data.get("world_y", 0.25)),
+			float(char_data.get("world_z", 11.0))
+		)
+		var saved_yaw := float(char_data.get("world_yaw", 0.0))
+		var val := WorldRegionRegistry.validate_saved_location(saved_map, saved_pos, saved_yaw)
+		_current_map_id = str(val["map_id"])
+		_player.global_position = val["pos"]
+		_player.rotation.y = float(val["yaw"])
+		_discovered_maps[_current_map_id] = true
+		if not bool(val["valid"]):
+			push_warning("[LOCATION_FALLBACK] Invalid saved location (%s %s); safely fell back to Asteria." % [saved_map, str(saved_pos)])
+		print("[ENTER_WORLD] Spawned '%s' (%s Lv.%d) in '%s' at %s" % [str(char_data.get("name", "")), str(char_data.get("class_id", "")), int(char_data.get("level", 1)), _current_map_id, str(_player.global_position)])
 	else:
 		push_warning("[ENTER_WORLD] AuthGateway.selected_character is empty; ensure character selection completed.")
 	if _player_hud != null:
 		_player_hud.bind_player(_player)
 		_player_hud.visible = false
 	_ensure_world_hud(char_data, "Local Exploration")
+	if _world_hud != null:
+		var m_info := WorldRegionRegistry.get_map(_current_map_id)
+		if not m_info.is_empty():
+			_world_hud.set_location_text("Etheria: The First Frontier\n%s" % str(m_info["name"]))
 	if _debug_overlay == null:
 		_debug_overlay = PlayerDebugOverlay.new()
 		_debug_overlay.name = "PlayerDebugOverlay"
@@ -343,6 +364,8 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.bind_quest_navigator(_quest_nav)
 		if _world_hud.get_mobile_hud() != null:
 			_world_hud.get_mobile_hud().bind_navigator(_quest_nav)
+	if _world_hud.get_teleport_modal() != null and not _world_hud.get_teleport_modal().travel_confirmed.is_connected(travel_to_map):
+		_world_hud.get_teleport_modal().travel_confirmed.connect(travel_to_map)
 	if _social_manager == null:
 		_social_manager = SocialManager.new()
 		_social_manager.name = "SocialManager"
@@ -468,8 +491,18 @@ func _on_player_interacted(target: Interactable) -> void:
 	if prompt == "Brew at Alchemy Table" and _world_hud != null:
 		_world_hud.open_crafting_station("alchemy")
 		return
+	if prompt.begins_with("Travel to "):
+		for mid in WorldRegionRegistry.PLAYABLE_MAPS.keys():
+			var m := WorldRegionRegistry.get_map(str(mid))
+			if prompt.begins_with("Travel to %s" % str(m.get("name", ""))):
+				travel_to_map(str(mid))
+				return
 	if prompt.begins_with("Talk to "):
 		var npc_name := prompt.trim_prefix("Talk to ")
+		if npc_name == "Teleport Guide Seraphina" and _world_hud != null:
+			var lv := _quest_manager.get_level() if _quest_manager != null else 1
+			_world_hud.open_teleport_modal(lv, _discovered_maps)
+			return
 		_quest_manager.record_objective_event("talk_npc", npc_name, 1)
 		_quest_manager.record_objective_event("return_npc", npc_name, 1)
 		_quest_manager.record_objective_event("deliver_item", npc_name, 1)
@@ -491,6 +524,7 @@ func _on_player_interacted(target: Interactable) -> void:
 
 
 func _on_return_to_character_selection() -> void:
+	_save_last_location()
 	if _profession_manager != null:
 		_profession_manager.cancel_gathering("Disconnected / returned to lobby.")
 	if not _active_instance_id.is_empty():
@@ -503,6 +537,60 @@ func _on_return_to_character_selection() -> void:
 
 func get_local_player() -> PlayerController:
 	return _player
+
+
+func _process(delta: float) -> void:
+	_autosave_timer += delta
+	if _autosave_timer >= 30.0:
+		_autosave_timer = 0.0
+		_save_last_location()
+
+
+func get_current_map_id() -> String:
+	return _current_map_id
+
+
+func travel_to_map(dest_map_id: String) -> bool:
+	var lv := _quest_manager.get_level() if _quest_manager != null else 1
+	var chk := WorldRegionRegistry.can_travel_to(dest_map_id, lv)
+	if not bool(chk.get("ok", false)):
+		if _quest_manager != null:
+			_quest_manager.quest_feedback.emit("Travel blocked: %s" % str(chk.get("reason", "Locked")))
+		return false
+	if dest_map_id == "forgotten_catacombs":
+		enter_dungeon("forgotten_catacombs")
+		_current_map_id = "forgotten_catacombs"
+		_discovered_maps[_current_map_id] = true
+		_save_last_location()
+		return true
+	_save_last_location()
+	var m: Dictionary = chk["map"]
+	_current_map_id = str(m["map_id"])
+	_discovered_maps[_current_map_id] = true
+	if _player != null and is_instance_valid(_player):
+		_player.global_position = m["arrival_pos"]
+		_player.rotation.y = float(m["arrival_yaw"])
+		_player.velocity = Vector3.ZERO
+	if _world_hud != null:
+		_world_hud.set_location_text("Etheria: The First Frontier\n%s" % str(m["name"]))
+	if _quest_manager != null:
+		_quest_manager.quest_feedback.emit("Arrived in %s (%s)" % [str(m["name"]), str(m["rec_level"])])
+	_save_last_location()
+	return true
+
+
+func _save_last_location() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw != null and gw.get("selected_character") is Dictionary:
+		var ch: Dictionary = gw.get("selected_character")
+		ch["last_map_id"] = _current_map_id
+		ch["world_x"] = _player.global_position.x
+		ch["world_y"] = _player.global_position.y
+		ch["world_z"] = _player.global_position.z
+		ch["world_yaw"] = _player.rotation.y
+		gw.set("selected_character", ch)
 
 
 func _on_world_legendary_drop(item: ItemData, _enh: int) -> void:

@@ -162,6 +162,12 @@ const NPC_DEFS := {
 		"robe_color": Color(0.32, 0.26, 0.38), "trim_color": Color(0.88, 0.72, 0.34),
 		"anim": "Idle", "archetype": "guard",
 	},
+	"Teleport Guide Seraphina": {
+		"base_model": "mage", "scale": 0.91, "role": "Waypoint Guide",
+		"role_color": Color(0.35, 0.88, 1.0), "quest_mark": "",
+		"robe_color": Color(0.18, 0.36, 0.72), "trim_color": Color(0.88, 0.78, 0.36),
+		"anim": "Idle", "archetype": "elder",
+	},
 }
 
 
