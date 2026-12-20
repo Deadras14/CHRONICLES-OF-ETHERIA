@@ -37,6 +37,7 @@ var _torch_lights: Array[OmniLight3D] = []
 var _scene_cache: Dictionary = {}
 var _effect_anchor: Node3D
 var _active_effect: ClassSelectionEffect
+var _weapon_glint: MeshInstance3D
 var _anim_return_token: int = 0
 var _effect_cache: Dictionary = {}
 var _dragging: bool = false
@@ -145,6 +146,9 @@ func clear_character() -> void:
 
 func clear_effect() -> void:
 	_anim_return_token += 1
+	if _weapon_glint != null and is_instance_valid(_weapon_glint):
+		_weapon_glint.queue_free()
+	_weapon_glint = null
 	if _active_effect != null and is_instance_valid(_active_effect):
 		_active_effect.stop_effect()
 		_active_effect.queue_free()
@@ -178,6 +182,41 @@ func play_class_selection(class_id: String, appearance: Dictionary, play_showcas
 		_schedule_idle_return(duration)
 
 	_spawn_class_effect(class_id)
+	_attach_weapon_glint(class_id)
+
+
+func _attach_weapon_glint(class_id: String) -> void:
+	if _current_model == null:
+		return
+	var skel := _current_model.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+	if skel == null:
+		return
+	var hand := skel.find_child("handslot_r", true, false) as BoneAttachment3D
+	if hand == null:
+		return
+	var glint := MeshInstance3D.new()
+	var prism := PrismMesh.new()
+	prism.size = Vector3(0.08, 0.16, 0.08)
+	glint.mesh = prism
+	glint.position = Vector3(0.0, 0.28, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	match class_id:
+		"warrior":
+			mat.albedo_color = Color(1.0, 0.72, 0.25, 0.75)
+		"mage":
+			mat.albedo_color = Color(0.35, 0.85, 1.0, 0.82)
+		"archer":
+			mat.albedo_color = Color(0.30, 0.95, 0.58, 0.75)
+		"thief":
+			mat.albedo_color = Color(0.72, 0.35, 1.0, 0.78)
+		_:
+			mat.albedo_color = Color(1.0, 0.90, 0.45, 0.82)
+	glint.material_override = mat
+	hand.add_child(glint)
+	_weapon_glint = glint
 
 
 func _resolve_selection_animation(class_id: String, weapon_style: String) -> String:
