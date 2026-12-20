@@ -206,6 +206,7 @@ func _process(delta: float) -> void:
 				return
 			if is_inside_tree():
 				get_tree().change_scene_to_packed(packed)
+				queue_free()
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			_fail_load("Failed to load world scene. Check network or game files.")
 
