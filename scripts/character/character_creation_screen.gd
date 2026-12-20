@@ -329,16 +329,28 @@ func _select_class(idx: int) -> void:
 	# Populate variant, weapon, tint, and toggles
 	_variant_option.clear()
 	var variants: Array = cdef.get("model_variants", [])
-	for v in variants:
+	var def_var := str(_appearance.get("model_variant", ""))
+	var sel_var_idx := 0
+	for i in variants.size():
+		var v: Dictionary = variants[i]
 		_variant_option.add_item(str(v["label"]))
 		_variant_option.set_item_metadata(_variant_option.item_count - 1, str(v["id"]))
+		if str(v["id"]) == def_var:
+			sel_var_idx = i
+	_variant_option.select(sel_var_idx)
 	_variant_option.disabled = variants.size() <= 1
 
 	_weapon_option.clear()
 	var weapons: Array = cdef.get("weapon_styles", [])
-	for w in weapons:
+	var def_wpn := str(_appearance.get("weapon_style", ""))
+	var sel_wpn_idx := 0
+	for i in weapons.size():
+		var w: Dictionary = weapons[i]
 		_weapon_option.add_item(str(w["label"]))
 		_weapon_option.set_item_metadata(_weapon_option.item_count - 1, str(w["id"]))
+		if str(w["id"]) == def_wpn:
+			sel_wpn_idx = i
+	_weapon_option.select(sel_wpn_idx)
 
 	var def_tint := str(_appearance.get("outfit_tint", "default"))
 	for ti in _tint_option.item_count:
@@ -360,13 +372,8 @@ func set_appearance_type(gender: String) -> void:
 	_refresh_gender_buttons()
 	if not _classes.is_empty():
 		var cdef := _classes[_selected_class_idx]
-		var pref_var := ClassCatalog.get_preferred_variant_for_gender(str(cdef["id"]), _selected_gender)
-		for i in _variant_option.item_count:
-			if str(_variant_option.get_item_metadata(i)) == pref_var:
-				_variant_option.select(i)
-				break
 		if g == "female" and not ClassCatalog.has_dedicated_female_model(str(cdef["id"])):
-			_class_note_label.text = str(cdef["asset_note"]) + " (Dedicated female GLB missing in pack — using compatible KayKit variant.)"
+			_class_note_label.text = str(cdef["asset_note"]) + " (Uses compatible KayKit modular appearance.)"
 		else:
 			_class_note_label.text = str(cdef["asset_note"])
 	_sync_appearance_from_controls()

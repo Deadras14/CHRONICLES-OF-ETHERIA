@@ -34,6 +34,7 @@ var _cam_pullback: float = 0.0
 var _character_pivot: Node3D
 var _current_model: Node3D
 var _current_class_id: String = "warrior"
+var _current_model_class: String = ""
 var _current_variant: String = ""
 var _current_gender: String = "male"
 var _rune_ring: MeshInstance3D
@@ -169,7 +170,7 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 	var variant := str(resolved.get("variant", default_app.get("model_variant", "knight")))
 	var model_path := str(resolved.get("path", ClassCatalog.get_model_path(variant)))
 
-	if _current_model == null or _current_variant != variant or _current_gender != gender:
+	if _current_model == null or _current_variant != variant or _current_gender != gender or _current_model_class != _current_class_id:
 		_clear_model()
 		# Preserve user's camera zoom & rotation when switching Male <-> Female or class!
 		var scene: PackedScene = _scene_cache.get(model_path, null) as PackedScene
@@ -188,6 +189,7 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 		_current_model = inst
 		_current_variant = variant
 		_current_gender = gender
+		_current_model_class = _current_class_id
 		var anim_player := _current_model.get_node_or_null("AnimationPlayer") as AnimationPlayer
 		if anim_player != null and anim_player.has_animation("Idle"):
 			var anim := anim_player.get_animation("Idle")
@@ -429,9 +431,12 @@ func _spawn_class_effect(class_id: String) -> void:
 
 func _clear_model() -> void:
 	if _current_model != null and is_instance_valid(_current_model):
+		if _character_pivot != null and _current_model.get_parent() == _character_pivot:
+			_character_pivot.remove_child(_current_model)
 		_current_model.queue_free()
 	_current_model = null
 	_current_variant = ""
+	_current_model_class = ""
 
 
 func _apply_appearance(class_id: String, appearance: Dictionary, default_app: Dictionary) -> void:

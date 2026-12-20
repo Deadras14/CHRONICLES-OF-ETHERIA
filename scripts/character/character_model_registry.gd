@@ -109,11 +109,23 @@ static func resolve(class_id: String, appearance_type: String, explicit_variant:
 		gender = "male"
 	var cls_entry: Dictionary = REGISTRY.get(cid, REGISTRY["warrior"])
 	var info: Dictionary = (cls_entry.get(gender, cls_entry["male"]) as Dictionary).duplicate(true)
-	if not explicit_variant.is_empty() and str(info.get("head_source", "")).is_empty():
+	if not explicit_variant.is_empty():
 		var p := ClassCatalog.get_model_path(explicit_variant)
 		if ResourceLoader.exists(p):
 			info["variant"] = explicit_variant
 			info["path"] = p
+			if explicit_variant == "barbarian":
+				info["replace_head"] = "Barbarian_Head"
+			elif explicit_variant == "knight":
+				info["replace_head"] = "Knight_Head"
+			elif explicit_variant == "mage":
+				info["replace_head"] = "Mage_Head"
+			elif explicit_variant == "rogue_hooded":
+				info["replace_head"] = "Rogue_Head_Hooded"
+				if gender == "female":
+					info["head_source"] = ROGUE_GLB
+			elif explicit_variant == "rogue":
+				info["head_source"] = ""
 	return info
 
 

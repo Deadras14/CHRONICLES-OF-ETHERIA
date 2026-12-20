@@ -54,7 +54,7 @@ const CLASSES := [
 		"asset_note": "Uses KayKit Mage.glb.",
 		"base_stats": {"hp": 85, "sp": 120, "str": 5, "agi": 8, "vit": 7, "int": 16, "dex": 11},
 		"model_variants": [
-			{"id": "mage", "label": "Arcanist"},
+			{"id": "mage", "label": "Mage"},
 		],
 		"weapon_styles": [
 			{"id": "staff", "label": "Arcane Staff"},
@@ -76,8 +76,8 @@ const CLASSES := [
 		"asset_note": "Uses KayKit Rogue.glb / Rogue_Hooded.glb with crossbows (no bow mesh in pack).",
 		"base_stats": {"hp": 100, "sp": 65, "str": 9, "agi": 13, "vit": 8, "int": 7, "dex": 16},
 		"model_variants": [
+			{"id": "rogue", "label": "Ranger"},
 			{"id": "rogue_hooded", "label": "Hooded Ranger"},
-			{"id": "rogue", "label": "Scout"},
 		],
 		"weapon_styles": [
 			{"id": "heavy_crossbow", "label": "Heavy Crossbow"},
@@ -99,8 +99,7 @@ const CLASSES := [
 		"asset_note": "Uses KayKit Rogue.glb / Rogue_Hooded.glb with dual daggers.",
 		"base_stats": {"hp": 95, "sp": 60, "str": 10, "agi": 16, "vit": 7, "int": 6, "dex": 14},
 		"model_variants": [
-			{"id": "rogue", "label": "Shadow"},
-			{"id": "rogue_hooded", "label": "Hooded"},
+			{"id": "rogue", "label": "Rogue"},
 		],
 		"weapon_styles": [
 			{"id": "dual_daggers", "label": "Dual Daggers"},
@@ -119,10 +118,10 @@ const CLASSES := [
 		"name": "Cleric",
 		"role": "Support & Healing",
 		"description": "Sanctuary acolyte wielding restorative blessings and defensive wards.",
-		"asset_note": "Uses KayKit Mage.glb with Wand & Open Spellbook (no dedicated Cleric model in pack).",
+		"asset_note": "Uses KayKit Mage.glb with Wand & Open Spellbook (Druid model not in KayKit Adventurers 1.0).",
 		"base_stats": {"hp": 110, "sp": 105, "str": 7, "agi": 8, "vit": 11, "int": 14, "dex": 10},
 		"model_variants": [
-			{"id": "mage", "label": "Acolyte"},
+			{"id": "mage", "label": "Sanctuary Acolyte (Mage Rig)"},
 		],
 		"weapon_styles": [
 			{"id": "wand_tome", "label": "Wand & Open Tome"},
