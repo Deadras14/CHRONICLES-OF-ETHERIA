@@ -18,3 +18,8 @@ If you place licensed `.ogg` or `.wav` files at the paths below, `AudioManager` 
 | Character Create SFX | `res://assets/audio/sfx/character_create.wav` |
 | Character Delete SFX | `res://assets/audio/sfx/character_delete.wav` |
 | Enter World SFX | `res://assets/audio/sfx/enter_world.wav` |
+| Warrior Selection SFX | `res://assets/audio/sfx/class_warrior.wav` |
+| Mage Selection SFX | `res://assets/audio/sfx/class_mage.wav` |
+| Archer Selection SFX | `res://assets/audio/sfx/class_archer.wav` |
+| Thief Selection SFX | `res://assets/audio/sfx/class_thief.wav` |
+| Cleric Selection SFX | `res://assets/audio/sfx/class_cleric.wav` |

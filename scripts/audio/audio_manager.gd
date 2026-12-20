@@ -22,6 +22,11 @@ const EXTERNAL_SFX := {
 	"create": "res://assets/audio/sfx/character_create.wav",
 	"delete": "res://assets/audio/sfx/character_delete.wav",
 	"enter_world": "res://assets/audio/sfx/enter_world.wav",
+	"class_warrior": "res://assets/audio/sfx/class_warrior.wav",
+	"class_mage": "res://assets/audio/sfx/class_mage.wav",
+	"class_archer": "res://assets/audio/sfx/class_archer.wav",
+	"class_thief": "res://assets/audio/sfx/class_thief.wav",
+	"class_cleric": "res://assets/audio/sfx/class_cleric.wav",
 }
 
 var music_volume: float = 0.75
@@ -166,6 +171,14 @@ func play_sfx(sfx_id: String) -> void:
 	_sfx_player.play()
 
 
+func play_class_sfx(class_id: String) -> void:
+	var key := "class_" + class_id.to_lower()
+	if EXTERNAL_SFX.has(key):
+		play_sfx(key)
+	else:
+		play_sfx("select")
+
+
 func _fade_music_to(target_db: float, duration: float) -> void:
 	if _music_tween != null and _music_tween.is_valid():
 		_music_tween.kill()
@@ -275,6 +288,26 @@ func _synthesize_ui_sfx(sfx_id: String) -> AudioStreamWAV:
 			dur = 0.55
 			f0 = 293.66
 			f1 = 587.33
+		"class_warrior":
+			dur = 0.24
+			f0 = 155.0
+			f1 = 220.0
+		"class_mage":
+			dur = 0.28
+			f0 = 520.0
+			f1 = 780.0
+		"class_archer":
+			dur = 0.20
+			f0 = 620.0
+			f1 = 420.0
+		"class_thief":
+			dur = 0.16
+			f0 = 440.0
+			f1 = 260.0
+		"class_cleric":
+			dur = 0.34
+			f0 = 587.3
+			f1 = 880.0
 
 	var total := int(SAMPLE_RATE * dur)
 	var data := PackedByteArray()

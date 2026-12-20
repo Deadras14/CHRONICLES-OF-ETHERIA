@@ -711,7 +711,9 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	var last_played := str(ch.get("last_played_at", "")) if ch.get("last_played_at") != null else ""
 	_dates_label.text = "Created: %s" % created + ("\nLast Played: %s" % last_played.left(10) if not last_played.is_empty() else "")
 
-	_preview.show_character(str(ch.get("class_id", "warrior")), app)
+	_preview.play_class_selection(str(ch.get("class_id", "warrior")), app, true)
+	if not silent and _audio != null:
+		_audio.play_class_sfx(str(ch.get("class_id", "warrior")))
 	_enter_button.disabled = false
 	_delete_button.disabled = false
 	_create_button.disabled = _characters.size() >= _max_slots

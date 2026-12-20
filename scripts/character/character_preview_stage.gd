@@ -14,6 +14,14 @@ const TORCH_STAND := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/tor
 
 const IDLE_REST_YAW := deg_to_rad(14.0)
 
+const EFFECT_SCENES := {
+	"warrior": "res://scenes/characters/effects/warrior_selection_effect.tscn",
+	"mage": "res://scenes/characters/effects/mage_selection_effect.tscn",
+	"archer": "res://scenes/characters/effects/archer_selection_effect.tscn",
+	"thief": "res://scenes/characters/effects/thief_selection_effect.tscn",
+	"cleric": "res://scenes/characters/effects/cleric_selection_effect.tscn",
+}
+
 var _sub_viewport: SubViewport
 var _world: Node3D
 var _camera: Camera3D
@@ -27,6 +35,10 @@ var _rune_ring: MeshInstance3D
 var _crystal_pivot: Node3D
 var _torch_lights: Array[OmniLight3D] = []
 var _scene_cache: Dictionary = {}
+var _effect_anchor: Node3D
+var _active_effect: ClassSelectionEffect
+var _anim_return_token: int = 0
+var _effect_cache: Dictionary = {}
 var _dragging: bool = false
 var _last_drag_x: float = 0.0
 var _target_yaw: float = IDLE_REST_YAW
@@ -127,7 +139,105 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 
 
 func clear_character() -> void:
+	clear_effect()
 	_clear_model()
+
+
+func clear_effect() -> void:
+	_anim_return_token += 1
+	if _active_effect != null and is_instance_valid(_active_effect):
+		_active_effect.stop_effect()
+		_active_effect.queue_free()
+	_active_effect = null
+
+
+func play_class_selection(class_id: String, appearance: Dictionary, play_showcase: bool = true) -> void:
+	show_character(class_id, appearance)
+	_cam_pullback = -0.45
+	_target_yaw = IDLE_REST_YAW
+	if _character_pivot != null:
+		_character_pivot.rotation.y = IDLE_REST_YAW
+
+	clear_effect()
+	if not play_showcase:
+		return
+
+	var cdef := ClassCatalog.get_class_def(class_id)
+	var default_app: Dictionary = cdef.get("default_appearance", {})
+	var weapon_style := str(appearance.get("weapon_style", default_app.get("weapon_style", "")))
+	var anim_name := _resolve_selection_animation(class_id, weapon_style)
+
+	var anim_player := _current_model.get_node_or_null("AnimationPlayer") as AnimationPlayer if _current_model != null else null
+	if anim_player != null and not anim_name.is_empty() and anim_player.has_animation(anim_name):
+		var anim := anim_player.get_animation(anim_name)
+		var duration: float = 1.2
+		if anim != null:
+			anim.loop_mode = Animation.LOOP_NONE
+			duration = maxf(anim.length, 0.6)
+		anim_player.play(anim_name, 0.16)
+		_schedule_idle_return(duration)
+
+	_spawn_class_effect(class_id)
+
+
+func _resolve_selection_animation(class_id: String, weapon_style: String) -> String:
+	match class_id:
+		"warrior":
+			return "2H_Melee_Attack_Chop" if weapon_style == "greatsword" else "1H_Melee_Attack_Chop"
+		"mage":
+			return "Spellcast_Raise"
+		"archer":
+			return "1H_Ranged_Aiming" if weapon_style == "hand_crossbow" else "2H_Ranged_Aiming"
+		"thief":
+			return "Dualwield_Melee_Attack_Slice"
+		"cleric":
+			return "Spellcast_Long"
+		_:
+			return "Cheer"
+
+
+func _schedule_idle_return(delay_sec: float) -> void:
+	_anim_return_token += 1
+	var token := _anim_return_token
+	if not is_inside_tree():
+		return
+	var timer := get_tree().create_timer(delay_sec)
+	timer.timeout.connect(_on_idle_return_timeout.bind(token))
+
+
+func _on_idle_return_timeout(token: int) -> void:
+	if token != _anim_return_token:
+		return
+	if _current_model == null or not is_instance_valid(_current_model):
+		return
+	var anim_player := _current_model.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if anim_player != null and anim_player.has_animation("Idle"):
+		var idle_anim := anim_player.get_animation("Idle")
+		if idle_anim != null:
+			idle_anim.loop_mode = Animation.LOOP_LINEAR
+		anim_player.play("Idle", 0.25)
+
+
+func _spawn_class_effect(class_id: String) -> void:
+	if _effect_anchor == null:
+		return
+	var scene_path := str(EFFECT_SCENES.get(class_id, ""))
+	if scene_path.is_empty():
+		return
+	var scene: PackedScene = _effect_cache.get(scene_path, null) as PackedScene
+	if scene == null:
+		scene = load(scene_path) as PackedScene
+		if scene != null:
+			_effect_cache[scene_path] = scene
+	if scene == null:
+		push_warning("CharacterPreviewStage: failed to load effect scene " + scene_path)
+		return
+	var inst := scene.instantiate() as ClassSelectionEffect
+	if inst == null:
+		return
+	_effect_anchor.add_child(inst)
+	_active_effect = inst
+	inst.play_effect()
 
 
 func _clear_model() -> void:
@@ -349,6 +459,10 @@ func _build_stage() -> void:
 	_character_pivot.position = Vector3(0.0, 0.20, 0.0)
 	_character_pivot.rotation.y = _target_yaw
 	_world.add_child(_character_pivot)
+
+	_effect_anchor = Node3D.new()
+	_effect_anchor.position = Vector3(0.0, 0.20, 0.0)
+	_world.add_child(_effect_anchor)
 
 
 func _spawn_gltf(parent: Node3D, path: String, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> void:
