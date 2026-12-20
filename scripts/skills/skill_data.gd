@@ -1,0 +1,45 @@
+class_name SkillData
+extends Resource
+
+## Shared skill definition used by both the Character Selection Showcase
+## and the playable Class Trial Arena.
+
+@export var skill_id: String = ""
+@export var class_id: String = ""
+@export var skill_name: String = ""
+@export var description: String = ""
+@export var icon_path: String = ""
+@export var cooldown: float = 1.5
+@export var range_dist: float = 3.0
+@export var damage: int = 0
+@export var heal_amount: int = 0
+@export var buff_duration: float = 0.0
+@export var kind: String = "melee" # melee, aoe_melee, projectile, multi_projectile, target_aoe, nova, dash, buff, heal
+@export var animation_name: String = "Idle"
+@export var accent_color: Color = Color.WHITE
+@export var secondary_color: Color = Color.GOLD
+@export var sfx_id: String = "click"
+@export var speed: float = 18.0
+@export var radius: float = 2.0
+
+
+static func create_entry(cfg: Dictionary) -> SkillData:
+	var s := SkillData.new()
+	s.skill_id = str(cfg.get("skill_id", ""))
+	s.class_id = str(cfg.get("class_id", ""))
+	s.skill_name = str(cfg.get("skill_name", ""))
+	s.description = str(cfg.get("description", ""))
+	s.icon_path = str(cfg.get("icon_path", ""))
+	s.cooldown = float(cfg.get("cooldown", 1.5))
+	s.range_dist = float(cfg.get("range_dist", 3.0))
+	s.damage = int(cfg.get("damage", 0))
+	s.heal_amount = int(cfg.get("heal_amount", 0))
+	s.buff_duration = float(cfg.get("buff_duration", 0.0))
+	s.kind = str(cfg.get("kind", "melee"))
+	s.animation_name = str(cfg.get("animation_name", "Idle"))
+	s.accent_color = cfg.get("accent_color", Color.WHITE)
+	s.secondary_color = cfg.get("secondary_color", Color.GOLD)
+	s.sfx_id = str(cfg.get("sfx_id", "click"))
+	s.speed = float(cfg.get("speed", 18.0))
+	s.radius = float(cfg.get("radius", 2.0))
+	return s

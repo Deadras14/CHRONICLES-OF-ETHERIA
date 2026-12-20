@@ -7,6 +7,7 @@ const CREATION_SCENE_PATH := "res://scenes/characters/character_creation_screen.
 const SERVER_SELECT_SCENE_PATH := "res://scenes/ui/login/server_selection_screen.tscn"
 const LOGIN_SCENE_PATH := "res://scenes/ui/login/login_screen.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
+const TRIAL_ARENA_SCENE_PATH := "res://scenes/class_trial_arena/class_trial_arena.tscn"
 
 const CLASS_CRESTS := {
 	"warrior": {"code": "WAR", "color": Color(0.86, 0.62, 0.30, 1.0)},
@@ -28,6 +29,7 @@ var _equip_label: Label
 var _dates_label: Label
 var _status_banner: Dictionary = {}
 var _enter_button: Button
+var _try_class_button: Button
 var _create_button: Button
 var _delete_button: Button
 var _delete_modal: Control
@@ -36,6 +38,10 @@ var _audio_drawer: PanelContainer
 var _music_slider: HSlider
 var _sfx_slider: HSlider
 var _mute_check: CheckBox
+var _showcase_ctrl: ShowcaseController
+var _skill_vbox: VBoxContainer
+var _skill_feedback_lbl: Label
+var _skill_btn_map: Dictionary = {}
 
 var _characters: Array[Dictionary] = []
 var _max_slots: int = 6
@@ -48,6 +54,10 @@ var _audio: Node
 func _ready() -> void:
 	_gateway = get_node_or_null("/root/AuthGateway")
 	_audio = get_node_or_null("/root/AudioManager")
+	_showcase_ctrl = ShowcaseController.new()
+	add_child(_showcase_ctrl)
+	_showcase_ctrl.skill_triggered.connect(_on_showcase_skill_triggered)
+	_showcase_ctrl.cooldowns_updated.connect(_on_showcase_cooldowns_updated)
 	_build_ui()
 	_connect_gateway()
 	_sync_audio_controls()
@@ -252,9 +262,15 @@ func _build_ui() -> void:
 	right_panel.add_theme_stylebox_override("panel", _panel_style())
 	mid_hbox.add_child(right_panel)
 
+	var right_scroll := ScrollContainer.new()
+	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_panel.add_child(right_scroll)
+
 	var right_vbox := VBoxContainer.new()
-	right_vbox.add_theme_constant_override("separation", 8)
-	right_panel.add_child(right_vbox)
+	right_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vbox.add_theme_constant_override("separation", 6)
+	right_scroll.add_child(right_vbox)
 
 	_char_name_label = Label.new()
 	_char_name_label.text = "No Character Selected"
@@ -292,6 +308,21 @@ func _build_ui() -> void:
 	_equip_label.add_theme_font_size_override("font_size", 14)
 	_equip_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
 	right_vbox.add_child(_equip_label)
+
+	right_vbox.add_child(EtheriaAuthTheme.make_gold_divider("CLASS SKILLS"))
+
+	_skill_feedback_lbl = Label.new()
+	_skill_feedback_lbl.text = "Select a skill to preview"
+	_skill_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_skill_feedback_lbl.add_theme_font_override("font", f_body)
+	_skill_feedback_lbl.add_theme_font_size_override("font_size", 12)
+	_skill_feedback_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+	right_vbox.add_child(_skill_feedback_lbl)
+
+	_skill_vbox = VBoxContainer.new()
+	_skill_vbox.add_theme_constant_override("separation", 5)
+	right_vbox.add_child(_skill_vbox)
 
 	var right_spacer := Control.new()
 	right_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -331,6 +362,13 @@ func _build_ui() -> void:
 	var bot_spacer := Control.new()
 	bot_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot_row.add_child(bot_spacer)
+
+	_try_class_button = Button.new()
+	_try_class_button.text = "TRY CLASS"
+	EtheriaAuthTheme.style_secondary_button(_try_class_button)
+	_try_class_button.custom_minimum_size = Vector2(170, 50)
+	_try_class_button.pressed.connect(_on_try_class_pressed)
+	bot_row.add_child(_try_class_button)
 
 	_enter_button = Button.new()
 	_enter_button.text = "ENTER WORLD"
@@ -666,6 +704,7 @@ func _select_character(idx: int, silent: bool = false) -> void:
 		_dates_label.text = ""
 		_preview.clear_character()
 		_enter_button.disabled = true
+		_try_class_button.disabled = true
 		_delete_button.disabled = true
 		return
 
@@ -711,12 +750,88 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	var last_played := str(ch.get("last_played_at", "")) if ch.get("last_played_at") != null else ""
 	_dates_label.text = "Created: %s" % created + ("\nLast Played: %s" % last_played.left(10) if not last_played.is_empty() else "")
 
-	_preview.play_class_selection(str(ch.get("class_id", "warrior")), app, true)
+	var class_id := str(ch.get("class_id", "warrior"))
+	_preview.play_class_selection(class_id, app, true)
 	if not silent and _audio != null:
-		_audio.play_class_sfx(str(ch.get("class_id", "warrior")))
+		_audio.play_class_sfx(class_id)
+	_populate_skill_showcase(class_id)
 	_enter_button.disabled = false
+	_try_class_button.disabled = false
 	_delete_button.disabled = false
 	_create_button.disabled = _characters.size() >= _max_slots
+
+
+func _populate_skill_showcase(class_id: String) -> void:
+	if _skill_vbox == null or _showcase_ctrl == null:
+		return
+	for child in _skill_vbox.get_children():
+		child.queue_free()
+	_skill_btn_map.clear()
+
+	var skills := _showcase_ctrl.configure_for_class(class_id)
+	var f_body := EtheriaAuthTheme.font_body()
+	var f_title := EtheriaAuthTheme.font_title()
+	for s in skills:
+		var btn := Button.new()
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.tooltip_text = "%s (CD: %.1fs)\n%s" % [s.skill_name, s.cooldown, s.description]
+		EtheriaAuthTheme.style_secondary_button(btn)
+		if ResourceLoader.exists(s.icon_path):
+			btn.icon = load(s.icon_path) as Texture2D
+			btn.expand_icon = true
+		if f_title != null:
+			btn.add_theme_font_override("font", f_body if f_body != null else f_title)
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.text = "%s  —  Ready" % s.skill_name
+		var sid := s.skill_id
+		btn.pressed.connect(func() -> void:
+			_showcase_ctrl.trigger_manual_skill(sid)
+		)
+		_skill_vbox.add_child(btn)
+		_skill_btn_map[sid] = {"button": btn, "skill": s}
+
+	if _skill_feedback_lbl != null:
+		_skill_feedback_lbl.text = "Click a skill or watch the live showcase"
+
+
+func _on_showcase_skill_triggered(skill: SkillData, is_auto: bool) -> void:
+	if skill == null:
+		return
+	_preview.play_skill_showcase(skill)
+	if not is_auto and _audio != null:
+		_audio.play_sfx(skill.sfx_id)
+	if _skill_feedback_lbl != null:
+		var tag := "[Auto Demo]" if is_auto else "[Skill]"
+		_skill_feedback_lbl.text = "%s %s — %s" % [tag, skill.skill_name, skill.description]
+
+
+func _on_showcase_cooldowns_updated(remaining: Dictionary, _totals: Dictionary) -> void:
+	for sid in _skill_btn_map.keys():
+		var entry: Dictionary = _skill_btn_map[sid]
+		var btn := entry.get("button") as Button
+		var skill := entry.get("skill") as SkillData
+		if btn == null or skill == null:
+			continue
+		var rem := float(remaining.get(sid, 0.0))
+		if rem > 0.05:
+			btn.disabled = true
+			btn.text = "%s  (%.1fs)" % [skill.skill_name, rem]
+		else:
+			btn.disabled = false
+			btn.text = "%s  —  Ready" % skill.skill_name
+
+
+func _on_try_class_pressed() -> void:
+	if _busy or _selected_index < 0 or _selected_index >= _characters.size():
+		return
+	_play_sfx("enter_world")
+	var ch := _characters[_selected_index].duplicate(true)
+	if _gateway != null:
+		_gateway.selected_character = ch
+	if _showcase_ctrl != null:
+		_showcase_ctrl.set_paused(true)
+	_transition_to(TRIAL_ARENA_SCENE_PATH)
 
 
 func _on_create_pressed() -> void:
@@ -814,6 +929,8 @@ func _set_busy(busy: bool) -> void:
 	_busy = busy
 	if _enter_button != null:
 		_enter_button.disabled = busy or _selected_index < 0
+	if _try_class_button != null:
+		_try_class_button.disabled = busy or _selected_index < 0
 	if _delete_button != null:
 		_delete_button.disabled = busy or _selected_index < 0
 	if _create_button != null:
