@@ -309,16 +309,19 @@ func list_characters() -> Error:
 	return err
 
 
-func create_character(char_name: String, class_id: String, appearance: Dictionary, region_id: String = "ph-mnl") -> Error:
+func create_character(char_name: String, class_id: String, appearance: Dictionary, region_id: String = "ph-mnl", slot_index: int = 0) -> Error:
 	if session_token.is_empty():
 		character_created.emit(false, {}, "Not authenticated.")
 		return ERR_UNAUTHORIZED
-	var payload := JSON.stringify({
+	var body := {
 		"name": char_name.strip_edges(),
 		"class_id": class_id,
 		"appearance": appearance,
 		"current_region": region_id,
-	})
+	}
+	if slot_index > 0:
+		body["slot_index"] = slot_index
+	var payload := JSON.stringify(body)
 	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
 	http.request_completed.connect(_on_create_character_completed.bind(http))
 	var headers := PackedStringArray([

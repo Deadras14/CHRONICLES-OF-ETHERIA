@@ -158,6 +158,25 @@ static func get_model_path(variant_id: String) -> String:
 	return str(MODEL_PATHS.get(variant_id, MODEL_PATHS["knight"]))
 
 
+static func has_dedicated_female_model(_class_id: String) -> bool:
+	## KayKit Adventurers 1.0 contains stylized unisex rigs only (no separate female anatomical GLBs).
+	return false
+
+
+static func get_preferred_variant_for_gender(class_id: String, gender: String) -> String:
+	var cid := class_id.strip_edges().to_lower()
+	var is_fem := gender.strip_edges().to_lower() == "female"
+	match cid:
+		"warrior":
+			return "barbarian" if is_fem else "knight"
+		"archer":
+			return "rogue" if is_fem else "rogue_hooded"
+		"thief":
+			return "rogue_hooded" if is_fem else "rogue"
+		_:
+			return str(get_class_def(cid).get("default_appearance", {}).get("model_variant", "mage"))
+
+
 static func get_tint_color(tint_id: String) -> Color:
 	var entry: Dictionary = OUTFIT_TINTS.get(tint_id, OUTFIT_TINTS["default"])
 	return entry.get("color", Color.WHITE) as Color

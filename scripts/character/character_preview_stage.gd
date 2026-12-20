@@ -35,6 +35,7 @@ var _character_pivot: Node3D
 var _current_model: Node3D
 var _current_class_id: String = "warrior"
 var _current_variant: String = ""
+var _current_gender: String = "male"
 var _rune_ring: MeshInstance3D
 var _crystal_pivot: Node3D
 var _torch_lights: Array[OmniLight3D] = []
@@ -163,10 +164,11 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 	_current_class_id = class_id.to_lower()
 	var cdef := ClassCatalog.get_class_def(class_id)
 	var default_app: Dictionary = cdef.get("default_appearance", {})
+	var gender := str(appearance.get("appearance_type", "male")).to_lower()
 	var variant := str(appearance.get("model_variant", default_app.get("model_variant", "knight")))
 	var model_path := ClassCatalog.get_model_path(variant)
 
-	if _current_model == null or _current_variant != variant:
+	if _current_model == null or _current_variant != variant or _current_gender != gender:
 		_clear_model()
 		_cam_pullback = 0.35
 		_zoom_offset = 0.0
@@ -185,6 +187,7 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 		_character_pivot.add_child(inst)
 		_current_model = inst
 		_current_variant = variant
+		_current_gender = gender
 		var anim_player := _current_model.get_node_or_null("AnimationPlayer") as AnimationPlayer
 		if anim_player != null and anim_player.has_animation("Idle"):
 			var anim := anim_player.get_animation("Idle")

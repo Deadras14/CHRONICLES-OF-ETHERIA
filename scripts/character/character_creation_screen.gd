@@ -291,6 +291,7 @@ func _select_class(idx: int) -> void:
 	var cdef := _classes[_selected_class_idx]
 	_appearance = (cdef["default_appearance"] as Dictionary).duplicate(true)
 	_appearance["appearance_type"] = _selected_gender
+	_appearance["model_variant"] = ClassCatalog.get_preferred_variant_for_gender(str(cdef["id"]), _selected_gender)
 
 	for i in _class_buttons.size():
 		if i == _selected_class_idx:
@@ -358,6 +359,17 @@ func set_appearance_type(gender: String) -> void:
 		return
 	_selected_gender = g
 	_refresh_gender_buttons()
+	if not _classes.is_empty():
+		var cdef := _classes[_selected_class_idx]
+		var pref_var := ClassCatalog.get_preferred_variant_for_gender(str(cdef["id"]), _selected_gender)
+		for i in _variant_option.item_count:
+			if str(_variant_option.get_item_metadata(i)) == pref_var:
+				_variant_option.select(i)
+				break
+		if g == "female" and not ClassCatalog.has_dedicated_female_model(str(cdef["id"])):
+			_class_note_label.text = str(cdef["asset_note"]) + " (Dedicated female GLB missing in pack — using compatible KayKit variant.)"
+		else:
+			_class_note_label.text = str(cdef["asset_note"])
 	_sync_appearance_from_controls()
 
 
@@ -407,13 +419,16 @@ func _on_create_pressed() -> void:
 	var cdef := _classes[_selected_class_idx]
 	var reg: Dictionary = _gateway.get("selected_region") if _gateway.get("selected_region") is Dictionary else {}
 	var region_id := str(reg.get("id", "ph-mnl"))
+	var target_slot := int(_gateway.get_meta("pending_create_slot", 0))
 	_set_busy(true)
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Forging character...", "info")
-	_gateway.create_character(cname, str(cdef["id"]), _appearance, region_id)
+	_gateway.create_character(cname, str(cdef["id"]), _appearance, region_id, target_slot)
 
 
 func _on_character_created(success: bool, _ch: Dictionary, err: String) -> void:
 	_set_busy(false)
+	if _gateway != null and _gateway.has_meta("pending_create_slot"):
+		_gateway.remove_meta("pending_create_slot")
 	if not success:
 		EtheriaAuthTheme.set_status_banner(_status_banner, err, "error")
 		return

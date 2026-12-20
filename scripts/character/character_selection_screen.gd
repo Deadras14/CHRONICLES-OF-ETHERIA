@@ -51,6 +51,7 @@ var _skill_btn_map: Dictionary = {}
 var _skill_tooltip: SkillTooltipPanel
 
 var _characters: Array[Dictionary] = []
+var _slot_map: Dictionary = {} # slot_index (1.._max_slots) -> character Dictionary
 var _max_slots: int = 6
 var _selected_index: int = -1
 var _busy: bool = false
@@ -609,16 +610,29 @@ func _on_characters_listed(success: bool, chars: Array, max_slots: int, err: Str
 		EtheriaAuthTheme.set_status_banner(_status_banner, err, "error")
 		return
 	_characters.clear()
+	_slot_map.clear()
+	var fallback_slot := 1
 	for c in chars:
 		if c is Dictionary:
-			_characters.append(c as Dictionary)
+			var ch_d := c as Dictionary
+			var s_idx := int(ch_d.get("slot_index", 0))
+			if s_idx < 1 or s_idx > _max_slots or _slot_map.has(s_idx):
+				while _slot_map.has(fallback_slot) and fallback_slot <= _max_slots:
+					fallback_slot += 1
+				s_idx = fallback_slot
+			ch_d["slot_index"] = s_idx
+			_slot_map[s_idx] = ch_d
+			_characters.append(ch_d)
 	_render_roster()
 	if _characters.is_empty():
 		_select_character(-1)
 		_reveal_lobby_ui()
 		EtheriaAuthTheme.set_status_banner(_status_banner, "No characters yet. Click CREATE CHARACTER to forge your first hero.", "info")
 	else:
-		(_status_banner["panel"] as PanelContainer).visible = false
+		if _characters.size() >= _max_slots:
+			EtheriaAuthTheme.set_status_banner(_status_banner, "All character slots are occupied. Delete a character to free a slot.", "warn")
+		else:
+			(_status_banner["panel"] as PanelContainer).visible = false
 		var target_idx := _resolve_initial_character_index()
 		_select_character(target_idx, true)
 		_reveal_lobby_ui()
@@ -651,23 +665,26 @@ func _render_roster() -> void:
 	var f_body := EtheriaAuthTheme.font_body()
 
 	for i in _max_slots:
+		var slot_num := i + 1
 		var panel := PanelContainer.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var has_char := i < _characters.size()
+		var has_char := _slot_map.has(slot_num)
 		if has_char:
+			var ch_ref: Dictionary = _slot_map[slot_num]
+			var char_arr_idx := _characters.find(ch_ref)
 			panel.gui_input.connect(func(ev: InputEvent) -> void:
 				if ev is InputEventMouseButton:
 					var mb := ev as InputEventMouseButton
 					if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-						_select_character(i)
+						_select_character(char_arr_idx)
 			)
 		else:
 			panel.gui_input.connect(func(ev: InputEvent) -> void:
 				if ev is InputEventMouseButton:
 					var mb := ev as InputEventMouseButton
 					if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-						_on_create_pressed()
+						_on_create_pressed(slot_num)
 			)
 		_roster_vbox.add_child(panel)
 		_slot_buttons.append(panel)
@@ -678,7 +695,7 @@ func _render_roster() -> void:
 		panel.add_child(hbox)
 
 		if has_char:
-			var ch := _characters[i]
+			var ch: Dictionary = _slot_map[slot_num]
 			var cid := str(ch.get("class_id", "warrior")).to_lower()
 			var crest: Dictionary = CLASS_CRESTS.get(cid, CLASS_CRESTS["warrior"])
 			var badge := PanelContainer.new()
@@ -725,7 +742,7 @@ func _render_roster() -> void:
 			vbox.add_child(sub_lbl)
 		else:
 			var empty_lbl := Label.new()
-			empty_lbl.text = "+  Empty Slot %d  (Create)" % (i + 1)
+			empty_lbl.text = "+  Slot %d — Empty (CREATE CHARACTER)" % slot_num
 			if f_body != null:
 				empty_lbl.add_theme_font_override("font", f_body)
 			empty_lbl.add_theme_font_size_override("font_size", 13)
@@ -737,8 +754,9 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	if not silent and idx >= 0 and idx != _selected_index:
 		_play_sfx("select")
 	_selected_index = idx
+	var sel_slot := int(_characters[_selected_index].get("slot_index", -1)) if (_selected_index >= 0 and _selected_index < _characters.size()) else -1
 	for i in _slot_buttons.size():
-		var is_sel := i == _selected_index and i < _characters.size()
+		var is_sel := (i + 1) == sel_slot
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.09, 0.14, 0.26, 0.94) if is_sel else Color(0.032, 0.045, 0.095, 0.78)
 		sb.border_color = EtheriaAuthTheme.COL_GOLD if is_sel else Color(0.36, 0.44, 0.62, 0.30)
@@ -894,13 +912,23 @@ func _on_try_class_pressed() -> void:
 	_transition_to(TRIAL_ARENA_SCENE_PATH)
 
 
-func _on_create_pressed() -> void:
+func _find_first_empty_slot() -> int:
+	for s in range(1, _max_slots + 1):
+		if not _slot_map.has(s):
+			return s
+	return 0
+
+
+func _on_create_pressed(requested_slot: int = 0) -> void:
 	if _busy:
 		return
 	_play_sfx("click")
-	if _characters.size() >= _max_slots:
-		EtheriaAuthTheme.set_status_banner(_status_banner, "Maximum %d characters reached." % _max_slots, "warn")
+	var target_slot := requested_slot if requested_slot > 0 else _find_first_empty_slot()
+	if target_slot <= 0 or _slot_map.has(target_slot):
+		EtheriaAuthTheme.set_status_banner(_status_banner, "All character slots are occupied.", "warn")
 		return
+	if _gateway != null:
+		_gateway.set_meta("pending_create_slot", target_slot)
 	_transition_to(CREATION_SCENE_PATH)
 
 

@@ -19,6 +19,7 @@ const MaxJSONBodyBytes = 16 * 1024
 type CharacterRecord struct {
 	ID            int            `json:"id"`
 	AccountID     int            `json:"account_id"`
+	SlotIndex     int            `json:"slot_index"`
 	Name          string         `json:"name"`
 	ClassID       string         `json:"class_id"`
 	ClassName     string         `json:"class_name"`
@@ -33,6 +34,7 @@ type CharacterRecord struct {
 }
 
 type CreateCharacterRequest struct {
+	SlotIndex     int         `json:"slot_index"`
 	Name          string      `json:"name"`
 	ClassID       string      `json:"class_id"`
 	Appearance    *Appearance `json:"appearance"`
@@ -131,10 +133,10 @@ func (s *Service) itemHandler(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) listCharacters(w http.ResponseWriter, r *http.Request, accountID int) {
 	rows, err := s.DB.QueryContext(r.Context(),
-		`SELECT id, account_id, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
+		`SELECT id, account_id, slot_index, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
 		 FROM characters
 		 WHERE account_id = $1 AND deleted_at IS NULL
-		 ORDER BY created_at ASC, id ASC`,
+		 ORDER BY slot_index ASC, created_at ASC, id ASC`,
 		accountID,
 	)
 	if err != nil {
@@ -200,14 +202,46 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	}
 	defer tx.Rollback()
 
-	var count int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM characters WHERE account_id = $1 AND deleted_at IS NULL`, accountID).Scan(&count); err != nil {
+	// Lock active slots for this account in a transaction to prevent race conditions
+	slotRows, err := tx.QueryContext(ctx,
+		`SELECT slot_index FROM characters WHERE account_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+		accountID,
+	)
+	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "could not create character")
 		return
 	}
-	if count >= MaxCharactersPerAcct {
-		writeJSONError(w, http.StatusConflict, "maximum character slots reached")
+	occupied := map[int]bool{}
+	for slotRows.Next() {
+		var si int
+		if slotRows.Scan(&si) == nil {
+			occupied[si] = true
+		}
+	}
+	slotRows.Close()
+
+	if len(occupied) >= MaxCharactersPerAcct {
+		writeJSONError(w, http.StatusConflict, "All character slots are occupied.")
 		return
+	}
+
+	chosenSlot := req.SlotIndex
+	if chosenSlot != 0 {
+		if chosenSlot < 1 || chosenSlot > MaxCharactersPerAcct {
+			writeJSONError(w, http.StatusBadRequest, "invalid character slot index")
+			return
+		}
+		if occupied[chosenSlot] {
+			writeJSONError(w, http.StatusConflict, "selected character slot is already occupied")
+			return
+		}
+	} else {
+		for idx := 1; idx <= MaxCharactersPerAcct; idx++ {
+			if !occupied[idx] {
+				chosenSlot = idx
+				break
+			}
+		}
 	}
 
 	var charID int
@@ -215,15 +249,19 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	var exp int64
 	var createdAt time.Time
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO characters (account_id, name, normalized_name, class_id, appearance, current_region, level, experience, last_map_id, world_x, world_y, world_z, world_yaw)
-		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, 1, 0, 'asteria', 0.0, 0.25, 11.0, 0.0)
+		`INSERT INTO characters (account_id, slot_index, name, normalized_name, class_id, appearance_type, appearance, current_region, level, experience, last_map_id, world_x, world_y, world_z, world_yaw)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, 1, 0, 'asteria', 0.0, 0.25, 11.0, 0.0)
 		 RETURNING id, level, experience, created_at`,
-		accountID, name, normName, classID, string(appJSON), region,
+		accountID, chosenSlot, name, normName, classID, app.AppearanceType, string(appJSON), region,
 	).Scan(&charID, &level, &exp, &createdAt)
 	if err != nil {
 		var pqErr *pq.Error
 		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
-			writeJSONError(w, http.StatusConflict, "character name already exists")
+			if strings.Contains(pqErr.Constraint, "slot") {
+				writeJSONError(w, http.StatusConflict, "selected character slot is already occupied")
+			} else {
+				writeJSONError(w, http.StatusConflict, "character name already exists")
+			}
 			return
 		}
 		writeJSONError(w, http.StatusInternalServerError, "could not create character")
@@ -245,6 +283,7 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	rec := CharacterRecord{
 		ID:            charID,
 		AccountID:     accountID,
+		SlotIndex:     chosenSlot,
 		Name:          name,
 		ClassID:       classID,
 		ClassName:     cdef.Name,
@@ -264,7 +303,7 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 
 func (s *Service) getCharacter(w http.ResponseWriter, r *http.Request, accountID, charID int) {
 	row := s.DB.QueryRowContext(r.Context(),
-		`SELECT id, account_id, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
+		`SELECT id, account_id, slot_index, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
 		 FROM characters
 		 WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL`,
 		charID, accountID,
@@ -406,7 +445,7 @@ func scanCharacter(s scanner) (CharacterRecord, error) {
 	var createdAt time.Time
 	var lastPlayed sql.NullTime
 	if err := s.Scan(
-		&rec.ID, &rec.AccountID, &rec.Name, &rec.ClassID,
+		&rec.ID, &rec.AccountID, &rec.SlotIndex, &rec.Name, &rec.ClassID,
 		&rec.Level, &rec.Experience, &appBytes, &rec.CurrentRegion,
 		&createdAt, &lastPlayed,
 	); err != nil {
