@@ -95,6 +95,8 @@ var _admin_panel: AdminPanel
 var _admin_mgr: AdminToolsManager
 var _expansion_panel: ProgressionExpansionPanel
 var _competitive_panel: CompetitivePanel
+var _raid_mgr: RaidInstanceManager
+var _raid_hud: RaidHud
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -879,6 +881,7 @@ func _build_ui() -> void:
 			{"label": "Jobs & Pets", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("jobs")},
 			{"label": "Daily & Shop", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("daily")},
 			{"label": "Arena & Guild 5v5", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("arena")},
+			{"label": "World Boss & Raid", "fn": func() -> void: close_nav_menu(); if _raid_hud != null: _raid_hud.open_lobby()},
 			{"label": "Mail & Redeem", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("mail")},
 			{"label": "Skills (V)", "fn": func() -> void: close_nav_menu(); toggle_skill_book()},
 		]},
@@ -1137,6 +1140,12 @@ func _build_ui() -> void:
 
 	_competitive_panel = CompetitivePanel.new()
 	root.add_child(_competitive_panel)
+	_raid_mgr = RaidInstanceManager.new()
+	_raid_mgr.name = "RaidInstanceManager"
+	add_child(_raid_mgr)
+	_raid_hud = RaidHud.new()
+	root.add_child(_raid_hud)
+	_raid_hud.bind_manager(_raid_mgr, 1, "Adventurer", "Warrior")
 
 	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
 	_monster_target_box = PanelContainer.new()
@@ -1266,6 +1275,14 @@ func get_expansion_panel() -> ProgressionExpansionPanel:
 
 func get_competitive_panel() -> CompetitivePanel:
 	return _competitive_panel
+
+
+func get_raid_hud() -> RaidHud:
+	return _raid_hud
+
+
+func get_raid_manager() -> RaidInstanceManager:
+	return _raid_mgr
 
 
 func bind_quest_navigator(nav: QuestAutoNavigator) -> void:
