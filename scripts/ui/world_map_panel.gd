@@ -72,9 +72,26 @@ var _marker_nodes: Array[Dictionary] = [] # {btn: Button, cat: String, pos: Vect
 var _discovered_landmarks: Dictionary = {}
 var _explored_points: Array[Vector3] = []
 
+const WORLD_MIN_X := -55.0
+const WORLD_MAX_X := 55.0
+const WORLD_MIN_Z := -55.0
+const WORLD_MAX_Z := 45.0
+const MAP_W := 520.0
+const MAP_H := 410.0
+const MIN_ZOOM := 0.75
+const MAX_ZOOM := 3.0
+
 var _zoom: float = 1.0
 var _pan: Vector2 = Vector2.ZERO
 var _dragging: bool = false
+var _drag_start_pos: Vector2 = Vector2.ZERO
+var _drag_moved: bool = false
+var _zoom_lbl: Label
+var _cancel_nav_btn: Button
+var _show_path: bool = true
+var _keep_open_on_click: bool = false
+var _touch_points: Dictionary = {}
+var _prev_pinch_dist: float = 0.0
 var _filters: Dictionary = {"player": true, "npc": true, "activity": true, "discovery": true}
 
 
@@ -115,7 +132,7 @@ func _on_nav_path_updated(points: PackedVector3Array, _dest_pos: Vector3) -> voi
 		return
 	for pt in points:
 		_nav_route_line.add_point(_world_to_map(pt))
-	_nav_route_line.visible = true
+	_nav_route_line.visible = _show_path
 
 
 func _ready() -> void:
@@ -198,9 +215,25 @@ func _build_ui() -> void:
 		)
 		bar.add_child(cb)
 
+	var path_cb := CheckBox.new()
+	path_cb.text = "Path"
+	path_cb.button_pressed = true
+	path_cb.toggled.connect(func(on: bool) -> void:
+		_show_path = on
+		if _nav_route_line != null:
+			_nav_route_line.visible = on and _nav != null and _nav.get_state() == QuestAutoNavigator.NavState.NAVIGATING
+	)
+	bar.add_child(path_cb)
+
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(sp)
+
+	_zoom_lbl = Label.new()
+	_zoom_lbl.text = "1.00x"
+	_zoom_lbl.add_theme_font_size_override("font_size", 12)
+	_zoom_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	bar.add_child(_zoom_lbl)
 
 	for zdef in [
 		{"label": "ZOOM +", "fn": func() -> void: set_zoom(_zoom + 0.25)},
@@ -209,10 +242,21 @@ func _build_ui() -> void:
 	]:
 		var zb := Button.new()
 		zb.text = str(zdef["label"])
-		zb.custom_minimum_size = Vector2(78, 28)
+		zb.custom_minimum_size = Vector2(74, 28)
 		EtheriaAuthTheme.style_secondary_button(zb)
 		zb.pressed.connect(zdef["fn"])
 		bar.add_child(zb)
+
+	_cancel_nav_btn = Button.new()
+	_cancel_nav_btn.text = "STOP NAV"
+	_cancel_nav_btn.custom_minimum_size = Vector2(82, 28)
+	EtheriaAuthTheme.style_secondary_button(_cancel_nav_btn)
+	_cancel_nav_btn.pressed.connect(func() -> void:
+		if _nav != null:
+			_nav.cancel_navigation("Cancelled from World Map")
+		refresh_markers()
+	)
+	bar.add_child(_cancel_nav_btn)
 
 	vbox.add_child(EtheriaAuthTheme.make_gold_divider())
 
@@ -507,19 +551,115 @@ func _on_map_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_dragging = mb.pressed
+			if mb.pressed:
+				_dragging = true
+				_drag_start_pos = mb.position
+				_drag_moved = false
+			else:
+				var was_click := _dragging and not _drag_moved
+				_dragging = false
+				if was_click:
+					_handle_map_click(mb.position)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			set_zoom(_zoom + 0.15)
+			set_zoom_at(_zoom + 0.20, mb.position)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			set_zoom(_zoom - 0.15)
+			set_zoom_at(_zoom - 0.20, mb.position)
 	elif event is InputEventMouseMotion and _dragging:
-		_pan += (event as InputEventMouseMotion).relative
-		_apply_transform()
+		var mm := event as InputEventMouseMotion
+		if mm.position.distance_to(_drag_start_pos) > 6.0:
+			_drag_moved = true
+		if _drag_moved:
+			_pan += mm.relative
+			_apply_transform()
+	elif event is InputEventMagnifyGesture:
+		var mg := event as InputEventMagnifyGesture
+		set_zoom_at(_zoom * mg.factor, mg.position)
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_touch_points[st.index] = st.position
+			if _touch_points.size() == 2:
+				var pts := _touch_points.values()
+				_prev_pinch_dist = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+		else:
+			_touch_points.erase(st.index)
+			_prev_pinch_dist = 0.0
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		_touch_points[sd.index] = sd.position
+		if _touch_points.size() == 2:
+			var pts := _touch_points.values()
+			var d := (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+			var mid := ((pts[0] as Vector2) + (pts[1] as Vector2)) * 0.5
+			if _prev_pinch_dist > 10.0 and d > 10.0:
+				set_zoom_at(_zoom * (d / _prev_pinch_dist), mid)
+			_prev_pinch_dist = d
+
+
+func screen_to_map_local(vp_pos: Vector2) -> Vector2:
+	var pivot := Vector2(MAP_W * 0.5, MAP_H * 0.5)
+	return pivot + (vp_pos - _pan - pivot) / maxf(_zoom, 0.01)
+
+
+func map_local_to_world(map_local: Vector2) -> Vector3:
+	var nx := map_local.x / MAP_W
+	var nz := map_local.y / MAP_H
+	var wx := WORLD_MIN_X + nx * (WORLD_MAX_X - WORLD_MIN_X)
+	var wz := WORLD_MIN_Z + nz * (WORLD_MAX_Z - WORLD_MIN_Z)
+	return Vector3(wx, 0.0, wz)
+
+
+func screen_to_world(vp_pos: Vector2) -> Vector3:
+	return map_local_to_world(screen_to_map_local(vp_pos))
+
+
+func _handle_map_click(vp_pos: Vector2) -> void:
+	var map_pt := screen_to_map_local(vp_pos)
+	if map_pt.x < 0.0 or map_pt.x > MAP_W or map_pt.y < 0.0 or map_pt.y > MAP_H:
+		if _tooltip_lbl != null:
+			_tooltip_lbl.text = "Destination outside map boundaries."
+		return
+	var wpos := map_local_to_world(map_pt)
+	if absf(wpos.x) > 55.0 or wpos.z < WORLD_MIN_Z or wpos.z > WORLD_MAX_Z:
+		if _tooltip_lbl != null:
+			_tooltip_lbl.text = "Destination unreachable (outside playable bounds)."
+		return
+	# Snap to nearest navigable point if NavigationServer3D map is active
+	if _player != null and is_instance_valid(_player) and _player.is_inside_tree():
+		var nav_map := _player.get_world_3d().navigation_map
+		if NavigationServer3D.map_get_iteration_id(nav_map) > 0:
+			var closest := NavigationServer3D.map_get_closest_point(nav_map, wpos)
+			if Vector2(closest.x - wpos.x, closest.z - wpos.z).length() > 14.0:
+				if _tooltip_lbl != null:
+					_tooltip_lbl.text = "Destination unreachable."
+				return
+			wpos = Vector3(closest.x, 0.0, closest.z)
+	var lbl := "Map Waypoint (%.0f, %.0f)" % [wpos.x, wpos.z]
+	_show_marker_info(lbl, wpos)
+	navigate_requested.emit(wpos, lbl)
+	if not _keep_open_on_click:
+		visible = false
 
 
 func set_zoom(z: float) -> void:
-	_zoom = clampf(z, 0.65, 2.4)
+	var center := _viewport_clip.size * 0.5 if _viewport_clip != null else Vector2(MAP_W * 0.5, MAP_H * 0.5)
+	set_zoom_at(z, center)
+
+
+func set_zoom_at(z: float, vp_focus: Vector2) -> void:
+	var pivot := Vector2(MAP_W * 0.5, MAP_H * 0.5)
+	var before := screen_to_map_local(vp_focus)
+	_zoom = clampf(z, MIN_ZOOM, MAX_ZOOM)
+	_pan = vp_focus - pivot - (before - pivot) * _zoom
 	_apply_transform()
+
+
+func _clamp_pan() -> void:
+	var vp_sz := _viewport_clip.size if _viewport_clip != null and _viewport_clip.size.x > 10.0 else Vector2(MAP_W, MAP_H)
+	var max_x := maxf((MAP_W * _zoom - vp_sz.x) * 0.5 + 80.0, 80.0)
+	var max_y := maxf((MAP_H * _zoom - vp_sz.y) * 0.5 + 80.0, 80.0)
+	_pan.x = clampf(_pan.x, -max_x, max_x)
+	_pan.y = clampf(_pan.y, -max_y, max_y)
 
 
 func get_zoom() -> float:
@@ -539,9 +679,12 @@ func reset_view() -> void:
 func _apply_transform() -> void:
 	if _map_content == null:
 		return
-	_map_content.pivot_offset = _map_content.size * 0.5
+	_clamp_pan()
+	_map_content.pivot_offset = Vector2(MAP_W * 0.5, MAP_H * 0.5)
 	_map_content.scale = Vector2(_zoom, _zoom)
 	_map_content.position = _pan
+	if _zoom_lbl != null:
+		_zoom_lbl.text = "%.2fx" % _zoom
 
 
 func _apply_filters() -> void:
@@ -637,6 +780,6 @@ func get_discovered_landmark_count() -> int:
 
 
 func _world_to_map(pos: Vector3) -> Vector2:
-	var nx := clampf((pos.x + 55.0) / 110.0, 0.04, 0.96)
-	var nz := clampf((pos.z + 55.0) / 100.0, 0.04, 0.96)
-	return Vector2(nx * 520.0, nz * 410.0)
+	var nx := clampf((pos.x - WORLD_MIN_X) / (WORLD_MAX_X - WORLD_MIN_X), 0.0, 1.0)
+	var nz := clampf((pos.z - WORLD_MIN_Z) / (WORLD_MAX_Z - WORLD_MIN_Z), 0.0, 1.0)
+	return Vector2(nx * MAP_W, nz * MAP_H)

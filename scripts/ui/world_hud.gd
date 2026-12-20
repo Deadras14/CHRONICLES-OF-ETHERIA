@@ -737,15 +737,19 @@ func _build_ui() -> void:
 	map_bg.color = Color(0.05, 0.08, 0.14, 0.98)
 	map_bg.custom_minimum_size = Vector2(136, 136)
 	map_bg.clip_contents = true
+	map_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_bg.gui_input.connect(_on_minimap_gui_input)
 	map_bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	loc_box.add_child(map_bg)
 
 	_minimap_canvas = Control.new()
+	_minimap_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var c_sz := 256.0 * _minimap_zoom
 	_minimap_canvas.size = Vector2(c_sz, c_sz)
 	map_bg.add_child(_minimap_canvas)
 
 	var mm_art := TextureRect.new()
+	mm_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mm_art.texture = WorldMapArtGenerator.get_asteria_map_texture()
 	mm_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mm_art.stretch_mode = TextureRect.STRETCH_SCALE
@@ -764,6 +768,7 @@ func _build_ui() -> void:
 		var tex_p := str(mi_def["tex"])
 		if ResourceLoader.exists(tex_p):
 			var ic := TextureRect.new()
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ic.texture = load(tex_p) as Texture2D
 			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -787,6 +792,7 @@ func _build_ui() -> void:
 
 	if ResourceLoader.exists(MINIMAP_ARROW_TEX):
 		var arrow := TextureRect.new()
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		arrow.texture = load(MINIMAP_ARROW_TEX) as Texture2D
 		arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -794,6 +800,7 @@ func _build_ui() -> void:
 		_minimap_dot = arrow
 	else:
 		var fallback_dot := ColorRect.new()
+		fallback_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fallback_dot.color = Color(0.32, 0.92, 1.0, 1.0)
 		fallback_dot.size = Vector2(10, 10)
 		_minimap_dot = fallback_dot
@@ -802,6 +809,7 @@ func _build_ui() -> void:
 
 	if ResourceLoader.exists(MINIMAP_FRAME_TEX):
 		var mm_frame := NinePatchRect.new()
+		mm_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mm_frame.texture = load(MINIMAP_FRAME_TEX) as Texture2D
 		mm_frame.patch_margin_left = 12
 		mm_frame.patch_margin_top = 12
@@ -1274,6 +1282,41 @@ func bind_quest_navigator(nav: QuestAutoNavigator) -> void:
 	_refresh_nav_hud()
 
 
+func _on_minimap_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_minimap_zoom = clampf(_minimap_zoom + 0.15, 0.85, 2.5)
+			get_viewport().set_input_as_handled()
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_minimap_zoom = clampf(_minimap_zoom - 0.15, 0.85, 2.5)
+			get_viewport().set_input_as_handled()
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if _minimap_canvas == null or _quest_nav == null:
+				return
+			var c_size := maxf(1.0, _minimap_canvas.size.x)
+			var canvas_pos: Vector2 = mb.position - _minimap_canvas.position
+			var wx := (canvas_pos.x / c_size) * 112.0 - 56.0
+			var wz := (canvas_pos.y / c_size) * 112.0 - 56.0
+			if wx < -55.0 or wx > 55.0 or wz < -55.0 or wz > 45.0:
+				if _status_label != null:
+					_status_label.text = "Destination unreachable."
+				return
+			var world_pos := Vector3(wx, 0.0, wz)
+			if _player != null and is_instance_valid(_player) and _player.get_world_3d() != null:
+				var nav_map := _player.get_world_3d().navigation_map
+				if nav_map.is_valid():
+					var snapped := NavigationServer3D.map_get_closest_point(nav_map, world_pos)
+					if snapped.distance_to(world_pos) <= 12.0:
+						world_pos = snapped
+			_quest_nav.navigate_to_position(world_pos, "Minimap (%.0f, %.0f)" % [world_pos.x, world_pos.z])
+			if _status_label != null:
+				_status_label.text = "Navigating (%.0f, %.0f)" % [world_pos.x, world_pos.z]
+			get_viewport().set_input_as_handled()
+
+
 func _on_nav_path_updated(points: PackedVector3Array, _dest_pos: Vector3) -> void:
 	if _minimap_route_line == null:
 		return
@@ -1281,10 +1324,11 @@ func _on_nav_path_updated(points: PackedVector3Array, _dest_pos: Vector3) -> voi
 	if points.size() < 2 or _quest_nav == null or _quest_nav.get_state() != QuestAutoNavigator.NavState.NAVIGATING:
 		_minimap_route_line.visible = false
 		return
+	var c_size := _minimap_canvas.size.x if _minimap_canvas != null and _minimap_canvas.size.x > 1.0 else _minimap_size
 	for pt in points:
-		var nx := clampf((pt.x + 55.0) / 110.0, 0.04, 0.96)
-		var nz := clampf((pt.z + 55.0) / 100.0, 0.04, 0.96)
-		_minimap_route_line.add_point(Vector2(nx * _minimap_size, nz * _minimap_size))
+		var nx := clampf((pt.x + 56.0) / 112.0, 0.02, 0.98)
+		var nz := clampf((pt.z + 56.0) / 112.0, 0.02, 0.98)
+		_minimap_route_line.add_point(Vector2(nx * c_size, nz * c_size))
 	_minimap_route_line.visible = true
 
 
@@ -1311,9 +1355,10 @@ func _refresh_nav_hud() -> void:
 	if _minimap_quest_dot != null:
 		if bool(info.get("valid", false)):
 			var dp: Vector3 = info["pos"]
-			var nx := clampf((dp.x + 55.0) / 110.0, 0.04, 0.96)
-			var nz := clampf((dp.z + 55.0) / 100.0, 0.04, 0.96)
-			_minimap_quest_dot.position = Vector2(nx * _minimap_size - 4.0, nz * _minimap_size - 4.0)
+			var c_size := _minimap_canvas.size.x if _minimap_canvas != null and _minimap_canvas.size.x > 1.0 else _minimap_size
+			var nx := clampf((dp.x + 56.0) / 112.0, 0.02, 0.98)
+			var nz := clampf((dp.z + 56.0) / 112.0, 0.02, 0.98)
+			_minimap_quest_dot.position = Vector2(nx * c_size - 4.0, nz * c_size - 4.0)
 			_minimap_quest_dot.visible = true
 		else:
 			_minimap_quest_dot.visible = false
