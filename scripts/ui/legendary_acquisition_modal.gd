@@ -66,7 +66,7 @@ func _build_ui() -> void:
 	vbox.add_child(_rarity_lbl)
 
 	var icon_frame := PanelContainer.new()
-	icon_frame.custom_minimum_size = Vector2(96, 96)
+	icon_frame.custom_minimum_size = Vector2(116, 116)
 	icon_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var if_sb := StyleBoxFlat.new()
 	if_sb.bg_color = Color(0.10, 0.08, 0.04, 0.95)
@@ -75,6 +75,23 @@ func _build_ui() -> void:
 	if_sb.set_corner_radius_all(10)
 	icon_frame.add_theme_stylebox_override("panel", if_sb)
 	vbox.add_child(icon_frame)
+
+	var vfx_box := SubViewportContainer.new()
+	vfx_box.stretch = true
+	vfx_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_frame.add_child(vfx_box)
+
+	var svp := SubViewport.new()
+	svp.own_world_3d = true
+	svp.transparent_bg = true
+	svp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	vfx_box.add_child(svp)
+
+	var cam := Camera3D.new()
+	cam.position = Vector3(0.0, 0.35, 2.3)
+	cam.fov = 38.0
+	svp.add_child(cam)
+	LootDropVfx.spawn_world_loot_drop(svp, Vector3.ZERO, "legendary", false, 0.0)
 
 	_icon = TextureRect.new()
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

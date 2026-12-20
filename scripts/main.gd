@@ -249,6 +249,8 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 	_world_hud.bind_quest_manager(_quest_manager)
 	if _inventory_manager != null:
 		_world_hud.bind_inventory_manager(_inventory_manager)
+		if world_node != null and not _inventory_manager.legendary_acquired.is_connected(_on_world_legendary_drop):
+			_inventory_manager.legendary_acquired.connect(_on_world_legendary_drop)
 	if _skill_ctrl != null:
 		_world_hud.bind_skill_controller(_skill_ctrl)
 	if _player != null and not _player.interaction_triggered.is_connected(_on_player_interacted):
@@ -280,6 +282,12 @@ func _on_return_to_character_selection() -> void:
 
 func get_local_player() -> PlayerController:
 	return _player
+
+
+func _on_world_legendary_drop(item: ItemData, _enh: int) -> void:
+	var world_node := get_node_or_null("World") as Node3D
+	if world_node != null and _player != null and is_instance_valid(_player) and item != null:
+		LootDropVfx.spawn_world_loot_drop(world_node, _player.global_position + Vector3(0.0, 0.15, 0.0), item.rarity, true, 5.0)
 
 func get_spawned_player_count() -> int:
 	return _spawned_players.size()
