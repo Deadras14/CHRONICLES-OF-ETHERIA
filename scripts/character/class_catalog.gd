@@ -100,6 +100,7 @@ const CLASSES := [
 		"base_stats": {"hp": 95, "sp": 60, "str": 10, "agi": 16, "vit": 7, "int": 6, "dex": 14},
 		"model_variants": [
 			{"id": "rogue", "label": "Rogue"},
+			{"id": "rogue_hooded", "label": "Hooded Rogue"},
 		],
 		"weapon_styles": [
 			{"id": "dual_daggers", "label": "Dual Daggers"},
