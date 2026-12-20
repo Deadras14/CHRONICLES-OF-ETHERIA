@@ -45,6 +45,7 @@ var _showcase_ctrl: ShowcaseController
 var _skill_vbox: VBoxContainer
 var _skill_feedback_lbl: Label
 var _skill_btn_map: Dictionary = {}
+var _skill_tooltip: SkillTooltipPanel
 
 var _characters: Array[Dictionary] = []
 var _max_slots: int = 6
@@ -395,6 +396,8 @@ func _build_ui() -> void:
 	_build_audio_drawer()
 	_build_delete_modal()
 	_credits_modal = EtheriaCreditsModal.create_modal(_root)
+	_skill_tooltip = SkillTooltipPanel.new()
+	_root.add_child(_skill_tooltip)
 
 
 func _build_audio_drawer() -> void:
@@ -810,27 +813,24 @@ func _populate_skill_showcase(class_id: String) -> void:
 	_skill_btn_map.clear()
 
 	var skills := _showcase_ctrl.configure_for_class(class_id)
-	var f_body := EtheriaAuthTheme.font_body()
-	var f_title := EtheriaAuthTheme.font_title()
-	for s in skills:
-		var btn := Button.new()
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(0, 38)
-		btn.tooltip_text = "%s (CD: %.1fs)\n%s" % [s.skill_name, s.cooldown, s.description]
-		EtheriaAuthTheme.style_secondary_button(btn)
-		if ResourceLoader.exists(s.icon_path):
-			btn.icon = load(s.icon_path) as Texture2D
-			btn.expand_icon = true
-		if f_title != null:
-			btn.add_theme_font_override("font", f_body if f_body != null else f_title)
-		btn.add_theme_font_size_override("font_size", 13)
-		btn.text = "%s  —  Ready" % s.skill_name
+	for i in skills.size():
+		var s := skills[i]
+		var slot := SkillSlotButton.new()
+		slot.setup(s, "", true)
 		var sid := s.skill_id
-		btn.pressed.connect(func() -> void:
+		slot.slot_pressed.connect(func(_id: String) -> void:
 			_showcase_ctrl.trigger_manual_skill(sid)
 		)
-		_skill_vbox.add_child(btn)
-		_skill_btn_map[sid] = {"button": btn, "skill": s}
+		slot.slot_hovered.connect(func(sk: SkillData, anchor: Control) -> void:
+			if _skill_tooltip != null:
+				_skill_tooltip.show_for_skill(sk, anchor)
+		)
+		slot.slot_unhovered.connect(func() -> void:
+			if _skill_tooltip != null:
+				_skill_tooltip.hide_tooltip()
+		)
+		_skill_vbox.add_child(slot)
+		_skill_btn_map[sid] = {"slot": slot, "skill": s}
 
 	if _skill_feedback_lbl != null:
 		_skill_feedback_lbl.text = "Click a skill or watch the live showcase"
@@ -840,6 +840,10 @@ func _on_showcase_skill_triggered(skill: SkillData, is_auto: bool) -> void:
 	if skill == null:
 		return
 	_preview.play_skill_showcase(skill)
+	if _skill_btn_map.has(skill.skill_id):
+		var slot := _skill_btn_map[skill.skill_id].get("slot") as SkillSlotButton
+		if slot != null:
+			slot.play_activation_flash()
 	if not is_auto and _audio != null:
 		_audio.play_sfx(skill.sfx_id)
 	if _skill_feedback_lbl != null:
@@ -847,20 +851,16 @@ func _on_showcase_skill_triggered(skill: SkillData, is_auto: bool) -> void:
 		_skill_feedback_lbl.text = "%s %s — %s" % [tag, skill.skill_name, skill.description]
 
 
-func _on_showcase_cooldowns_updated(remaining: Dictionary, _totals: Dictionary) -> void:
+func _on_showcase_cooldowns_updated(remaining: Dictionary, totals: Dictionary) -> void:
 	for sid in _skill_btn_map.keys():
 		var entry: Dictionary = _skill_btn_map[sid]
-		var btn := entry.get("button") as Button
+		var slot := entry.get("slot") as SkillSlotButton
 		var skill := entry.get("skill") as SkillData
-		if btn == null or skill == null:
+		if slot == null or skill == null:
 			continue
 		var rem := float(remaining.get(sid, 0.0))
-		if rem > 0.05:
-			btn.disabled = true
-			btn.text = "%s  (%.1fs)" % [skill.skill_name, rem]
-		else:
-			btn.disabled = false
-			btn.text = "%s  —  Ready" % skill.skill_name
+		var tot := float(totals.get(sid, skill.cooldown))
+		slot.set_cooldown(rem, tot)
 
 
 func _on_try_class_pressed() -> void:

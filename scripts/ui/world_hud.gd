@@ -34,6 +34,10 @@ var _level_up_label: Label
 var _quest_toast_label: Label
 var _quest_journal: QuestJournalPanel
 var _quest_manager: QuestManager
+var _skill_ctrl: SkillController
+var _hotbar_hbox: HBoxContainer
+var _hotbar_slots: Dictionary = {}
+var _tooltip: SkillTooltipPanel
 
 
 func _ready() -> void:
@@ -83,6 +87,45 @@ func bind_world_state(player: PlayerController, char_data: Dictionary, location_
 		if not _player.vitals_changed.is_connected(_on_vitals_changed):
 			_player.vitals_changed.connect(_on_vitals_changed)
 		_on_vitals_changed(_player.get_hit_points(), _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
+
+
+func bind_skill_controller(sc: SkillController) -> void:
+	_skill_ctrl = sc
+	if _hotbar_hbox == null or _skill_ctrl == null:
+		return
+	for c in _hotbar_hbox.get_children():
+		c.queue_free()
+	_hotbar_slots.clear()
+	var skills := _skill_ctrl.get_skills()
+	for i in skills.size():
+		var s := skills[i]
+		var slot := SkillSlotButton.new()
+		slot.setup(s, str(i + 1), false)
+		var idx := i
+		slot.slot_pressed.connect(func(_sid: String) -> void:
+			_skill_ctrl.activate_slot(idx)
+		)
+		slot.slot_hovered.connect(func(sk: SkillData, anchor: Control) -> void:
+			if _tooltip != null:
+				_tooltip.show_for_skill(sk, anchor)
+		)
+		slot.slot_unhovered.connect(func() -> void:
+			if _tooltip != null:
+				_tooltip.hide_tooltip()
+		)
+		_hotbar_hbox.add_child(slot)
+		_hotbar_slots[s.skill_id] = {"slot": slot, "skill": s}
+	if not _skill_ctrl.cooldowns_changed.is_connected(_on_skill_cooldowns_changed):
+		_skill_ctrl.cooldowns_changed.connect(_on_skill_cooldowns_changed)
+
+
+func _on_skill_cooldowns_changed(remaining: Dictionary, totals: Dictionary) -> void:
+	for sid in _hotbar_slots.keys():
+		var entry: Dictionary = _hotbar_slots[sid]
+		var slot := entry.get("slot") as SkillSlotButton
+		var sk := entry.get("skill") as SkillData
+		if slot != null and sk != null:
+			slot.set_cooldown(float(remaining.get(sid, 0.0)), float(totals.get(sid, sk.cooldown)))
 
 
 func bind_quest_manager(qm: QuestManager) -> void:
@@ -312,14 +355,29 @@ func _build_ui() -> void:
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
 	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_quest_toast_label.offset_top = -38
-	_quest_toast_label.offset_bottom = -12
+	_quest_toast_label.offset_top = -108
+	_quest_toast_label.offset_bottom = -84
 	_quest_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if f_body != null:
 		_quest_toast_label.add_theme_font_override("font", f_body)
-	_quest_toast_label.add_theme_font_size_override("font_size", 14)
+	_quest_toast_label.add_theme_font_size_override("font_size", 13)
 	_quest_toast_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 	root.add_child(_quest_toast_label)
+
+	var hotbar_wrap := HBoxContainer.new()
+	hotbar_wrap.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hotbar_wrap.offset_top = -82
+	hotbar_wrap.offset_bottom = -12
+	hotbar_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	hotbar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hotbar_wrap)
+
+	_hotbar_hbox = HBoxContainer.new()
+	_hotbar_hbox.add_theme_constant_override("separation", 8)
+	hotbar_wrap.add_child(_hotbar_hbox)
+
+	_tooltip = SkillTooltipPanel.new()
+	root.add_child(_tooltip)
 
 	_level_up_banner = PanelContainer.new()
 	_level_up_banner.visible = false

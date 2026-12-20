@@ -35,6 +35,8 @@ const LOADING_TIPS: Array[String] = [
 ]
 
 var _root: Control
+var _arcane_sigil: ColorRect
+var _arcane_mat: ShaderMaterial
 var _progress_bar: ProgressBar
 var _stage_label: Label
 var _percent_label: Label
@@ -77,6 +79,10 @@ func start_loading(resources: Array[Dictionary]) -> void:
 
 
 func _process(delta: float) -> void:
+	if _arcane_mat != null:
+		var pulse := 0.55 + 0.30 * sin(_elapsed * 3.0)
+		_arcane_mat.set_shader_parameter("alpha_mult", pulse)
+
 	if not _loading_active or _failed:
 		return
 
@@ -198,6 +204,37 @@ func _build_ui() -> void:
 	scrim.color = Color(0.02, 0.03, 0.07, 0.52)
 	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(scrim)
+
+	# Stage 2: Rotating Arcane Rune Sigil Ring behind the branding
+	var rune_center := CenterContainer.new()
+	rune_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rune_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(rune_center)
+
+	_arcane_sigil = ColorRect.new()
+	_arcane_sigil.custom_minimum_size = Vector2(360, 360)
+	_arcane_sigil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sigil_shader := Shader.new()
+	sigil_shader.code = """
+shader_type canvas_item;
+uniform float alpha_mult = 0.65;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float ring1 = smoothstep(0.028, 0.0, abs(r - 0.86));
+	float ring2 = smoothstep(0.020, 0.0, abs(r - 0.68));
+	float runes = smoothstep(0.55, 0.92, cos((a + TIME * 0.55) * 12.0)) * smoothstep(0.045, 0.0, abs(r - 0.77));
+	float hex = smoothstep(0.018, 0.0, abs(r - (0.48 + 0.12 * cos((a - TIME * 0.4) * 6.0))));
+	float mask = clamp(ring1 + ring2 + runes + hex, 0.0, 1.0) * smoothstep(1.0, 0.85, r);
+	vec3 col = mix(vec3(0.32, 0.72, 1.0), vec3(0.95, 0.82, 0.42), runes);
+	COLOR = vec4(col, mask * alpha_mult);
+}
+"""
+	_arcane_mat = ShaderMaterial.new()
+	_arcane_mat.shader = sigil_shader
+	_arcane_sigil.material = _arcane_mat
+	rune_center.add_child(_arcane_sigil)
 
 	var f_title := EtheriaAuthTheme.font_title()
 	var f_body := EtheriaAuthTheme.font_body()

@@ -238,6 +238,8 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.return_to_characters_requested.connect(_on_return_to_character_selection)
 	_world_hud.bind_world_state(_player, char_data, "Etheria: The First Frontier\nTown of Asteria", status_text)
 	_world_hud.bind_quest_manager(_quest_manager)
+	if _skill_ctrl != null:
+		_world_hud.bind_skill_controller(_skill_ctrl)
 	if _player != null and not _player.interaction_triggered.is_connected(_on_player_interacted):
 		_player.interaction_triggered.connect(_on_player_interacted)
 

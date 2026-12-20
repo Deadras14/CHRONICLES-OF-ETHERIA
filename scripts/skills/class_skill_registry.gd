@@ -3,16 +3,34 @@ extends RefCounted
 
 ## Central registry of practice & showcase skills for all five playable classes.
 
-const ICON_SWORD := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/sword.png"
-const ICON_SHIELD := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/shield.png"
-const ICON_FIRE := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/fire.png"
-const ICON_FROST := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/frost.png"
-const ICON_GEM := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/gem.png"
-const ICON_HELMET := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/helmet.png"
-const ICON_POTION := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/potion_red.png"
-const ICON_RING := "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/ring.png"
+const SKILL_ICON_PATHS := {
+	"warrior_basic": "res://assets/ui/skill_icons/warrior/basic_attack.png",
+	"warrior_power_strike": "res://assets/ui/skill_icons/warrior/power_strike.png",
+	"warrior_whirlwind": "res://assets/ui/skill_icons/warrior/whirlwind.png",
+	"warrior_shield_guard": "res://assets/ui/skill_icons/warrior/shield_guard.png",
+	"mage_bolt": "res://assets/ui/skill_icons/mage/magic_bolt.png",
+	"mage_fireball": "res://assets/ui/skill_icons/mage/fireball.png",
+	"mage_arcane_burst": "res://assets/ui/skill_icons/mage/arcane_burst.png",
+	"mage_frost_nova": "res://assets/ui/skill_icons/mage/frost_nova.png",
+	"archer_quick_shot": "res://assets/ui/skill_icons/archer/quick_shot.png",
+	"archer_piercing_arrow": "res://assets/ui/skill_icons/archer/piercing_arrow.png",
+	"archer_multi_shot": "res://assets/ui/skill_icons/archer/multi_shot.png",
+	"archer_evasive_step": "res://assets/ui/skill_icons/archer/evasive_step.png",
+	"thief_dagger_strike": "res://assets/ui/skill_icons/thief/dagger_strike.png",
+	"thief_shadow_dash": "res://assets/ui/skill_icons/thief/shadow_dash.png",
+	"thief_double_slash": "res://assets/ui/skill_icons/thief/double_slash.png",
+	"thief_smoke_veil": "res://assets/ui/skill_icons/thief/smoke_veil.png",
+	"cleric_heal": "res://assets/ui/skill_icons/cleric/heal.png",
+	"cleric_divine_light": "res://assets/ui/skill_icons/cleric/divine_light.png",
+	"cleric_holy_protection": "res://assets/ui/skill_icons/cleric/holy_protection.png",
+	"cleric_blessing": "res://assets/ui/skill_icons/cleric/blessing.png",
+}
 
 static var _cache: Dictionary = {}
+
+
+static func get_icon_path(skill_id: String) -> String:
+	return str(SKILL_ICON_PATHS.get(skill_id, ""))
 
 
 static func get_skills_for_class(class_id: String) -> Array[SkillData]:
@@ -23,6 +41,9 @@ static func get_skills_for_class(class_id: String) -> Array[SkillData]:
 	var defs := _get_class_skill_defs(cid)
 	var list: Array[SkillData] = []
 	for d in defs:
+		var sid := str(d.get("skill_id", ""))
+		if SKILL_ICON_PATHS.has(sid):
+			d["icon_path"] = SKILL_ICON_PATHS[sid]
 		list.append(SkillData.create_entry(d))
 	_cache[cid] = list
 	return list
@@ -44,7 +65,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "warrior",
 					"skill_name": "Basic Attack",
 					"description": "Crisp melee slash against a target in front.",
-					"icon_path": ICON_SWORD,
+					"icon_path": "",
 					"cooldown": 0.9,
 					"range_dist": 3.0,
 					"damage": 22,
@@ -60,7 +81,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "warrior",
 					"skill_name": "Power Strike",
 					"description": "Heavy overhead strike with ground shockwave.",
-					"icon_path": ICON_FIRE,
+					"icon_path": "",
 					"cooldown": 3.2,
 					"range_dist": 3.4,
 					"damage": 48,
@@ -76,7 +97,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "warrior",
 					"skill_name": "Whirlwind",
 					"description": "Spinning blade sweep hitting nearby targets.",
-					"icon_path": ICON_HELMET,
+					"icon_path": "",
 					"cooldown": 4.5,
 					"range_dist": 3.2,
 					"damage": 38,
@@ -92,7 +113,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "warrior",
 					"skill_name": "Shield Guard",
 					"description": "Defensive stance granting a temporary ward.",
-					"icon_path": ICON_SHIELD,
+					"icon_path": "",
 					"cooldown": 5.0,
 					"buff_duration": 4.0,
 					"kind": "buff",
@@ -110,7 +131,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "mage",
 					"skill_name": "Magic Bolt",
 					"description": "Fires a sapphire arcane bolt at range.",
-					"icon_path": ICON_GEM,
+					"icon_path": "",
 					"cooldown": 0.9,
 					"range_dist": 18.0,
 					"damage": 24,
@@ -127,7 +148,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "mage",
 					"skill_name": "Fireball",
 					"description": "Launches a blazing orb that explodes on impact.",
-					"icon_path": ICON_FIRE,
+					"icon_path": "",
 					"cooldown": 3.0,
 					"range_dist": 18.0,
 					"damage": 46,
@@ -144,7 +165,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "mage",
 					"skill_name": "Arcane Burst",
 					"description": "Detonates violet arcane runes around the target.",
-					"icon_path": ICON_RING,
+					"icon_path": "",
 					"cooldown": 4.2,
 					"range_dist": 12.0,
 					"damage": 42,
@@ -160,7 +181,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "mage",
 					"skill_name": "Frost Nova",
 					"description": "Releases a freezing cyan ring around the caster.",
-					"icon_path": ICON_FROST,
+					"icon_path": "",
 					"cooldown": 5.0,
 					"range_dist": 4.0,
 					"damage": 32,
@@ -179,7 +200,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "archer",
 					"skill_name": "Quick Shot",
 					"description": "Looses a swift emerald-tipped arrow.",
-					"icon_path": ICON_SWORD,
+					"icon_path": "",
 					"cooldown": 0.85,
 					"range_dist": 20.0,
 					"damage": 22,
@@ -196,7 +217,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "archer",
 					"skill_name": "Piercing Arrow",
 					"description": "Charged high-velocity shot with golden trail.",
-					"icon_path": ICON_FIRE,
+					"icon_path": "",
 					"cooldown": 3.0,
 					"range_dist": 22.0,
 					"damage": 48,
@@ -213,7 +234,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "archer",
 					"skill_name": "Multi Shot",
 					"description": "Fires a three-arrow fan across the range.",
-					"icon_path": ICON_GEM,
+					"icon_path": "",
 					"cooldown": 4.0,
 					"range_dist": 18.0,
 					"damage": 26,
@@ -230,7 +251,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "archer",
 					"skill_name": "Evasive Step",
 					"description": "Agile wind-assisted backward leap.",
-					"icon_path": ICON_RING,
+					"icon_path": "",
 					"cooldown": 3.5,
 					"buff_duration": 2.0,
 					"kind": "dash",
@@ -248,7 +269,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "thief",
 					"skill_name": "Dagger Strike",
 					"description": "Fast close-quarters twin-blade cut.",
-					"icon_path": ICON_SWORD,
+					"icon_path": "",
 					"cooldown": 0.75,
 					"range_dist": 2.8,
 					"damage": 21,
@@ -264,7 +285,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "thief",
 					"skill_name": "Shadow Dash",
 					"description": "Surges forward through a violet shadow burst.",
-					"icon_path": ICON_GEM,
+					"icon_path": "",
 					"cooldown": 3.0,
 					"range_dist": 5.5,
 					"damage": 28,
@@ -280,7 +301,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "thief",
 					"skill_name": "Double Slash",
 					"description": "Twin-dagger flurry dealing heavy burst damage.",
-					"icon_path": ICON_FIRE,
+					"icon_path": "",
 					"cooldown": 3.5,
 					"range_dist": 3.0,
 					"damage": 44,
@@ -296,7 +317,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "thief",
 					"skill_name": "Smoke Veil",
 					"description": "Shrouds the thief in dark stealth mist.",
-					"icon_path": ICON_RING,
+					"icon_path": "",
 					"cooldown": 5.0,
 					"buff_duration": 4.0,
 					"kind": "buff",
@@ -314,7 +335,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "cleric",
 					"skill_name": "Heal",
 					"description": "Restores practice health with golden light.",
-					"icon_path": ICON_POTION,
+					"icon_path": "",
 					"cooldown": 2.5,
 					"heal_amount": 35,
 					"kind": "heal",
@@ -329,7 +350,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "cleric",
 					"skill_name": "Divine Light",
 					"description": "Sends a radiant bolt that smites the target.",
-					"icon_path": ICON_FIRE,
+					"icon_path": "",
 					"cooldown": 1.6,
 					"range_dist": 16.0,
 					"damage": 32,
@@ -346,7 +367,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "cleric",
 					"skill_name": "Holy Protection",
 					"description": "Conjures a protective golden sanctuary dome.",
-					"icon_path": ICON_SHIELD,
+					"icon_path": "",
 					"cooldown": 5.0,
 					"buff_duration": 5.0,
 					"kind": "buff",
@@ -361,7 +382,7 @@ static func _get_class_skill_defs(class_id: String) -> Array[Dictionary]:
 					"class_id": "cleric",
 					"skill_name": "Blessing",
 					"description": "Channels an uplifting blessing aura.",
-					"icon_path": ICON_RING,
+					"icon_path": "",
 					"cooldown": 5.5,
 					"heal_amount": 18,
 					"buff_duration": 6.0,

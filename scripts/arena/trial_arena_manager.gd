@@ -29,6 +29,7 @@ var _target_panel: PanelContainer
 var _target_name_label: Label
 var _target_hp_bar: ProgressBar
 var _feedback_label: Label
+var _tooltip: SkillTooltipPanel
 var _hotbar_map: Dictionary = {}
 
 
@@ -379,6 +380,9 @@ func _build_hud() -> void:
 	hotbar_panel.add_child(hbox)
 	_hotbar_map["_container"] = hbox
 
+	_tooltip = SkillTooltipPanel.new()
+	root.add_child(_tooltip)
+
 
 func _populate_hotbar(skills: Array[SkillData]) -> void:
 	var hbox := _hotbar_map.get("_container") as HBoxContainer
@@ -386,44 +390,45 @@ func _populate_hotbar(skills: Array[SkillData]) -> void:
 		return
 	for i in skills.size():
 		var s := skills[i]
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(185, 50)
-		btn.text = "[%d] %s" % [i + 1, s.skill_name]
-		btn.tooltip_text = "%s (CD: %.1fs)\n%s" % [s.skill_name, s.cooldown, s.description]
-		EtheriaAuthTheme.style_secondary_button(btn)
-		if ResourceLoader.exists(s.icon_path):
-			btn.icon = load(s.icon_path) as Texture2D
-			btn.expand_icon = true
+		var slot := SkillSlotButton.new()
+		slot.setup(s, str(i + 1), false)
 		var idx := i
-		btn.pressed.connect(func() -> void:
+		slot.slot_pressed.connect(func(_sid: String) -> void:
 			_skill_ctrl.activate_slot(idx)
 		)
-		hbox.add_child(btn)
-		_hotbar_map[s.skill_id] = {"button": btn, "skill": s, "index": i + 1}
+		slot.slot_hovered.connect(func(sk: SkillData, anchor: Control) -> void:
+			if _tooltip != null:
+				_tooltip.show_for_skill(sk, anchor)
+		)
+		slot.slot_unhovered.connect(func() -> void:
+			if _tooltip != null:
+				_tooltip.hide_tooltip()
+		)
+		hbox.add_child(slot)
+		_hotbar_map[s.skill_id] = {"slot": slot, "skill": s}
 
 
-func _on_skill_executed(_skill: SkillData, feedback_text: String) -> void:
+func _on_skill_executed(skill: SkillData, feedback_text: String) -> void:
 	if _feedback_label != null:
 		_feedback_label.text = feedback_text
+	if skill != null and _hotbar_map.has(skill.skill_id):
+		var slot := _hotbar_map[skill.skill_id].get("slot") as SkillSlotButton
+		if slot != null:
+			slot.play_activation_flash()
 
 
-func _on_cooldowns_changed(remaining: Dictionary, _totals: Dictionary) -> void:
+func _on_cooldowns_changed(remaining: Dictionary, totals: Dictionary) -> void:
 	for sid in _hotbar_map.keys():
 		if sid == "_container":
 			continue
 		var entry: Dictionary = _hotbar_map[sid]
-		var btn := entry.get("button") as Button
+		var slot := entry.get("slot") as SkillSlotButton
 		var skill := entry.get("skill") as SkillData
-		var key_num := int(entry.get("index", 1))
-		if btn == null or skill == null:
+		if slot == null or skill == null:
 			continue
 		var rem := float(remaining.get(sid, 0.0))
-		if rem > 0.05:
-			btn.disabled = true
-			btn.text = "[%d] %s (%.1fs)" % [key_num, skill.skill_name, rem]
-		else:
-			btn.disabled = false
-			btn.text = "[%d] %s" % [key_num, skill.skill_name]
+		var tot := float(totals.get(sid, skill.cooldown))
+		slot.set_cooldown(rem, tot)
 
 
 func _on_player_hp_changed(cur: int, mx: int) -> void:
