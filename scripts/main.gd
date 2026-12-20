@@ -295,7 +295,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_world_hud.toggle_settings()
 		elif event.is_action_pressed("toggle_inventory") and _world_hud != null:
 			_world_hud.toggle_inventory()
-		elif _skill_ctrl != null:
+		elif _skill_ctrl != null and not (_world_hud != null and _world_hud.get_dialogue_modal() != null and _world_hud.get_dialogue_modal().visible):
 			if ke.keycode == KEY_1:
 				_skill_ctrl.activate_slot(0)
 			elif ke.keycode == KEY_2:
@@ -525,11 +525,13 @@ func _on_player_interacted(target: Interactable) -> void:
 		if _world_hud != null and _world_hud.get_dialogue_modal() != null:
 			var cls := str(_selected_character().get("class_id", "warrior"))
 			var dlg := StoryCatalog.get_npc_dialogue(npc_name, cls, _quest_manager)
+			var modal := _world_hud.get_dialogue_modal()
+			modal.bind_quest_manager(_quest_manager)
 			var show_choice := npc_name in ["Grand Elder Aurelion", "Scholar Eldrin", "Kaelen, the Veiled Wanderer"] and _quest_manager.get_story_choice("ch1_core_shard_fate").is_empty() and _quest_manager.get_quest_status("ast_06_forgotten_catacombs") == "claimed"
 			if show_choice:
-				_world_hud.get_dialogue_modal().show_dialogue(dlg, "ch1_core_shard_fate", StoryCatalog.STORY_CHOICES["ch1_core_shard_fate"])
+				modal.show_dialogue(dlg, "ch1_core_shard_fate", StoryCatalog.STORY_CHOICES["ch1_core_shard_fate"], npc_name)
 			else:
-				_world_hud.get_dialogue_modal().show_dialogue(dlg)
+				modal.show_dialogue(dlg, "", {}, npc_name)
 		if npc_name == "Blacksmith Doran" and _world_hud != null:
 			_world_hud.toggle_enhancement()
 		elif npc_name == "Alchemist Lyra" and _world_hud != null:

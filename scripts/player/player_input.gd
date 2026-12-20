@@ -61,6 +61,15 @@ func set_auto_move_world_dir(dir: Vector3) -> void:
 	_auto_move_world_dir = dir
 
 
+func _is_blocking_modal_open() -> bool:
+	if not is_inside_tree() or get_tree() == null:
+		return false
+	for node in get_tree().get_nodes_in_group("blocking_ui_modals"):
+		if node is Control and (node as Control).visible:
+			return true
+	return false
+
+
 func sample_input(state: PlayerInputState, camera_rig: PlayerCameraRig) -> PlayerInputState:
 	if state == null:
 		state = PlayerInputState.new()
@@ -101,7 +110,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("attack"):
 		var focus_owner := get_viewport().gui_get_focus_owner()
-		if focus_owner is LineEdit or focus_owner is TextEdit:
+		if focus_owner is LineEdit or focus_owner is TextEdit or focus_owner is Button:
+			return
+		if _is_blocking_modal_open():
 			return
 		if event is InputEventMouseButton and not is_mouse_captured():
 			capture_mouse()

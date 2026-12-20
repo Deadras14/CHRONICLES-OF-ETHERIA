@@ -296,7 +296,7 @@ func apply_incoming_damage(raw_amount: int, source_type: String = "normal", _sou
 			if quest_mgr != null:
 				var cur_xp := quest_mgr.get_xp()
 				var pct := 6 if source_type == "boss" else (4 if source_type == "elite" else 2)
-				xp_lost = int((cur_xp * pct) / 100)
+				xp_lost = int((cur_xp * pct) / 100.0)
 				if xp_lost > 0:
 					quest_mgr._xp = maxi(cur_xp - xp_lost, 0)
 					quest_mgr._emit_progression()

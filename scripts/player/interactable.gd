@@ -10,6 +10,14 @@ signal interacted(interactor: Node)
 @export var enabled: bool = true
 
 
+func _init() -> void:
+	# Match PlayerInteractor.interaction_mask (4 = physics layer 3)
+	collision_layer = 4
+	collision_mask = 0
+	monitoring = false
+	monitorable = true
+
+
 func can_interact(_interactor: Node) -> bool:
 	return enabled and is_inside_tree()
 

@@ -574,6 +574,10 @@ func try_interact() -> bool:
 	return _interactor.try_interact()
 
 
+func trigger_interact_if_available() -> bool:
+	return try_interact()
+
+
 func _on_interact_requested() -> void:
 	if authority_mode == AuthorityMode.LOCAL_PREDICTION and _device_input_enabled:
 		try_interact()
