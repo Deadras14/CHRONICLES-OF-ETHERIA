@@ -192,6 +192,9 @@ func equip_cosmetic_wings(asset_path: String = "res://assets/cosmetics/devil_win
 	inst.scale = Vector3.ONE * 1.9
 	inst.position = Vector3(0.0, 0.15, -0.25)
 	inst.rotation_degrees = Vector3.ZERO
+	var idle_tw := inst.create_tween().set_loops()
+	idle_tw.tween_property(inst, "rotation_degrees:x", 2.8, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	idle_tw.tween_property(inst, "rotation_degrees:x", -2.2, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if _skeleton != null:
 		var ba: BoneAttachment3D = null
 		for candidate: String in ["chest", "Chest", "spine", "Spine", "torso", "Torso"]:
