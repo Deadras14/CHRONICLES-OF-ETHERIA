@@ -41,6 +41,9 @@ func _build_atmosphere() -> void:
 	env.glow_intensity = 0.55
 	env.glow_hdr_threshold = 1.0
 	env.glow_bloom = 0.10
+	env.ssao_enabled = true
+	env.ssao_radius = 1.1
+	env.ssao_intensity = 1.2
 	world_env.environment = env
 	add_child(world_env)
 
@@ -49,6 +52,7 @@ func _build_atmosphere() -> void:
 	sun.light_color = Color(1.0, 0.95, 0.84)
 	sun.light_energy = 1.45
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
 
 

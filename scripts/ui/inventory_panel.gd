@@ -10,6 +10,12 @@ signal enhance_requested(slot_idx: int, equip_slot: String)
 var _inv: InventoryManager
 var _gold: int = 0
 var _selected_slot: int = -1
+var _filter_cat: String = "all"
+var _search_text: String = ""
+var _panel: PanelContainer
+var _preview_root: Node3D
+var _preview_class: String = ""
+var _search_edit: LineEdit
 
 var _equip_grid: VBoxContainer
 var _stats_label: Label
@@ -60,14 +66,14 @@ func _build_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(980, 560)
-	panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
-	center.add_child(panel)
+	_panel = PanelContainer.new()
+	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1000, 580), get_viewport_rect().size)
+	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	center.add_child(_panel)
 
 	var main_vbox := VBoxContainer.new()
 	main_vbox.add_theme_constant_override("separation", 10)
-	panel.add_child(main_vbox)
+	_panel.add_child(main_vbox)
 
 	var f_title := EtheriaAuthTheme.font_title()
 	var f_body := EtheriaAuthTheme.font_body()
@@ -119,11 +125,35 @@ func _build_ui() -> void:
 	cols.add_theme_constant_override("separation", 14)
 	main_vbox.add_child(cols)
 
-	# LEFT: Equipment + Stats
+	# LEFT: 3D Character Preview + Equipment + Stats
 	var eq_col := VBoxContainer.new()
 	eq_col.custom_minimum_size = Vector2(275, 0)
 	eq_col.add_theme_constant_override("separation", 6)
 	cols.add_child(eq_col)
+
+	var pvc := SubViewportContainer.new()
+	pvc.custom_minimum_size = Vector2(265, 145)
+	pvc.stretch = true
+	eq_col.add_child(pvc)
+
+	var svp := SubViewport.new()
+	svp.size = Vector2i(265, 145)
+	svp.own_world_3d = true
+	svp.transparent_bg = true
+	svp.msaa_3d = Viewport.MSAA_2X
+	pvc.add_child(svp)
+
+	var pcam := Camera3D.new()
+	svp.add_child(pcam)
+	pcam.look_at_from_position(Vector3(0.0, 1.05, 2.75), Vector3(0.0, 0.9, 0.0), Vector3.UP)
+
+	var plight := DirectionalLight3D.new()
+	plight.rotation_degrees = Vector3(-35, 35, 0)
+	plight.light_energy = 1.6
+	svp.add_child(plight)
+
+	_preview_root = Node3D.new()
+	svp.add_child(_preview_root)
 
 	var eq_scroll := ScrollContainer.new()
 	eq_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -156,6 +186,35 @@ func _build_ui() -> void:
 	_cap_label.add_theme_font_size_override("font_size", 12)
 	_cap_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
 	bag_col.add_child(_cap_label)
+
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 4)
+	bag_col.add_child(filter_row)
+	for fdef in [
+		{"id": "all", "label": "All"},
+		{"id": "weapon", "label": "Wpn"},
+		{"id": "armor", "label": "Armor"},
+		{"id": "accessory", "label": "Acc"},
+		{"id": "consumable", "label": "Use"},
+		{"id": "material", "label": "Mat"},
+	]:
+		var fid := str(fdef["id"])
+		var fbtn := Button.new()
+		fbtn.text = str(fdef["label"])
+		fbtn.custom_minimum_size = Vector2(52, 26)
+		EtheriaAuthTheme.style_secondary_button(fbtn)
+		fbtn.pressed.connect(func() -> void: set_filter_category(fid))
+		filter_row.add_child(fbtn)
+
+	_search_edit = LineEdit.new()
+	_search_edit.placeholder_text = "Search items..."
+	_search_edit.custom_minimum_size = Vector2(120, 26)
+	_search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search_edit.text_changed.connect(func(txt: String) -> void:
+		_search_text = txt.strip_edges().to_lower()
+		refresh()
+	)
+	filter_row.add_child(_search_edit)
 
 	_inv_grid = GridContainer.new()
 	_inv_grid.columns = 6
@@ -306,8 +365,14 @@ func refresh() -> void:
 
 		var item := ItemCatalog.get_item(str(entry.get("item_id", ""))) if not entry.is_empty() else null
 		if item != null:
+			if _filter_cat != "all" and item.category.to_lower() != _filter_cat:
+				continue
+			if not _search_text.is_empty() and not item.item_name.to_lower().contains(_search_text):
+				continue
 			sb.border_color = EtheriaAuthTheme.COL_GOLD_BRIGHT if i == _selected_slot else ItemCatalog.get_rarity_color(item.rarity)
 		else:
+			if _filter_cat != "all" or not _search_text.is_empty():
+				continue
 			sb.border_color = Color(0.22, 0.28, 0.40, 0.55)
 		slot_panel.add_theme_stylebox_override("panel", sb)
 		_inv_grid.add_child(slot_panel)
@@ -429,3 +494,43 @@ func _on_feedback(msg: String, is_err: bool) -> void:
 	if _feedback_label != null:
 		_feedback_label.text = msg
 		_feedback_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45) if is_err else EtheriaAuthTheme.COL_GOLD_BRIGHT)
+
+
+func set_filter_category(cat: String) -> void:
+	_filter_cat = cat.to_lower()
+	refresh()
+
+
+func open_panel() -> void:
+	if _panel != null:
+		EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1000, 580), get_viewport_rect().size)
+	refresh()
+	visible = true
+	if _panel != null:
+		EtheriaAuthTheme.animate_panel_open(_panel)
+
+
+func set_preview_class(class_id: String) -> void:
+	var cid := class_id.to_lower()
+	if _preview_root == null or cid == _preview_class:
+		return
+	_preview_class = cid
+	for c in _preview_root.get_children():
+		c.queue_free()
+	var mpath := ClassCatalog.get_model_path(cid)
+	if mpath.is_empty() or not ResourceLoader.exists(mpath):
+		return
+	var scn := load(mpath) as PackedScene
+	if scn == null:
+		return
+	var inst := scn.instantiate() as Node3D
+	if inst == null:
+		return
+	inst.rotation.y = deg_to_rad(18.0)
+	_preview_root.add_child(inst)
+	var ap := inst.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if ap != null and ap.has_animation("Idle"):
+		var anim := ap.get_animation("Idle")
+		if anim != null:
+			anim.loop_mode = Animation.LOOP_LINEAR
+		ap.play("Idle")

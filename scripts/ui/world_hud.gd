@@ -47,6 +47,9 @@ var _legendary_modal: LegendaryAcquisitionModal
 var _profession_panel: ProfessionPanel
 var _death_modal: DeathRespawnModal
 var _dialogue_modal: NpcDialogueModal
+var _world_map_panel: WorldMapPanel
+var _skill_book_panel: SkillBookPanel
+var _settings_panel: SettingsPanel
 var _crafting_panel: CraftingPanel
 var _profession_manager: ProfessionManager
 var _gather_box: PanelContainer
@@ -106,11 +109,19 @@ func bind_world_state(player: PlayerController, char_data: Dictionary, location_
 		if not _player.vitals_changed.is_connected(_on_vitals_changed):
 			_player.vitals_changed.connect(_on_vitals_changed)
 		_on_vitals_changed(_player.get_hit_points(), _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
+	if _world_map_panel != null:
+		_world_map_panel.bind_context(_player, _social_manager)
+	if _inventory_panel != null:
+		_inventory_panel.set_preview_class(cid)
 
 
 func bind_skill_controller(sc: SkillController) -> void:
 	_skill_ctrl = sc
-	if _hotbar_hbox == null or _skill_ctrl == null:
+	if _skill_ctrl == null:
+		return
+	if _skill_book_panel != null:
+		_skill_book_panel.bind_controller(_skill_ctrl, _quest_manager.get_level() if _quest_manager != null else 1)
+	if _hotbar_hbox == null:
 		return
 	for c in _hotbar_hbox.get_children():
 		c.queue_free()
@@ -291,10 +302,51 @@ func _on_profession_ranked_up(pid: String, _idx: int, rname: String) -> void:
 
 func toggle_inventory() -> void:
 	if _inventory_panel != null:
-		_inventory_panel.visible = not _inventory_panel.visible
 		if _inventory_panel.visible:
+			_inventory_panel.visible = false
+		else:
 			_inventory_panel.set_gold(_quest_manager.get_gold() if _quest_manager != null else 0)
-			_inventory_panel.refresh()
+			_inventory_panel.open_panel()
+
+
+func toggle_world_map() -> void:
+	if _world_map_panel != null:
+		if _world_map_panel.visible:
+			_world_map_panel.visible = false
+		else:
+			_world_map_panel.open_map()
+
+
+func toggle_skill_book() -> void:
+	if _skill_book_panel != null:
+		if _skill_book_panel.visible:
+			_skill_book_panel.visible = false
+		else:
+			_skill_book_panel.open_panel()
+
+
+func toggle_settings() -> void:
+	if _settings_panel != null:
+		if _settings_panel.visible:
+			_settings_panel.visible = false
+		else:
+			_settings_panel.open_modal()
+
+
+func get_world_map_panel() -> WorldMapPanel:
+	return _world_map_panel
+
+
+func get_skill_book_panel() -> SkillBookPanel:
+	return _skill_book_panel
+
+
+func get_settings_panel() -> SettingsPanel:
+	return _settings_panel
+
+
+func get_inventory_panel() -> InventoryPanel:
+	return _inventory_panel
 
 
 func toggle_quest_journal() -> void:
@@ -409,6 +461,7 @@ func _build_ui() -> void:
 	_hp_bar = ProgressBar.new()
 	_hp_bar.show_percentage = false
 	_hp_bar.custom_minimum_size = Vector2(0, 14)
+	_hp_bar.add_theme_stylebox_override("fill", EtheriaAuthTheme.make_bar_style(Color(0.82, 0.22, 0.26, 0.96)))
 	tl_vbox.add_child(_hp_bar)
 
 	_hp_label = Label.new()
@@ -438,6 +491,7 @@ func _build_ui() -> void:
 	_exp_bar = ProgressBar.new()
 	_exp_bar.show_percentage = false
 	_exp_bar.custom_minimum_size = Vector2(0, 10)
+	_exp_bar.add_theme_stylebox_override("fill", EtheriaAuthTheme.make_bar_style(Color(0.88, 0.72, 0.26, 0.95)))
 	tl_vbox.add_child(_exp_bar)
 
 	_exp_label = Label.new()
@@ -560,6 +614,27 @@ func _build_ui() -> void:
 	soc_btn.pressed.connect(toggle_social)
 	tr_vbox.add_child(soc_btn)
 
+	var map_btn := Button.new()
+	map_btn.text = "WORLD MAP (M)"
+	EtheriaAuthTheme.style_secondary_button(map_btn)
+	map_btn.custom_minimum_size = Vector2(220, 34)
+	map_btn.pressed.connect(toggle_world_map)
+	tr_vbox.add_child(map_btn)
+
+	var sk_btn := Button.new()
+	sk_btn.text = "SKILLS (V)"
+	EtheriaAuthTheme.style_secondary_button(sk_btn)
+	sk_btn.custom_minimum_size = Vector2(220, 34)
+	sk_btn.pressed.connect(toggle_skill_book)
+	tr_vbox.add_child(sk_btn)
+
+	var set_btn := Button.new()
+	set_btn.text = "SETTINGS"
+	EtheriaAuthTheme.style_secondary_button(set_btn)
+	set_btn.custom_minimum_size = Vector2(220, 34)
+	set_btn.pressed.connect(toggle_settings)
+	tr_vbox.add_child(set_btn)
+
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
 	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -668,6 +743,15 @@ func _build_ui() -> void:
 
 	_dialogue_modal = NpcDialogueModal.new()
 	root.add_child(_dialogue_modal)
+
+	_world_map_panel = WorldMapPanel.new()
+	root.add_child(_world_map_panel)
+
+	_skill_book_panel = SkillBookPanel.new()
+	root.add_child(_skill_book_panel)
+
+	_settings_panel = SettingsPanel.new()
+	root.add_child(_settings_panel)
 
 
 func get_dialogue_modal() -> NpcDialogueModal:

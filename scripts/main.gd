@@ -246,6 +246,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		if ke.keycode == KEY_J and _world_hud != null:
 			_world_hud.toggle_quest_journal()
+		elif ke.keycode == KEY_M and _world_hud != null:
+			_world_hud.toggle_world_map()
+		elif ke.keycode == KEY_V and _world_hud != null:
+			_world_hud.toggle_skill_book()
 		elif event.is_action_pressed("toggle_inventory") and _world_hud != null:
 			_world_hud.toggle_inventory()
 		elif _skill_ctrl != null:
@@ -257,6 +261,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_skill_ctrl.activate_slot(2)
 			elif ke.keycode == KEY_4:
 				_skill_ctrl.activate_slot(3)
+			elif ke.keycode == KEY_5:
+				_skill_ctrl.activate_slot(4)
 
 
 func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:

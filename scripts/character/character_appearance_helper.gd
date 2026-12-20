@@ -34,6 +34,7 @@ static func apply_to_player(player: PlayerController, char_data: Dictionary) -> 
 				visual.set("_initialized", false)
 				visual.setup()
 				_apply_customization(new_model, class_id, app, cdef.get("default_appearance", {}))
+				_polish_character_materials(new_model, class_id)
 
 	player.set_character_identity(
 		str(char_data.get("name", "Adventurer")),
@@ -88,3 +89,29 @@ static func _apply_customization(model: Node3D, class_id: String, app: Dictionar
 		for child in attach.get_children():
 			if child is MeshInstance3D:
 				child.visible = allowed.has(String(child.name))
+
+
+static func _polish_character_materials(model: Node3D, class_id: String) -> void:
+	var rough := 0.58
+	var metal := 0.12
+	match class_id:
+		"warrior":
+			rough = 0.42
+			metal = 0.35
+		"mage", "cleric":
+			rough = 0.68
+			metal = 0.08
+		"archer", "thief":
+			rough = 0.55
+			metal = 0.18
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(s)
+			if mat is StandardMaterial3D:
+				var dup := mat.duplicate() as StandardMaterial3D
+				dup.roughness = rough
+				dup.metallic = metal
+				mi.set_surface_override_material(s, dup)

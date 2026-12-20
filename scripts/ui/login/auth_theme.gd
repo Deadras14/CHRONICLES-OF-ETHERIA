@@ -504,3 +504,55 @@ class _GoldDiamond extends Control:
 			c + Vector2(-r, 0),
 		])
 		draw_colored_polygon(pts, Color(0.922, 0.769, 0.486, 1.0))
+
+
+static func animate_panel_open(panel: Control) -> void:
+	if panel == null:
+		return
+	panel.modulate.a = 0.0
+	panel.scale = Vector2(0.96, 0.96)
+	panel.pivot_offset = panel.size * 0.5
+	var tw := panel.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+static func apply_responsive_modal_size(panel: Control, desired: Vector2, viewport_size: Vector2) -> void:
+	if panel == null:
+		return
+	var max_w := maxf(viewport_size.x * 0.90, 480.0)
+	var max_h := maxf(viewport_size.y * 0.88, 360.0)
+	panel.custom_minimum_size = Vector2(minf(desired.x, max_w), minf(desired.y, max_h))
+
+
+static func rarity_color(rarity: String) -> Color:
+	match rarity.to_lower():
+		"uncommon":
+			return Color(0.32, 0.86, 0.45, 1.0)
+		"rare":
+			return Color(0.34, 0.66, 1.0, 1.0)
+		"epic":
+			return Color(0.76, 0.44, 0.96, 1.0)
+		"legendary":
+			return Color(0.98, 0.76, 0.24, 1.0)
+		_:
+			return Color(0.76, 0.80, 0.88, 1.0)
+
+
+static func make_rarity_style(rarity: String, selected: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	var col := rarity_color(rarity)
+	sb.bg_color = Color(0.06, 0.08, 0.15, 0.92) if not selected else Color(0.11, 0.15, 0.26, 0.98)
+	sb.border_color = col if selected else Color(col.r, col.g, col.b, 0.55)
+	sb.set_border_width_all(2 if selected else 1)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(4)
+	return sb
+
+
+static func make_bar_style(fill_color: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill_color
+	sb.set_corner_radius_all(3)
+	return sb
