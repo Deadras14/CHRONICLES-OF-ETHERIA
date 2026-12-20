@@ -94,6 +94,7 @@ var _teleport_modal: TeleportModal
 var _admin_panel: AdminPanel
 var _admin_mgr: AdminToolsManager
 var _expansion_panel: ProgressionExpansionPanel
+var _competitive_panel: CompetitivePanel
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -869,6 +870,8 @@ func _build_ui() -> void:
 			{"label": "Skill Tree (T)", "fn": func() -> void: close_nav_menu(); toggle_skill_tree()},
 			{"label": "Jobs & Pets", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("jobs")},
 			{"label": "Daily & Shop", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("daily")},
+			{"label": "Arena & Guild 5v5", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("arena")},
+			{"label": "Mail & Redeem", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("mail")},
 			{"label": "Skills (V)", "fn": func() -> void: close_nav_menu(); toggle_skill_book()},
 		]},
 		{"hdr": "WORLD", "items": [
@@ -1124,6 +1127,9 @@ func _build_ui() -> void:
 	_expansion_panel = ProgressionExpansionPanel.new()
 	root.add_child(_expansion_panel)
 
+	_competitive_panel = CompetitivePanel.new()
+	root.add_child(_competitive_panel)
+
 	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
 	_monster_target_box = PanelContainer.new()
 	_monster_target_box.visible = false
@@ -1248,6 +1254,10 @@ func get_admin_panel() -> AdminPanel:
 
 func get_expansion_panel() -> ProgressionExpansionPanel:
 	return _expansion_panel
+
+
+func get_competitive_panel() -> CompetitivePanel:
+	return _competitive_panel
 
 
 func bind_quest_navigator(nav: QuestAutoNavigator) -> void:

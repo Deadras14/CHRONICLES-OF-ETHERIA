@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS redeem_redemptions;
+DROP TABLE IF EXISTS redeem_campaigns;
+DROP TABLE IF EXISTS mail_messages;
+DROP TABLE IF EXISTS guild_titles;
+DROP TABLE IF EXISTS player_titles;
+DROP TABLE IF EXISTS competitive_matches;
+DROP TABLE IF EXISTS competitive_guild_rosters;
+DROP TABLE IF EXISTS competitive_guild_ratings;
+DROP TABLE IF EXISTS competitive_player_ratings;
+DROP TABLE IF EXISTS competitive_seasons;
+DROP TABLE IF EXISTS guild_members;
+DROP TABLE IF EXISTS guilds;

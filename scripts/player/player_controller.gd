@@ -65,6 +65,7 @@ var _display_name: String = "Wanderer"
 var _character_level: int = 1
 var _character_class: String = "Swordsman"
 var _account_role: String = "player"
+var _rank_title: String = ""
 var _nameplate_root: Node3D
 var _gm_badge_label: Label3D
 var _nameplate_label: Label3D
@@ -462,6 +463,15 @@ func is_gm() -> bool:
 	return _account_role == "gm" or _account_role == "game_master"
 
 
+func set_rank_title(title: String) -> void:
+	_rank_title = title.strip_edges()
+	_refresh_overhead_nameplate()
+
+
+func get_rank_title() -> String:
+	return _rank_title
+
+
 func _ensure_overhead_nameplate() -> void:
 	if _nameplate_root != null and is_instance_valid(_nameplate_root):
 		return
@@ -508,7 +518,13 @@ func _refresh_overhead_nameplate() -> void:
 			_nameplate_label.modulate = Color(0.96, 0.96, 0.98)
 			_nameplate_label.outline_modulate = Color(0.06, 0.08, 0.14, 0.92)
 	if _gm_badge_label != null:
-		_gm_badge_label.visible = false
+		if not _rank_title.is_empty():
+			_gm_badge_label.text = "[%s]" % _rank_title
+			_gm_badge_label.modulate = Color(1.0, 0.84, 0.28)
+			_gm_badge_label.outline_modulate = Color(0.28, 0.08, 0.42, 0.95)
+			_gm_badge_label.visible = true
+		else:
+			_gm_badge_label.visible = false
 
 
 func _emit_all_player_state() -> void:
