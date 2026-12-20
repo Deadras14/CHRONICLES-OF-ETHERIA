@@ -2,6 +2,7 @@ class_name PlayerInput
 extends Node
 
 signal interact_requested()
+signal attack_requested()
 
 @export var zoom_step: float = 0.75
 @export var capture_mouse_on_enable: bool = true
@@ -79,6 +80,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		interact_requested.emit()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("attack"):
+		var focus_owner := get_viewport().gui_get_focus_owner()
+		if focus_owner is LineEdit or focus_owner is TextEdit:
+			return
+		if event is InputEventMouseButton and not is_mouse_captured():
+			capture_mouse()
+			get_viewport().set_input_as_handled()
+			return
+		attack_requested.emit()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("camera_zoom_in"):
 		if _camera_rig != null:

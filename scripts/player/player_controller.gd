@@ -6,6 +6,7 @@ signal identity_changed(display_name: String, character_level: int, character_cl
 signal authority_mode_changed(mode: AuthorityMode)
 signal local_jump_requested()
 signal interaction_triggered(target: Interactable)
+signal attack_requested()
 
 enum AuthorityMode {
 	LOCAL_PREDICTION,
@@ -75,6 +76,8 @@ func _ready() -> void:
 	_interactor = _interaction_origin as PlayerInteractor
 	if _player_input != null and not _player_input.interact_requested.is_connected(_on_interact_requested):
 		_player_input.interact_requested.connect(_on_interact_requested)
+	if _player_input != null and not _player_input.attack_requested.is_connected(_on_attack_requested):
+		_player_input.attack_requested.connect(_on_attack_requested)
 	if _interactor != null and not _interactor.interaction_triggered.is_connected(_on_interactor_triggered):
 		_interactor.interaction_triggered.connect(_on_interactor_triggered)
 	network_id = initial_network_id if initial_network_id > 0 else 0
@@ -225,6 +228,28 @@ func apply_replication_state(state: PlayerReplicationState) -> void:
 		if _presentation != null:
 			_presentation.rotation.y = _visual_yaw
 	_has_remote_state = true
+
+
+func get_forward_direction() -> Vector3:
+	if _presentation != null:
+		var f := -_presentation.global_transform.basis.z
+		f.y = 0.0
+		if f.length_squared() > 0.0001:
+			return f.normalized()
+	return Vector3(-sin(_visual_yaw), 0.0, -cos(_visual_yaw)).normalized()
+
+
+func set_visual_yaw_immediate(yaw: float) -> void:
+	_visual_yaw = yaw
+	_target_visual_yaw = yaw
+	if _presentation != null:
+		_presentation.rotation.y = yaw
+
+
+func _on_attack_requested() -> void:
+	if authority_mode != AuthorityMode.LOCAL_PREDICTION or not _device_input_enabled:
+		return
+	attack_requested.emit()
 
 
 func get_remote_state() -> PlayerReplicationState:

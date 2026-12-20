@@ -14,6 +14,7 @@ const PROP_BARREL := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets
 @export var use_barrel: bool = false
 
 var current_hp: int = 120
+var _col: CollisionShape3D
 var _label: Label3D
 var _visual_root: Node3D
 var _is_defeated: bool = false
@@ -26,12 +27,12 @@ func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 0
 
-	var col := CollisionShape3D.new()
+	_col = CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.2, 1.6, 1.2)
-	col.shape = box
-	col.position = Vector3(0.0, 0.8, 0.0)
-	add_child(col)
+	_col.shape = box
+	_col.position = Vector3(0.0, 0.8, 0.0)
+	add_child(_col)
 
 	_visual_root = Node3D.new()
 	add_child(_visual_root)
@@ -79,6 +80,8 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.25)) -> void
 		_is_defeated = true
 		_respawn_timer = 3.0
 		_visual_root.scale = Vector3(1.0, 0.25, 1.0)
+		if _col != null:
+			_col.disabled = true
 		_refresh_label()
 		defeated.emit(self)
 
@@ -86,6 +89,8 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.25)) -> void
 func reset_target() -> void:
 	_is_defeated = false
 	current_hp = max_hp
+	if _col != null:
+		_col.disabled = false
 	if _visual_root != null:
 		_visual_root.scale = Vector3.ONE
 	_refresh_label()

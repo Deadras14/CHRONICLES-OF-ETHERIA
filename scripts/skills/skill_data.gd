@@ -15,6 +15,8 @@ extends Resource
 @export var heal_amount: int = 0
 @export var buff_duration: float = 0.0
 @export var kind: String = "melee" # melee, aoe_melee, projectile, multi_projectile, target_aoe, nova, dash, buff, heal
+@export var targeting_type: String = "forward_cone" # self, directional, forward_cone, single_target, area
+@export var attack_angle_deg: float = 110.0
 @export var animation_name: String = "Idle"
 @export var accent_color: Color = Color.WHITE
 @export var secondary_color: Color = Color.GOLD
@@ -36,6 +38,8 @@ static func create_entry(cfg: Dictionary) -> SkillData:
 	s.heal_amount = int(cfg.get("heal_amount", 0))
 	s.buff_duration = float(cfg.get("buff_duration", 0.0))
 	s.kind = str(cfg.get("kind", "melee"))
+	s.targeting_type = str(cfg.get("targeting_type", _default_targeting_for_kind(s.kind)))
+	s.attack_angle_deg = float(cfg.get("attack_angle_deg", _default_angle_for_targeting(s.targeting_type)))
 	s.animation_name = str(cfg.get("animation_name", "Idle"))
 	s.accent_color = cfg.get("accent_color", Color.WHITE)
 	s.secondary_color = cfg.get("secondary_color", Color.GOLD)
@@ -43,3 +47,27 @@ static func create_entry(cfg: Dictionary) -> SkillData:
 	s.speed = float(cfg.get("speed", 18.0))
 	s.radius = float(cfg.get("radius", 2.0))
 	return s
+
+
+static func _default_targeting_for_kind(k: String) -> String:
+	match k:
+		"melee", "aoe_melee":
+			return "forward_cone"
+		"projectile", "multi_projectile":
+			return "directional"
+		"nova", "target_aoe":
+			return "area"
+		_:
+			return "self"
+
+
+static func _default_angle_for_targeting(t: String) -> float:
+	match t:
+		"forward_cone":
+			return 110.0
+		"directional":
+			return 45.0
+		"area":
+			return 360.0
+		_:
+			return 360.0

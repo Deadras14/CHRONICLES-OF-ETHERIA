@@ -37,9 +37,15 @@ func setup(player: PlayerController, world: Node3D, class_id: String) -> Array[S
 	# Start at 75/100 HP in practice arena so Cleric Heal immediately shows a real visible HP increase
 	_max_hp = 100
 	_hp = 75 if _class_id == "cleric" else 100
+	if _player != null and not _player.attack_requested.is_connected(_on_player_attack_requested):
+		_player.attack_requested.connect(_on_player_attack_requested)
 	player_hp_changed.emit(_hp, _max_hp)
 	cooldowns_changed.emit(_cooldowns, _totals)
 	return _skills
+
+
+func _on_player_attack_requested() -> void:
+	activate_slot(0)
 
 
 func get_skills() -> Array[SkillData]:
@@ -86,49 +92,57 @@ func activate_skill(skill_id: String) -> bool:
 
 	match skill.kind:
 		"melee", "aoe_melee":
-			var target_pos := origin + forward * 1.6
+			var target_pos := origin + forward * minf(skill.range_dist, 1.8)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, target_pos, false)
-			var hits := _damage_targets_in_range(origin + forward * 1.2, skill.radius, skill.damage, skill.accent_color)
+			var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, skill.attack_angle_deg, skill.damage, skill.accent_color, true)
 			if hits > 0:
 				feedback = "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"nova":
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 1.5, false)
-			var hits := _damage_targets_in_range(origin, skill.radius, skill.damage, skill.accent_color)
+			var hits := _damage_targets_in_cone(origin, forward, skill.radius, 360.0, skill.damage, skill.accent_color, true)
 			if hits > 0:
 				feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"target_aoe":
 			var center := _find_target_point_ahead(origin, forward, skill.range_dist)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, center, false)
-			var hits := _damage_targets_in_range(center, skill.radius, skill.damage, skill.accent_color)
+			var hits := _damage_targets_in_cone(center, forward, skill.radius, 360.0, skill.damage, skill.accent_color, false)
 			if hits > 0:
 				feedback = "%s blasted %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"projectile":
-			var target_dist := _get_ray_hit_distance(origin, forward, skill.range_dist)
-			var hit_pos := origin + forward * target_dist
+			var ray_res := _trace_projectile_ray(origin, forward, skill.range_dist)
+			var hit_pos: Vector3 = ray_res["point"]
+			var hit_target: PracticeTarget = ray_res["target"] as PracticeTarget
+			var travel_time := clampf(float(ray_res["dist"]) / maxf(skill.speed, 10.0), 0.08, 0.45)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false)
-			get_tree().create_timer(0.24).timeout.connect(func() -> void:
+			get_tree().create_timer(travel_time).timeout.connect(func() -> void:
 				if not is_inside_tree():
 					return
-				var hits := _damage_targets_in_range(hit_pos, maxf(skill.radius, 1.6), skill.damage, skill.accent_color)
-				if hits > 0:
-					skill_executed.emit(skill, "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage])
+				if hit_target != null and is_instance_valid(hit_target) and hit_target.is_alive():
+					hit_target.take_damage(skill.damage, skill.accent_color)
+					target_damaged.emit(hit_target, skill.damage)
+					skill_executed.emit(skill, "%s hit %s for %d DMG" % [skill.skill_name, hit_target.target_name, skill.damage])
 			)
 		"multi_projectile":
-			var dist := _get_ray_hit_distance(origin, forward, skill.range_dist)
-			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * dist, false)
-			get_tree().create_timer(0.24).timeout.connect(func() -> void:
-				if not is_inside_tree():
-					return
-				for ang in [-14.0, 0.0, 14.0]:
-					var dir := forward.rotated(Vector3.UP, deg_to_rad(ang))
-					_damage_targets_in_range(origin + dir * dist, 1.6, skill.damage, skill.accent_color)
-			)
+			for ang in [-14.0, 0.0, 14.0]:
+				var dir := forward.rotated(Vector3.UP, deg_to_rad(ang))
+				var ray_res := _trace_projectile_ray(origin, dir, skill.range_dist)
+				var hit_pos: Vector3 = ray_res["point"]
+				var hit_target: PracticeTarget = ray_res["target"] as PracticeTarget
+				var travel_time := clampf(float(ray_res["dist"]) / maxf(skill.speed, 10.0), 0.08, 0.45)
+				SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false)
+				get_tree().create_timer(travel_time).timeout.connect(func() -> void:
+					if not is_inside_tree():
+						return
+					if hit_target != null and is_instance_valid(hit_target) and hit_target.is_alive():
+						hit_target.take_damage(skill.damage, skill.accent_color)
+						target_damaged.emit(hit_target, skill.damage)
+				)
 		"dash":
 			var step_dir := -forward if skill.skill_id == "archer_evasive_step" else forward
 			_player.velocity += step_dir * 13.0
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 2.2, false)
 			if skill.damage > 0:
-				var hits := _damage_targets_in_range(origin + forward * 2.0, skill.radius + 1.0, skill.damage, skill.accent_color)
+				var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, 120.0, skill.damage, skill.accent_color, true)
 				if hits > 0:
 					feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"heal":
@@ -172,55 +186,98 @@ func _process(delta: float) -> void:
 func _get_player_forward() -> Vector3:
 	if _player == null:
 		return Vector3.FORWARD
-	var yaw := _player.get_visual_yaw()
-	return Vector3(sin(yaw), 0.0, cos(yaw)).normalized()
+	return _player.get_forward_direction()
 
 
-func _damage_targets_in_range(center: Vector3, radius: float, amount: int, hit_color: Color) -> int:
+func _has_line_of_sight(from_pos: Vector3, to_pos: Vector3, target_node: Node) -> bool:
+	if _world == null or _world.get_world_3d() == null:
+		return true
+	var space := _world.get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
+	if _player != null:
+		query.exclude = [_player.get_rid()]
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	var collider: Object = hit.get("collider", null)
+	return collider == target_node
+
+
+func _damage_targets_in_cone(
+	origin: Vector3,
+	forward: Vector3,
+	max_range: float,
+	angle_deg: float,
+	amount: int,
+	hit_color: Color,
+	check_los: bool
+) -> int:
 	if amount <= 0:
 		return 0
+	var fwd_flat := Vector2(forward.x, forward.z).normalized()
+	var cos_half := -1.0 if angle_deg >= 359.0 else cos(deg_to_rad(angle_deg * 0.5))
 	var hit_count := 0
+	var eye := origin + Vector3(0.0, 1.0, 0.0)
+
 	for node in get_tree().get_nodes_in_group("practice_targets"):
 		var target := node as PracticeTarget
 		if target == null or not target.is_alive():
 			continue
-		var flat_a := Vector2(center.x, center.z)
-		var flat_b := Vector2(target.global_position.x, target.global_position.z)
-		if flat_a.distance_to(flat_b) <= radius + 0.7:
-			target.take_damage(amount, hit_color)
-			target_damaged.emit(target, amount)
-			hit_count += 1
+		var delta_flat := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z)
+		var dist := delta_flat.length()
+		if dist > max_range + 0.7:
+			continue
+		if angle_deg < 359.0 and dist > 0.05:
+			var dir_flat := delta_flat / dist
+			if fwd_flat.dot(dir_flat) < cos_half:
+				continue
+		if check_los and not _has_line_of_sight(eye, target.global_position + Vector3(0.0, 0.85, 0.0), target):
+			continue
+		target.take_damage(amount, hit_color)
+		target_damaged.emit(target, amount)
+		hit_count += 1
 	return hit_count
 
 
 func _find_target_point_ahead(origin: Vector3, forward: Vector3, max_range: float) -> Vector3:
 	var best_pos := origin + forward * minf(max_range * 0.5, 6.0)
 	var best_dist := max_range
+	var fwd_flat := Vector2(forward.x, forward.z).normalized()
+	var cos_half := cos(deg_to_rad(60.0))
+	var eye := origin + Vector3(0.0, 1.0, 0.0)
 	for node in get_tree().get_nodes_in_group("practice_targets"):
 		var target := node as PracticeTarget
 		if target == null or not target.is_alive():
 			continue
-		var d := origin.distance_to(target.global_position)
-		if d <= best_dist:
-			best_dist = d
-			best_pos = target.global_position
+		var delta_flat := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z)
+		var d := delta_flat.length()
+		if d <= best_dist and d > 0.1:
+			if fwd_flat.dot(delta_flat / d) >= cos_half and _has_line_of_sight(eye, target.global_position + Vector3(0.0, 0.85, 0.0), target):
+				best_dist = d
+				best_pos = target.global_position
 	return best_pos
 
 
-func _get_ray_hit_distance(origin: Vector3, dir: Vector3, max_range: float) -> float:
-	var best := max_range
-	for node in get_tree().get_nodes_in_group("practice_targets"):
-		var target := node as PracticeTarget
-		if target == null or not target.is_alive():
-			continue
-		var to_t := target.global_position - origin
-		to_t.y = 0.0
-		var proj := to_t.dot(Vector3(dir.x, 0.0, dir.z).normalized())
-		if proj > 0.5 and proj < best:
-			var perp := (to_t - Vector3(dir.x, 0.0, dir.z).normalized() * proj).length()
-			if perp <= 1.35:
-				best = proj
-	return best
+func _trace_projectile_ray(origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized()
+	var start := origin + Vector3(0.0, 1.05, 0.0) + flat_dir * 0.75
+	var end := start + flat_dir * max_range
+
+	if _world != null and _world.get_world_3d() != null:
+		var space := _world.get_world_3d().direct_space_state
+		if space != null:
+			var query := PhysicsRayQueryParameters3D.create(start, end)
+			if _player != null:
+				query.exclude = [_player.get_rid()]
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				var pos: Vector3 = hit["position"]
+				var col := hit.get("collider", null) as PracticeTarget
+				return {"point": Vector3(pos.x, origin.y, pos.z), "dist": start.distance_to(pos), "target": col}
+
+	return {"point": origin + flat_dir * max_range, "dist": max_range, "target": null}
 
 
 func _play_skill_animation(skill: SkillData) -> void:

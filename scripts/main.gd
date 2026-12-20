@@ -12,6 +12,7 @@ var _player: PlayerController
 var _player_hud: PlayerHud
 var _world_hud: WorldHud
 var _quest_manager: QuestManager
+var _skill_ctrl: SkillController
 var _debug_overlay: PlayerDebugOverlay
 var _connect_panel: MultiplayerConnectPanel
 var _spawned_players: Dictionary = {}
@@ -207,6 +208,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		if ke.keycode == KEY_J and _world_hud != null:
 			_world_hud.toggle_quest_journal()
+		elif _skill_ctrl != null:
+			if ke.keycode == KEY_1:
+				_skill_ctrl.activate_slot(0)
+			elif ke.keycode == KEY_2:
+				_skill_ctrl.activate_slot(1)
+			elif ke.keycode == KEY_3:
+				_skill_ctrl.activate_slot(2)
+			elif ke.keycode == KEY_4:
+				_skill_ctrl.activate_slot(3)
 
 
 func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
@@ -215,6 +225,12 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_quest_manager.name = "QuestManager"
 		add_child(_quest_manager)
 		_quest_manager.setup(char_data)
+	var world_node := get_node_or_null("World") as Node3D
+	if _skill_ctrl == null and _player != null and world_node != null:
+		_skill_ctrl = SkillController.new()
+		_skill_ctrl.name = "SkillController"
+		add_child(_skill_ctrl)
+		_skill_ctrl.setup(_player, world_node, str(char_data.get("class_id", "warrior")))
 	if _world_hud == null:
 		_world_hud = WorldHud.new()
 		_world_hud.name = "WorldHud"
