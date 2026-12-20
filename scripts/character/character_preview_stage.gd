@@ -25,11 +25,15 @@ const EFFECT_SCENES := {
 var _sub_viewport: SubViewport
 var _world: Node3D
 var _camera: Camera3D
-var _base_cam_pos := Vector3(0.0, 2.05, 5.5)
-var _cam_target := Vector3(0.0, 1.38, 0.0)
+var _default_cam_dist: float = 6.2
+var _zoom_offset: float = 0.0
+var _min_zoom_offset: float = -1.6
+var _max_zoom_offset: float = 2.4
+var _cam_target := Vector3(0.0, 1.25, 0.0)
 var _cam_pullback: float = 0.0
 var _character_pivot: Node3D
 var _current_model: Node3D
+var _current_class_id: String = "warrior"
 var _current_variant: String = ""
 var _rune_ring: MeshInstance3D
 var _crystal_pivot: Node3D
@@ -44,6 +48,8 @@ var _dragging: bool = false
 var _last_drag_x: float = 0.0
 var _target_yaw: float = IDLE_REST_YAW
 var _idle_return_delay: float = 0.0
+var _idle_fidget_timer: float = 7.5
+var _auto_rotate_enabled: bool = true
 var _time: float = 0.0
 
 
@@ -57,10 +63,21 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _idle_return_delay > 0.0:
 		_idle_return_delay = maxf(_idle_return_delay - delta, 0.0)
-	elif not _dragging:
-		_target_yaw = lerp_angle(_target_yaw, IDLE_REST_YAW, clampf(1.2 * delta, 0.0, 1.0))
+	elif not _dragging and _auto_rotate_enabled:
+		_target_yaw = wrapf(_target_yaw + delta * 0.16, -PI, PI)
+
 	if _character_pivot != null:
-		_character_pivot.rotation.y = lerp_angle(_character_pivot.rotation.y, _target_yaw, clampf(12.0 * delta, 0.0, 1.0))
+		_character_pivot.rotation.y = lerp_angle(_character_pivot.rotation.y, _target_yaw, clampf(10.0 * delta, 0.0, 1.0))
+		# Subtle living breathing & weight-shift posture while staying planted on the dais
+		_character_pivot.position.y = 0.20 + sin(_time * 1.8) * 0.008
+		_character_pivot.rotation.z = sin(_time * 0.85) * 0.012
+
+	if _current_model != null and is_instance_valid(_current_model):
+		_idle_fidget_timer -= delta
+		if _idle_fidget_timer <= 0.0:
+			_idle_fidget_timer = randf_range(7.5, 11.5)
+			_play_subtle_idle_fidget()
+
 	if _rune_ring != null:
 		_rune_ring.rotation.y += delta * 0.16
 	if _crystal_pivot != null:
@@ -68,8 +85,12 @@ func _process(delta: float) -> void:
 		_crystal_pivot.position.y = 4.5 + sin(_time * 1.4) * 0.16
 	if _camera != null:
 		_cam_pullback = lerpf(_cam_pullback, 0.0, clampf(4.5 * delta, 0.0, 1.0))
-		var sway := Vector3(sin(_time * 0.35) * 0.12, cos(_time * 0.25) * 0.05, _cam_pullback)
-		_camera.position = _base_cam_pos + sway
+		var dist := clampf(_default_cam_dist + _zoom_offset + _cam_pullback, 3.0, 9.5)
+		var cam_height := _cam_target.y + dist * 0.14
+		var desired := Vector3(sin(_time * 0.30) * 0.08, cam_height + cos(_time * 0.25) * 0.03, dist)
+		desired.y = maxf(desired.y, 0.55)
+		desired.z = clampf(desired.z, 2.8, 9.5)
+		_camera.position = _camera.position.lerp(desired, clampf(8.0 * delta, 0.0, 1.0))
 		_camera.look_at(_cam_target, Vector3.UP)
 	for i in _torch_lights.size():
 		var light := _torch_lights[i]
@@ -84,18 +105,51 @@ func _gui_input(event: InputEvent) -> void:
 			_dragging = mb.pressed
 			_last_drag_x = mb.position.x
 			if not mb.pressed:
-				_idle_return_delay = 3.5
+				_idle_return_delay = 4.0
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_offset = clampf(_zoom_offset - 0.45, _min_zoom_offset, _max_zoom_offset)
+			_idle_return_delay = 4.0
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_offset = clampf(_zoom_offset + 0.45, _min_zoom_offset, _max_zoom_offset)
+			_idle_return_delay = 4.0
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
 		var dx := mm.position.x - _last_drag_x
 		_last_drag_x = mm.position.x
 		_target_yaw += dx * 0.012
-		_idle_return_delay = 3.5
+		_idle_return_delay = 4.0
 
 
 func rotate_by(radians: float) -> void:
 	_target_yaw += radians
-	_idle_return_delay = 4.0
+	_idle_return_delay = 4.5
+
+
+func get_camera_distance() -> float:
+	return _camera.position.distance_to(_cam_target) if _camera != null else _default_cam_dist
+
+
+func _play_subtle_idle_fidget() -> void:
+	if _current_model == null:
+		return
+	var ap := _current_model.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if ap == null or ap.current_animation != "Idle":
+		return
+	var candidates := ["Cheer", "Interact"]
+	if _current_class_id == "warrior":
+		candidates = ["2H_Melee_Idle", "Interact", "Cheer"]
+	elif _current_class_id == "archer":
+		candidates = ["2H_Ranged_Aiming", "Interact"]
+	for c in candidates:
+		if ap.has_animation(c):
+			var anim := ap.get_animation(c)
+			var dur := 1.4
+			if anim != null:
+				anim.loop_mode = Animation.LOOP_NONE
+				dur = clampf(anim.length, 0.8, 1.8)
+			ap.play(c, 0.22)
+			_schedule_idle_return(dur)
+			return
 
 
 func reset_rotation() -> void:
@@ -106,6 +160,7 @@ func reset_rotation() -> void:
 func show_character(class_id: String, appearance: Dictionary) -> void:
 	if _character_pivot == null:
 		return
+	_current_class_id = class_id.to_lower()
 	var cdef := ClassCatalog.get_class_def(class_id)
 	var default_app: Dictionary = cdef.get("default_appearance", {})
 	var variant := str(appearance.get("model_variant", default_app.get("model_variant", "knight")))
@@ -113,7 +168,8 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 
 	if _current_model == null or _current_variant != variant:
 		_clear_model()
-		_cam_pullback = 0.45
+		_cam_pullback = 0.35
+		_zoom_offset = 0.0
 		var scene: PackedScene = _scene_cache.get(model_path, null) as PackedScene
 		if scene == null:
 			scene = load(model_path) as PackedScene
@@ -125,7 +181,7 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 		var inst := scene.instantiate() as Node3D
 		if inst == null:
 			return
-		inst.scale = Vector3.ONE * 1.15
+		inst.scale = Vector3.ONE
 		_character_pivot.add_child(inst)
 		_current_model = inst
 		_current_variant = variant
@@ -137,6 +193,37 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 			anim_player.play("Idle")
 
 	_apply_appearance(class_id, appearance, default_app)
+	_fit_camera_to_model(_current_model)
+
+
+func _fit_camera_to_model(model: Node3D) -> void:
+	if model == null or _camera == null:
+		return
+	var meshes: Array[MeshInstance3D] = []
+	_collect_meshes(model, meshes)
+	var min_y := 0.0
+	var max_y := 2.1
+	var found := false
+	for m in meshes:
+		if not m.visible or m.mesh == null:
+			continue
+		var aabb := m.mesh.get_aabb()
+		var local_top := m.position.y + aabb.position.y + aabb.size.y
+		var local_bot := m.position.y + aabb.position.y
+		if not found:
+			min_y = local_bot
+			max_y = local_top
+			found = true
+		else:
+			min_y = minf(min_y, local_bot)
+			max_y = maxf(max_y, local_top)
+	var model_height := clampf(max_y - min_y, 1.8, 3.2)
+	var center_y := 0.20 + min_y + model_height * 0.50
+	_cam_target = Vector3(0.0, center_y + 0.06, 0.0)
+	var half_fov_rad := deg_to_rad(_camera.fov * 0.5)
+	var needed_dist := (model_height * 0.5) / tan(half_fov_rad)
+	# Frame full character (~56-62% viewport height) with headroom & dais margin
+	_default_cam_dist = clampf(needed_dist * 1.62, 5.4, 7.2)
 
 
 func clear_character() -> void:
@@ -157,8 +244,9 @@ func clear_effect() -> void:
 
 func play_class_selection(class_id: String, appearance: Dictionary, play_showcase: bool = true) -> void:
 	show_character(class_id, appearance)
-	_cam_pullback = -0.45
+	_cam_pullback = 0.25
 	_target_yaw = IDLE_REST_YAW
+	_idle_return_delay = 3.0
 	if _character_pivot != null:
 		_character_pivot.rotation.y = IDLE_REST_YAW
 
@@ -435,7 +523,7 @@ func _build_stage() -> void:
 
 	_camera = Camera3D.new()
 	_camera.fov = 38.0
-	_camera.position = _base_cam_pos
+	_camera.position = Vector3(0.0, _cam_target.y + _default_cam_dist * 0.14, _default_cam_dist)
 	_camera.current = true
 	_world.add_child(_camera)
 	_camera.look_at(_cam_target, Vector3.UP)

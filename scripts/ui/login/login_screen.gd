@@ -26,6 +26,7 @@ var _brand: Dictionary = {}
 var _status_banner: Dictionary = {}
 var _footer: Dictionary = {}
 var _forgot_overlay: Control
+var _credits_modal: EtheriaCreditsModal
 var _right_margin: MarginContainer
 var _card_panel: PanelContainer
 var _busy: bool = false
@@ -307,7 +308,31 @@ func _build_ui() -> void:
 	_footer = EtheriaAuthTheme.make_footer(GAME_VERSION)
 	outer_vbox.add_child(_footer["row"] as HBoxContainer)
 
+	var attr_row := HBoxContainer.new()
+	attr_row.add_theme_constant_override("separation", 10)
+	outer_vbox.add_child(attr_row)
+
+	var dev_lbl := Label.new()
+	dev_lbl.text = "Developed by Ralph Emerson Almarez"
+	dev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var f_attr := EtheriaAuthTheme.font_body()
+	if f_attr != null:
+		dev_lbl.add_theme_font_override("font", f_attr)
+	dev_lbl.add_theme_font_size_override("font_size", 12)
+	dev_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_MUTED)
+	attr_row.add_child(dev_lbl)
+
+	var credits_btn := Button.new()
+	credits_btn.text = "Credits & About"
+	EtheriaAuthTheme.style_link_button(credits_btn)
+	credits_btn.pressed.connect(func() -> void:
+		if _credits_modal != null:
+			_credits_modal.visible = true
+	)
+	attr_row.add_child(credits_btn)
+
 	_build_forgot_overlay(right_pane)
+	_credits_modal = EtheriaCreditsModal.create_modal(_root)
 
 
 func _build_forgot_overlay(parent: Control) -> void:

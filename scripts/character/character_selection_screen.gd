@@ -34,6 +34,7 @@ var _create_button: Button
 var _delete_button: Button
 var _delete_modal: Control
 var _delete_prompt_label: Label
+var _credits_modal: EtheriaCreditsModal
 var _audio_drawer: PanelContainer
 var _music_slider: HSlider
 var _sfx_slider: HSlider
@@ -158,6 +159,16 @@ func _build_ui() -> void:
 	EtheriaAuthTheme.style_link_button(audio_btn)
 	audio_btn.pressed.connect(_toggle_audio_drawer)
 	top_bar.add_child(audio_btn)
+
+	var credits_btn := Button.new()
+	credits_btn.text = "Credits"
+	EtheriaAuthTheme.style_link_button(credits_btn)
+	credits_btn.pressed.connect(func() -> void:
+		_play_sfx("click")
+		if _credits_modal != null:
+			_credits_modal.visible = true
+	)
+	top_bar.add_child(credits_btn)
 
 	var change_realm_btn := Button.new()
 	change_realm_btn.text = "Change Realm"
@@ -379,6 +390,7 @@ func _build_ui() -> void:
 
 	_build_audio_drawer()
 	_build_delete_modal()
+	_credits_modal = EtheriaCreditsModal.create_modal(_root)
 
 
 func _build_audio_drawer() -> void:
