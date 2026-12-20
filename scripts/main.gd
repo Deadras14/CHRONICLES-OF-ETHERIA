@@ -9,6 +9,7 @@ var _network_ids: NetworkIdAllocator = NetworkIdAllocator.new()
 var _player: PlayerController
 var _player_hud: PlayerHud
 var _debug_overlay: PlayerDebugOverlay
+var _connect_panel: MultiplayerConnectPanel
 var _spawned_players: Dictionary = {}
 var _network: Variant
 var _online_mode: bool = false
@@ -18,13 +19,128 @@ var _is_showing_auth = true
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
 	_player_hud = get_node_or_null("UILayer/PlayerHUD") as PlayerHud
+	_setup_multiplayer_ui()
+	_connect_network_signals()
 
 	# Show auth screen first
 	show_auth_screen()
 
-	# If auth was successful, proceed with game
+	if ClientConfig.should_auto_connect_from_process() and _network != null:
+		var cfg := ClientConfig.from_process()
+		if _connect_panel != null:
+			_connect_panel.set_fields(cfg.server_address, cfg.port, cfg.display_name)
+		_start_multiplayer_client(cfg)
+		return
+
+	# If auth was successful, proceed with local play
 	if _is_showing_auth == false:
 		spawn_local_player()
+
+
+func _setup_multiplayer_ui() -> void:
+	if _connect_panel == null:
+		_connect_panel = MultiplayerConnectPanel.new()
+		_connect_panel.name = "MultiplayerConnectPanel"
+		add_child(_connect_panel)
+		_connect_panel.connect_requested.connect(_on_connect_requested)
+		_connect_panel.disconnect_requested.connect(_on_disconnect_requested)
+
+
+func _connect_network_signals() -> void:
+	if _network == null:
+		return
+	if _network.has_signal("connection_succeeded") and not _network.is_connected("connection_succeeded", _on_connection_succeeded):
+		_network.connect("connection_succeeded", _on_connection_succeeded)
+	if _network.has_signal("connection_failed") and not _network.is_connected("connection_failed", _on_connection_failed):
+		_network.connect("connection_failed", _on_connection_failed)
+	if _network.has_signal("server_disconnected") and not _network.is_connected("server_disconnected", _on_server_disconnected):
+		_network.connect("server_disconnected", _on_server_disconnected)
+	if _network.has_signal("client_disconnected") and not _network.is_connected("client_disconnected", _on_client_disconnected):
+		_network.connect("client_disconnected", _on_client_disconnected)
+
+
+func _on_connect_requested(address: String, port: int, display_name: String) -> void:
+	var cfg := ClientConfig.new()
+	cfg.server_address = address
+	cfg.port = port
+	cfg.display_name = display_name if not display_name.is_empty() else ClientConfig.DEFAULT_DISPLAY_NAME
+	_start_multiplayer_client(cfg)
+
+
+func _on_disconnect_requested() -> void:
+	if _network != null:
+		_network.stop_client("user_disconnected")
+
+
+func _start_multiplayer_client(cfg: ClientConfig) -> void:
+	if _network == null:
+		return
+	var world := get_node_or_null("World") as Node3D
+	if world == null:
+		push_error("MainScene: world node not found")
+		return
+	_despawn_offline_player()
+	_online_mode = true
+	var err: Error = _network.start_client(cfg, world)
+	if err != OK:
+		_online_mode = false
+		_network_status_detail = "Failed to start client (error=%d)" % err
+
+
+func _despawn_offline_player() -> void:
+	if _player != null and is_instance_valid(_player):
+		_player.queue_free()
+	_player = null
+	_spawned_players.clear()
+	if _player_hud != null:
+		_player_hud.bind_player(null)
+	if _debug_overlay != null:
+		_debug_overlay.bind_player(null)
+
+
+func _on_connection_succeeded(_network_id: int) -> void:
+	if _network == null:
+		return
+	var client_conn := _network.get("client") as ClientConnection
+	if client_conn == null:
+		return
+	var own := client_conn.get_own_player()
+	if own == null:
+		return
+	_player = own
+	if _player_hud != null:
+		_player_hud.bind_player(_player)
+	if _debug_overlay == null:
+		_debug_overlay = PlayerDebugOverlay.new()
+		_debug_overlay.name = "PlayerDebugOverlay"
+		add_child(_debug_overlay)
+	_debug_overlay.bind_player(_player)
+
+
+func _on_connection_failed(reason: String, detail: String) -> void:
+	_online_mode = false
+	_network_status_detail = reason if not reason.is_empty() else detail
+	_player = null
+
+
+func _on_server_disconnected(reason: String, detail: String) -> void:
+	_online_mode = false
+	_network_status_detail = reason if not reason.is_empty() else detail
+	_player = null
+	if _player_hud != null:
+		_player_hud.bind_player(null)
+	if _debug_overlay != null:
+		_debug_overlay.bind_player(null)
+
+
+func _on_client_disconnected(reason: String) -> void:
+	_online_mode = false
+	_network_status_detail = reason
+	_player = null
+	if _player_hud != null:
+		_player_hud.bind_player(null)
+	if _debug_overlay != null:
+		_debug_overlay.bind_player(null)
 
 func show_auth_screen() -> void:
 	# In a full implementation, this would show the auth_screen.tscn

@@ -5,7 +5,6 @@ const AuthWorldBackdrop := preload("res://scripts/ui/login/auth_world_backdrop.g
 
 signal logged_in(account_id: int, username: String, token: String)
 
-const API_BASE_URL := "http://localhost:8080"
 const REGISTER_SCENE_PATH := "res://scenes/ui/login/register_screen.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 const PREFS_PATH := "user://auth_prefs.cfg"
@@ -29,11 +28,14 @@ var _forgot_overlay: Control
 var _right_margin: MarginContainer
 var _card_panel: PanelContainer
 var _busy: bool = false
+var _auth_gateway: Variant
+var _pending_user: String = ""
 
 
 func _ready() -> void:
 	_build_ui()
 	_load_remembered_account()
+	_setup_auth_gateway()
 	_update_responsive_layout()
 	get_viewport().size_changed.connect(_update_responsive_layout)
 	_fade_in()
@@ -411,23 +413,26 @@ func _save_remembered_account(username: String) -> void:
 	cfg.save(PREFS_PATH)
 
 
+func _setup_auth_gateway() -> void:
+	_auth_gateway = get_node_or_null("/root/AuthGateway")
+	if _auth_gateway == null:
+		var gw_script := load("res://scripts/authentication/auth_gateway.gd") as GDScript
+		_auth_gateway = gw_script.new()
+		_auth_gateway.name = "LocalAuthGateway"
+		add_child(_auth_gateway)
+	if not _auth_gateway.health_checked.is_connected(_on_gateway_health):
+		_auth_gateway.health_checked.connect(_on_gateway_health)
+	if not _auth_gateway.login_completed.is_connected(_on_gateway_login):
+		_auth_gateway.login_completed.connect(_on_gateway_login)
+
+
 func _ping_server() -> void:
-	var http := HTTPRequest.new()
-	http.timeout = 2.0
-	add_child(http)
-	http.request_completed.connect(_on_ping_response.bind(http))
-	var err := http.request(API_BASE_URL + "/")
-	if err != OK:
-		EtheriaAuthTheme.set_server_status(_footer, false)
-		http.queue_free()
+	if _auth_gateway != null:
+		_auth_gateway.check_health()
 
 
-func _on_ping_response(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray, http: HTTPRequest) -> void:
-	http.queue_free()
-	if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 500:
-		EtheriaAuthTheme.set_server_status(_footer, true, "Local")
-	else:
-		EtheriaAuthTheme.set_server_status(_footer, false)
+func _on_gateway_health(online: bool, detail: String) -> void:
+	EtheriaAuthTheme.set_server_status(_footer, online, detail if online else "")
 
 
 func _on_show_password_toggled(toggled: bool) -> void:
@@ -457,51 +462,30 @@ func _on_login_pressed() -> void:
 		login_password_field.grab_focus()
 		return
 
+	_pending_user = user
 	_set_busy(true)
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Connecting to Etheria authentication server...", "info")
-
-	var http := HTTPRequest.new()
-	http.timeout = 8.0
-	add_child(http)
-	http.request_completed.connect(_on_login_response.bind(http, user))
-
-	var payload := JSON.stringify({"identity": user, "password": passw})
-	var headers := PackedStringArray(["Content-Type: application/json"])
-	var err := http.request(API_BASE_URL + "/api/auth/login", headers, HTTPClient.METHOD_POST, payload)
-	if err != OK:
-		_set_busy(false)
-		_show_error("Could not start authentication request.")
-		http.queue_free()
+	if _auth_gateway == null:
+		_setup_auth_gateway()
+	_auth_gateway.login(user, passw)
 
 
-func _on_login_response(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest, submitted_user: String = "") -> void:
-	http.queue_free()
-	if result != HTTPRequest.RESULT_SUCCESS:
-		_set_busy(false)
-		_show_error("Could not reach the authentication server. Please ensure the server is running.")
-		EtheriaAuthTheme.set_server_status(_footer, false)
+func _on_gateway_login(success: bool, data: Dictionary, error_message: String) -> void:
+	if success:
+		_save_remembered_account(_pending_user if not _pending_user.is_empty() else login_username_field.text.strip_edges())
+		EtheriaAuthTheme.set_server_status(_footer, true, "HTTPS" if _auth_gateway.get_base_url().begins_with("https://") else "Local")
+		EtheriaAuthTheme.set_status_banner(_status_banner, "Login successful! Entering Etheria...", "success")
+		logged_in.emit(int(data.get("account_id", 0)), str(data.get("username", "")), str(data.get("token", "")))
+		await get_tree().create_timer(0.65).timeout
+		if not is_inside_tree():
+			return
+		_busy = false
+		_transition_to(MAIN_SCENE_PATH)
 		return
-	var resp_text := body.get_string_from_utf8()
-	var json := JSON.new()
-	if json.parse(resp_text) == OK:
-		var data: Variant = json.get_data()
-		if data is Dictionary and data.has("token"):
-			_save_remembered_account(submitted_user if not submitted_user.is_empty() else login_username_field.text.strip_edges())
-			EtheriaAuthTheme.set_server_status(_footer, true, "Local")
-			EtheriaAuthTheme.set_status_banner(_status_banner, "Login successful! Entering Etheria...", "success")
-			logged_in.emit(int(data.get("account_id", 0)), str(data.get("username", "")), str(data.get("token", "")))
-			await get_tree().create_timer(0.65).timeout
-			if not is_inside_tree():
-				return
-			_busy = false
-			_transition_to(MAIN_SCENE_PATH)
-			return
-		elif data is Dictionary and data.has("error"):
-			_set_busy(false)
-			_show_error(str(data.error))
-			return
 	_set_busy(false)
-	_show_error("Authentication failed (Code: %d)" % response_code)
+	if error_message.contains("Could not reach"):
+		EtheriaAuthTheme.set_server_status(_footer, false)
+	_show_error(error_message)
 
 
 func _on_register_pressed() -> void:

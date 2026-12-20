@@ -141,7 +141,8 @@ func stop_server(reason: String = "server_shutdown") -> void:
 	var snapshot_before := server_host.get_status_snapshot()
 	var peer_targets := server_host.get_spawned_peer_ids()
 	for peer_id: int in peer_targets:
-		_rpc_client_server_shutdown.rpc_id(peer_id, reason)
+		if _is_peer_connected(peer_id):
+			_rpc_client_server_shutdown.rpc_id(peer_id, reason)
 	NetworkLog.info("NET", "Stopping server reason=%s connected_players=%d" % [reason, peer_targets.size()])
 	server_host.stop()
 	mode = Mode.NONE
@@ -393,7 +394,8 @@ func _on_server_player_joined(identity: PlayerIdentity, initial_state: Dictionar
 	for target_peer: int in existing_ids:
 		if target_peer == identity.peer_id:
 			continue
-		_rpc_client_player_spawned.rpc_id(target_peer, initial_state)
+		if _is_peer_connected(target_peer):
+			_rpc_client_player_spawned.rpc_id(target_peer, initial_state)
 	var hello_payload := {
 		"accepted": true,
 		"protocol_version": ServerHost.PROTOCOL_VERSION,
@@ -402,7 +404,8 @@ func _on_server_player_joined(identity: PlayerIdentity, initial_state: Dictionar
 		"players": server_host.get_spawn_states(),
 		"server_tick": server_host.get_tick(),
 	}
-	_rpc_client_hello_response.rpc_id(identity.peer_id, hello_payload)
+	if _is_peer_connected(identity.peer_id):
+		_rpc_client_hello_response.rpc_id(identity.peer_id, hello_payload)
 	NetworkLog.info("NET", "Registered peer=%d network_id=%d name='%s'; broadcast spawn to %d existing peers" % [identity.peer_id, identity.network_id, identity.display_name, maxi(existing_ids.size() - 1, 0)])
 	player_joined.emit(identity, initial_state)
 
@@ -414,7 +417,8 @@ func _on_server_player_left(identity: PlayerIdentity) -> void:
 	}
 	var remaining_ids := server_host.get_spawned_peer_ids()
 	for target_peer: int in remaining_ids:
-		_rpc_client_player_left.rpc_id(target_peer, payload)
+		if _is_peer_connected(target_peer):
+			_rpc_client_player_left.rpc_id(target_peer, payload)
 	NetworkLog.info("NET", "Broadcast leave peer=%d network_id=%d to %d remaining peers" % [identity.peer_id, identity.network_id, remaining_ids.size()])
 	player_left.emit(identity)
 
@@ -422,7 +426,8 @@ func _on_server_player_left(identity: PlayerIdentity) -> void:
 func _on_server_snapshot_ready(snapshot: Dictionary) -> void:
 	var target_ids := server_host.get_spawned_peer_ids()
 	for target_peer: int in target_ids:
-		_rpc_client_snapshot.rpc_id(target_peer, snapshot)
+		if _is_peer_connected(target_peer):
+			_rpc_client_snapshot.rpc_id(target_peer, snapshot)
 	snapshot_broadcast.emit(snapshot)
 
 
@@ -434,13 +439,20 @@ func _on_server_client_rejected(peer_id: int, reason: String) -> void:
 		"reason": reason,
 		"protocol_version": ServerHost.PROTOCOL_VERSION,
 	}
-	_rpc_client_hello_response.rpc_id(peer_id, payload)
+	if _is_peer_connected(peer_id):
+		_rpc_client_hello_response.rpc_id(peer_id, payload)
 	_disconnect_peer_safely(peer_id)
 	NetworkLog.warn("NET", "Sent rejection to peer=%d reason=%s and requested disconnect" % [peer_id, reason])
 
 
 func _on_server_peer_pending(peer_id: int) -> void:
 	server_peer_pending.emit(peer_id)
+
+
+func _is_peer_connected(peer_id: int) -> bool:
+	if not is_inside_tree() or multiplayer == null or not multiplayer.has_multiplayer_peer():
+		return false
+	return peer_id in multiplayer.get_peers()
 
 
 func _disconnect_peer_safely(peer_id: int) -> void:

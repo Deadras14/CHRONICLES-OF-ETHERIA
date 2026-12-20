@@ -18,6 +18,7 @@ backend/backend
 !.env.example
 config/local.*
 config/*.secret.*
+config/dev_tls/
 
 # Temporary & scratch files
 *.tmp

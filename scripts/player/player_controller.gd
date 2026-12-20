@@ -312,7 +312,8 @@ func _update_remote_presentation(delta: float) -> void:
 	var blend := clampf(remote_position_smoothing * delta, 0.0, 1.0)
 	global_position = global_position.lerp(_remote_state.position, blend)
 	velocity = _remote_state.velocity
-	_visual_yaw = _remote_state.visual_yaw
+	var yaw_blend := clampf(rotation_smoothing * delta, 0.0, 1.0)
+	_visual_yaw = lerp_angle(_visual_yaw, _remote_state.visual_yaw, yaw_blend)
 	_target_visual_yaw = _visual_yaw
 	_sprinting = _remote_state.sprinting
 	if _presentation != null:

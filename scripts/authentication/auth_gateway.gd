@@ -1,0 +1,226 @@
+extends Node
+
+## Client-side HTTPS/HTTP authentication gateway for Chronicles of Etheria.
+## Communicates with the Go auth backend (/api/auth/*) and holds in-memory session state.
+## Never stores plaintext passwords, never logs credentials/tokens, and never disables TLS verification.
+
+signal health_checked(online: bool, detail: String)
+signal register_completed(success: bool, data: Dictionary, error_message: String)
+signal login_completed(success: bool, data: Dictionary, error_message: String)
+signal logout_completed(success: bool, error_message: String)
+signal me_completed(success: bool, data: Dictionary, error_message: String)
+
+const DEFAULT_HTTP_URL := "http://127.0.0.1:8080"
+const DEFAULT_HTTPS_URL := "https://127.0.0.1:8443"
+const DEV_TLS_CERT_PATH := "res://config/dev_tls/cert.pem"
+const REQUEST_TIMEOUT_SECONDS := 8.0
+
+var base_url: String = DEFAULT_HTTP_URL
+var session_token: String = ""
+var account_id: int = 0
+var username: String = ""
+var _tls_options: TLSOptions
+
+
+func _ready() -> void:
+	configure_from_environment()
+
+
+func configure_from_environment() -> void:
+	var env_url := OS.get_environment("ETHERIA_AUTH_URL").strip_edges()
+	var cli_url := ""
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--auth-url="):
+			cli_url = arg.trim_prefix("--auth-url=").strip_edges()
+	var dev_cert := _load_dev_ca_cert()
+	if dev_cert != null:
+		_tls_options = TLSOptions.client(dev_cert)
+	else:
+		_tls_options = null
+	if not cli_url.is_empty():
+		base_url = cli_url
+	elif not env_url.is_empty():
+		base_url = env_url
+	elif dev_cert != null:
+		base_url = DEFAULT_HTTPS_URL
+	else:
+		base_url = DEFAULT_HTTP_URL
+
+
+func set_base_url(url: String) -> void:
+	base_url = url.strip_edges().trim_suffix("/")
+
+
+func get_base_url() -> String:
+	return base_url
+
+
+func is_authenticated() -> bool:
+	return not session_token.is_empty() and account_id > 0
+
+
+func clear_session() -> void:
+	session_token = ""
+	account_id = 0
+	username = ""
+
+
+func check_health() -> void:
+	var http := _create_http_request(2.5)
+	http.request_completed.connect(_on_health_completed.bind(http))
+	var err := http.request(base_url + "/healthz")
+	if err != OK:
+		http.queue_free()
+		health_checked.emit(false, "request_failed")
+
+
+func register_account(new_username: String, email: String, password: String) -> Error:
+	var payload := JSON.stringify({
+		"username": new_username.strip_edges(),
+		"email": email.strip_edges(),
+		"password": password,
+	})
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_register_completed.bind(http))
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	var err := http.request(base_url + "/api/auth/register", headers, HTTPClient.METHOD_POST, payload)
+	if err != OK:
+		http.queue_free()
+		register_completed.emit(false, {}, "Could not start registration request.")
+	return err
+
+
+func login(identity: String, password: String) -> Error:
+	var payload := JSON.stringify({
+		"identity": identity.strip_edges(),
+		"password": password,
+	})
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_login_completed.bind(http))
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	var err := http.request(base_url + "/api/auth/login", headers, HTTPClient.METHOD_POST, payload)
+	if err != OK:
+		http.queue_free()
+		login_completed.emit(false, {}, "Could not start authentication request.")
+	return err
+
+
+func logout() -> Error:
+	if session_token.is_empty():
+		clear_session()
+		logout_completed.emit(true, "")
+		return OK
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_logout_completed.bind(http))
+	var headers := PackedStringArray(["Authorization: Bearer " + session_token])
+	var err := http.request(base_url + "/api/auth/logout", headers, HTTPClient.METHOD_POST, "")
+	if err != OK:
+		http.queue_free()
+		clear_session()
+		logout_completed.emit(false, "Could not start logout request.")
+	return err
+
+
+func fetch_me() -> Error:
+	if session_token.is_empty():
+		me_completed.emit(false, {}, "Not authenticated.")
+		return ERR_UNAUTHORIZED
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_me_completed.bind(http))
+	var headers := PackedStringArray(["Authorization: Bearer " + session_token])
+	var err := http.request(base_url + "/api/auth/me", headers, HTTPClient.METHOD_GET)
+	if err != OK:
+		http.queue_free()
+		me_completed.emit(false, {}, "Could not start profile request.")
+	return err
+
+
+func _create_http_request(timeout_sec: float) -> HTTPRequest:
+	var http := HTTPRequest.new()
+	http.timeout = timeout_sec
+	if _tls_options != null:
+		http.set_tls_options(_tls_options)
+	add_child(http)
+	return http
+
+
+func _load_dev_ca_cert() -> X509Certificate:
+	if not FileAccess.file_exists(DEV_TLS_CERT_PATH):
+		return null
+	var cert := X509Certificate.new()
+	var err := cert.load(DEV_TLS_CERT_PATH)
+	if err != OK:
+		return null
+	return cert
+
+
+func _parse_json_dict(body: PackedByteArray) -> Dictionary:
+	var json := JSON.new()
+	if json.parse(body.get_string_from_utf8()) == OK:
+		var parsed: Variant = json.get_data()
+		if parsed is Dictionary:
+			return parsed as Dictionary
+	return {}
+
+
+func _on_health_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	var ok := result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 400
+	var detail := "HTTPS" if base_url.begins_with("https://") else "Local"
+	health_checked.emit(ok, detail if ok else "offline")
+
+
+func _on_register_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		register_completed.emit(false, {}, "Could not reach the authentication server. Please ensure the server is running.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and data.has("account_id"):
+		register_completed.emit(true, data, "")
+		return
+	var err_msg := str(data.get("error", "Registration failed (Code: %d)" % response_code))
+	register_completed.emit(false, data, err_msg)
+
+
+func _on_login_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		login_completed.emit(false, {}, "Could not reach the authentication server. Please ensure the server is running.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and data.has("token"):
+		session_token = str(data.get("token", ""))
+		account_id = int(data.get("account_id", 0))
+		username = str(data.get("username", ""))
+		login_completed.emit(true, data, "")
+		return
+	var err_msg := str(data.get("error", "Authentication failed (Code: %d)" % response_code))
+	login_completed.emit(false, data, err_msg)
+
+
+func _on_logout_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	clear_session()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		logout_completed.emit(false, "Could not reach the authentication server.")
+		return
+	if response_code >= 200 and response_code < 300:
+		logout_completed.emit(true, "")
+		return
+	var data := _parse_json_dict(body)
+	logout_completed.emit(false, str(data.get("error", "Logout failed (Code: %d)" % response_code)))
+
+
+func _on_me_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		me_completed.emit(false, {}, "Could not reach the authentication server.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and data.has("account_id"):
+		me_completed.emit(true, data, "")
+		return
+	if response_code == 401:
+		clear_session()
+	me_completed.emit(false, data, str(data.get("error", "Session validation failed (Code: %d)" % response_code)))

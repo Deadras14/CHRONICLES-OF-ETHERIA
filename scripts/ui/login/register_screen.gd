@@ -5,7 +5,6 @@ const AuthWorldBackdrop := preload("res://scripts/ui/login/auth_world_backdrop.g
 
 signal registration_success(account_id: int, username: String, token: String)
 
-const API_BASE_URL := "http://localhost:8080"
 const LOGIN_SCENE_PATH := "res://scenes/ui/login/login_screen.tscn"
 const GAME_VERSION := "v0.1.0-alpha"
 
@@ -28,10 +27,12 @@ var _req_len_label: Label
 var _req_match_label: Label
 var _req_email_label: Label
 var _busy: bool = false
+var _auth_gateway: Variant
 
 
 func _ready() -> void:
 	_build_ui()
+	_setup_auth_gateway()
 	_update_requirements()
 	_update_responsive_layout()
 	get_viewport().size_changed.connect(_update_responsive_layout)
@@ -237,7 +238,7 @@ func _build_ui() -> void:
 	show_password_check.toggled.connect(_on_show_password_toggled)
 	pass_hdr.add_child(show_password_check)
 	password_input = LineEdit.new()
-	EtheriaAuthTheme.style_line_edit(password_input, "Create a password (min 6 characters)", true)
+	EtheriaAuthTheme.style_line_edit(password_input, "Create a password (min 8 characters)", true)
 	password_input.custom_minimum_size = Vector2(0, 38)
 	password_input.text_changed.connect(func(_t: String) -> void: _update_requirements())
 	password_input.text_submitted.connect(func(_t: String) -> void: confirm_input.grab_focus())
@@ -338,11 +339,11 @@ func _update_requirements() -> void:
 		return
 	var email := email_input.text.strip_edges()
 	var email_ok := email.contains("@") and email.contains(".") and email.length() >= 5
-	var len_ok := password_input.text.length() >= 6
+	var len_ok := password_input.text.length() >= 8
 	var match_ok := not password_input.text.is_empty() and password_input.text == confirm_input.text
 
 	_set_req(_req_email_label, email_ok, "Valid email address")
-	_set_req(_req_len_label, len_ok, "Password at least 6 characters")
+	_set_req(_req_len_label, len_ok, "Password at least 8 characters")
 	_set_req(_req_match_label, match_ok, "Passwords match")
 
 
@@ -384,23 +385,26 @@ func _transition_to(scene_path: String) -> void:
 		get_tree().change_scene_to_file(scene_path)
 
 
+func _setup_auth_gateway() -> void:
+	_auth_gateway = get_node_or_null("/root/AuthGateway")
+	if _auth_gateway == null:
+		var gw_script := load("res://scripts/authentication/auth_gateway.gd") as GDScript
+		_auth_gateway = gw_script.new()
+		_auth_gateway.name = "LocalAuthGateway"
+		add_child(_auth_gateway)
+	if not _auth_gateway.health_checked.is_connected(_on_gateway_health):
+		_auth_gateway.health_checked.connect(_on_gateway_health)
+	if not _auth_gateway.register_completed.is_connected(_on_gateway_register):
+		_auth_gateway.register_completed.connect(_on_gateway_register)
+
+
 func _ping_server() -> void:
-	var http := HTTPRequest.new()
-	http.timeout = 2.0
-	add_child(http)
-	http.request_completed.connect(_on_ping_response.bind(http))
-	var err := http.request(API_BASE_URL + "/")
-	if err != OK:
-		EtheriaAuthTheme.set_server_status(_footer, false)
-		http.queue_free()
+	if _auth_gateway != null:
+		_auth_gateway.check_health()
 
 
-func _on_ping_response(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray, http: HTTPRequest) -> void:
-	http.queue_free()
-	if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 500:
-		EtheriaAuthTheme.set_server_status(_footer, true, "Local")
-	else:
-		EtheriaAuthTheme.set_server_status(_footer, false)
+func _on_gateway_health(online: bool, detail: String) -> void:
+	EtheriaAuthTheme.set_server_status(_footer, online, detail if online else "")
 
 
 func _on_show_password_toggled(toggled: bool) -> void:
@@ -425,8 +429,8 @@ func _on_register_pressed() -> void:
 		_show_error("Please enter a valid email address.")
 		email_input.grab_focus()
 		return
-	if passw.length() < 6:
-		_show_error("Password must be at least 6 characters.")
+	if passw.length() < 8:
+		_show_error("Password must be at least 8 characters.")
 		password_input.grab_focus()
 		return
 	if passw != conf:
@@ -439,48 +443,26 @@ func _on_register_pressed() -> void:
 
 	_set_busy(true)
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Creating your adventurer account...", "info")
-
-	var http := HTTPRequest.new()
-	http.timeout = 8.0
-	add_child(http)
-	http.request_completed.connect(_on_register_response.bind(http))
-
-	var payload := JSON.stringify({"username": user, "email": email, "password": passw})
-	var headers := PackedStringArray(["Content-Type: application/json"])
-	var err := http.request(API_BASE_URL + "/api/auth/register", headers, HTTPClient.METHOD_POST, payload)
-	if err != OK:
-		_set_busy(false)
-		_show_error("Could not start registration request.")
-		http.queue_free()
+	if _auth_gateway == null:
+		_setup_auth_gateway()
+	_auth_gateway.register_account(user, email, passw)
 
 
-func _on_register_response(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
-	http.queue_free()
-	if result != HTTPRequest.RESULT_SUCCESS:
-		_set_busy(false)
-		_show_error("Could not reach the authentication server. Please ensure the server is running.")
-		EtheriaAuthTheme.set_server_status(_footer, false)
+func _on_gateway_register(success: bool, data: Dictionary, error_message: String) -> void:
+	if success:
+		EtheriaAuthTheme.set_server_status(_footer, true, "HTTPS" if _auth_gateway.get_base_url().begins_with("https://") else "Local")
+		EtheriaAuthTheme.set_status_banner(_status_banner, "Account created! Returning to login...", "success")
+		registration_success.emit(int(data.get("account_id", 0)), str(data.get("username", "")), str(data.get("token", "")))
+		await get_tree().create_timer(0.85).timeout
+		if not is_inside_tree():
+			return
+		_busy = false
+		_transition_to(LOGIN_SCENE_PATH)
 		return
-	var resp_text := body.get_string_from_utf8()
-	var json := JSON.new()
-	if json.parse(resp_text) == OK:
-		var data: Variant = json.get_data()
-		if data is Dictionary and data.has("account_id"):
-			EtheriaAuthTheme.set_server_status(_footer, true, "Local")
-			EtheriaAuthTheme.set_status_banner(_status_banner, "Account created! Returning to login...", "success")
-			registration_success.emit(int(data.get("account_id", 0)), str(data.get("username", "")), str(data.get("token", "")))
-			await get_tree().create_timer(0.85).timeout
-			if not is_inside_tree():
-				return
-			_busy = false
-			_transition_to(LOGIN_SCENE_PATH)
-			return
-		elif data is Dictionary and data.has("error"):
-			_set_busy(false)
-			_show_error(str(data.error))
-			return
 	_set_busy(false)
-	_show_error("Registration failed (Code: %d)" % response_code)
+	if error_message.contains("Could not reach"):
+		EtheriaAuthTheme.set_server_status(_footer, false)
+	_show_error(error_message)
 
 
 func _on_back_pressed() -> void:
