@@ -32,6 +32,7 @@ var _played_ch1_intro: bool = false
 var _public_event_mgr: PublicEventManager
 var _boutique_mgr: BoutiqueManager
 var _skill_tree_mgr: SkillTreeManager
+var _quest_nav: QuestAutoNavigator
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -330,6 +331,18 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 	_world_hud.bind_skill_tree_manager(_skill_tree_mgr, str(char_data.get("class_id", "warrior")))
 	if _world_hud.get_mobile_hud() != null:
 		_world_hud.get_mobile_hud().bind_context(_player, _skill_ctrl, _skill_tree_mgr)
+	if _quest_nav == null and _player != null and world_node != null:
+		_quest_nav = QuestAutoNavigator.new()
+		_quest_nav.name = "QuestAutoNavigator"
+		add_child(_quest_nav)
+		_quest_nav.setup(_player, _quest_manager, _skill_ctrl, world_node)
+		var pi := _player.get_node_or_null("PlayerInput") as PlayerInput
+		if pi != null and not pi.manual_movement_detected.is_connected(_quest_nav.notify_manual_input):
+			pi.manual_movement_detected.connect(_quest_nav.notify_manual_input)
+	if _quest_nav != null:
+		_world_hud.bind_quest_navigator(_quest_nav)
+		if _world_hud.get_mobile_hud() != null:
+			_world_hud.get_mobile_hud().bind_navigator(_quest_nav)
 	if _social_manager == null:
 		_social_manager = SocialManager.new()
 		_social_manager.name = "SocialManager"

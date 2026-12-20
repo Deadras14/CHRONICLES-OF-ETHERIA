@@ -205,8 +205,10 @@ func refresh() -> void:
 				var qid := q.quest_id
 				action_btn.pressed.connect(func() -> void: _qm.claim_quest(qid))
 			elif status == "active":
-				action_btn.text = "IN PROGRESS"
-				action_btn.disabled = true
+				var is_tracked := _qm.get_tracked_quest_id() == q.quest_id
+				action_btn.text = "TRACKED ★" if is_tracked else "TRACK QUEST"
+				var qid := q.quest_id
+				action_btn.pressed.connect(func() -> void: _qm.set_tracked_quest(qid))
 			elif status == "claimed" and not q.repeatable:
 				action_btn.text = "CLAIMED"
 				action_btn.disabled = true

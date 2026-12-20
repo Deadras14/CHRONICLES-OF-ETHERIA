@@ -28,6 +28,7 @@ var _exp_label: Label
 var _class_icon: TextureRect
 var _location_label: Label
 var _minimap_dot: ColorRect
+var _minimap_quest_dot: ColorRect
 var _coords_label: Label
 var _status_label: Label
 var _gold_label: Label
@@ -78,6 +79,10 @@ var _minimap_panel: PanelContainer
 var _hotbar_wrap: HBoxContainer
 var _quest_tracker_panel: PanelContainer
 var _quest_tracker_lbl: Label
+var _nav_status_lbl: Label
+var _nav_btn: Button
+var _nav_cancel_btn: Button
+var _quest_nav: QuestAutoNavigator
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -112,6 +117,7 @@ func _process(_delta: float) -> void:
 			_coords_label.text = "Pos: (%.0f, %.0f)" % [p.x, p.z]
 	if _monster_target_box != null and _monster_target_box.visible:
 		_refresh_monster_target_ui()
+	_refresh_nav_hud()
 
 
 func toggle_minimap_size() -> void:
@@ -736,6 +742,12 @@ func _build_ui() -> void:
 	_minimap_dot.position = Vector2(64, 64)
 	map_bg.add_child(_minimap_dot)
 
+	_minimap_quest_dot = ColorRect.new()
+	_minimap_quest_dot.color = Color(1.0, 0.85, 0.22, 1.0)
+	_minimap_quest_dot.size = Vector2(8, 8)
+	_minimap_quest_dot.visible = false
+	map_bg.add_child(_minimap_quest_dot)
+
 	var mm_row := HBoxContainer.new()
 	mm_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	mm_row.add_theme_constant_override("separation", 6)
@@ -859,6 +871,43 @@ func _build_ui() -> void:
 	_quest_tracker_lbl.add_theme_font_size_override("font_size", 11)
 	_quest_tracker_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
 	qtv.add_child(_quest_tracker_lbl)
+
+	_nav_status_lbl = Label.new()
+	_nav_status_lbl.text = ""
+	_nav_status_lbl.visible = false
+	_nav_status_lbl.add_theme_font_size_override("font_size", 10)
+	_nav_status_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+	qtv.add_child(_nav_status_lbl)
+
+	var nav_row := HBoxContainer.new()
+	nav_row.add_theme_constant_override("separation", 4)
+	qtv.add_child(nav_row)
+
+	_nav_btn = Button.new()
+	_nav_btn.text = "AUTO-NAVIGATE"
+	_nav_btn.visible = false
+	_nav_btn.custom_minimum_size = Vector2(146, 26)
+	EtheriaAuthTheme.style_primary_button(_nav_btn)
+	_nav_btn.pressed.connect(func() -> void:
+		if _quest_nav == null:
+			return
+		if _quest_nav.get_state() == QuestAutoNavigator.NavState.NAVIGATING:
+			_quest_nav.pause_navigation("Paused by user")
+		else:
+			_quest_nav.start_navigation(true)
+	)
+	nav_row.add_child(_nav_btn)
+
+	_nav_cancel_btn = Button.new()
+	_nav_cancel_btn.text = "✕"
+	_nav_cancel_btn.visible = false
+	_nav_cancel_btn.custom_minimum_size = Vector2(28, 26)
+	EtheriaAuthTheme.style_secondary_button(_nav_cancel_btn)
+	_nav_cancel_btn.pressed.connect(func() -> void:
+		if _quest_nav != null:
+			_quest_nav.cancel_navigation("Cancelled")
+	)
+	nav_row.add_child(_nav_cancel_btn)
 
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
@@ -1090,6 +1139,66 @@ func get_skill_tree_panel() -> SkillTreePanel:
 
 func get_mobile_hud() -> MobileTouchHud:
 	return _mobile_hud
+
+
+func bind_quest_navigator(nav: QuestAutoNavigator) -> void:
+	_quest_nav = nav
+	if _quest_nav != null and not _quest_nav.state_changed.is_connected(_on_nav_state_changed):
+		_quest_nav.state_changed.connect(_on_nav_state_changed)
+	_refresh_nav_hud()
+
+
+func _on_nav_state_changed(_st: int, _txt: String, _dest: Dictionary) -> void:
+	_refresh_nav_hud()
+
+
+func _refresh_nav_hud() -> void:
+	if _nav_btn == null or _quest_manager == null:
+		return
+	var qid := _quest_manager.get_tracked_quest_id()
+	var has_q := not qid.is_empty()
+	_nav_btn.visible = has_q
+	if _nav_cancel_btn != null:
+		_nav_cancel_btn.visible = has_q and _quest_nav != null and _quest_nav.get_state() in [QuestAutoNavigator.NavState.NAVIGATING, QuestAutoNavigator.NavState.PAUSED]
+	if not has_q:
+		if _nav_status_lbl != null: _nav_status_lbl.visible = false
+		if _minimap_quest_dot != null: _minimap_quest_dot.visible = false
+		return
+	var q := QuestCatalog.get_quest(qid)
+	var info := QuestDestinationResolver.resolve_quest(q, _quest_manager)
+	if _minimap_quest_dot != null:
+		if bool(info.get("valid", false)):
+			var dp: Vector3 = info["pos"]
+			var nx := clampf((dp.x + 55.0) / 110.0, 0.04, 0.96)
+			var nz := clampf((dp.z + 55.0) / 100.0, 0.04, 0.96)
+			_minimap_quest_dot.position = Vector2(nx * _minimap_size - 4.0, nz * _minimap_size - 4.0)
+			_minimap_quest_dot.visible = true
+		else:
+			_minimap_quest_dot.visible = false
+	if _quest_nav != null:
+		var st := _quest_nav.get_state()
+		match st:
+			QuestAutoNavigator.NavState.NAVIGATING:
+				_nav_btn.text = "NAVIGATING..."
+			QuestAutoNavigator.NavState.PAUSED:
+				_nav_btn.text = "RESUME NAV"
+			QuestAutoNavigator.NavState.REACHED:
+				_nav_btn.text = "ARRIVED"
+			_:
+				_nav_btn.text = "AUTO-NAVIGATE"
+		if _nav_status_lbl != null:
+			var dist := _quest_nav.get_distance_to_destination()
+			if dist >= 0.0:
+				_nav_status_lbl.text = "%s • %.0fm" % [str(info.get("target_name", "")), dist]
+				_nav_status_lbl.visible = true
+			elif bool(info.get("valid", false)) and _player != null:
+				var dp2: Vector3 = info["pos"]
+				var d2 := Vector2(_player.global_position.x - dp2.x, _player.global_position.z - dp2.z).length()
+				_nav_status_lbl.text = "%s • %.0fm" % [str(info.get("target_name", "")), d2]
+				_nav_status_lbl.visible = true
+			else:
+				_nav_status_lbl.text = _quest_nav.get_status_text()
+				_nav_status_lbl.visible = not _nav_status_lbl.text.is_empty()
 
 
 func show_monster_target(target: Node3D) -> void:

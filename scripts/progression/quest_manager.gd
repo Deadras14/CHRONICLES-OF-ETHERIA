@@ -5,6 +5,7 @@ extends Node
 ## XP awards (capped at Level 100), and level-up notifications.
 
 signal quests_updated()
+signal tracked_quest_changed(quest_id: String)
 signal story_updated()
 signal progression_updated(level: int, xp: int, xp_to_next: int, gold: int, is_max_level: bool)
 signal leveled_up(new_level: int, is_max_level: bool)
@@ -19,6 +20,7 @@ var _story_choices: Dictionary = {} # choice_id -> option_id
 var _discovered_lore: Array[String] = []
 var _faction_rep: Dictionary = {"dawn_concord": 0, "veiled_watch": 0}
 var _unlocked_titles: Array[String] = []
+var _tracked_quest_id: String = ""
 var _gateway: Node
 var _inventory: InventoryManager
 
@@ -58,6 +60,25 @@ func is_max_level() -> bool:
 func get_quest_status(quest_id: String) -> String:
 	var st: Dictionary = _quest_states.get(quest_id, {})
 	return str(st.get("status", "available"))
+
+
+func set_tracked_quest(quest_id: String) -> void:
+	_tracked_quest_id = quest_id
+	tracked_quest_changed.emit(_tracked_quest_id)
+	quests_updated.emit()
+
+
+func get_tracked_quest_id() -> String:
+	if not _tracked_quest_id.is_empty():
+		var st := get_quest_status(_tracked_quest_id)
+		if st == "active" or st == "completed":
+			return _tracked_quest_id
+	for qid in _quest_states.keys():
+		var st := get_quest_status(str(qid))
+		if st == "active" or st == "completed":
+			_tracked_quest_id = str(qid)
+			return _tracked_quest_id
+	return ""
 
 
 func reset_daily_quests() -> int:
@@ -110,6 +131,9 @@ func accept_quest(quest_id: String) -> bool:
 		return false
 	var prev_cnt := int(_quest_states.get(quest_id, {}).get("completion_count", 0))
 	_quest_states[quest_id] = {"status": "active", "progress": {}, "completion_count": prev_cnt}
+	if _tracked_quest_id.is_empty():
+		_tracked_quest_id = quest_id
+		tracked_quest_changed.emit(_tracked_quest_id)
 	quest_feedback.emit("Accepted: %s" % q.title)
 	quests_updated.emit()
 	return true

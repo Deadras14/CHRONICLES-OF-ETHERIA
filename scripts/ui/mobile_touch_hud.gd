@@ -9,6 +9,8 @@ const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 var _player: PlayerController
 var _sc: SkillController
 var _stm: SkillTreeManager
+var _nav: QuestAutoNavigator
+var _nav_btn: Button
 var _skill_page: int = 0
 var _auto_attack: bool = false
 var _auto_cd: float = 0.0
@@ -32,6 +34,10 @@ func bind_context(player: PlayerController, sc: SkillController, stm: SkillTreeM
 	_sc = sc
 	_stm = stm
 	_refresh_skill_buttons()
+
+
+func bind_navigator(nav: QuestAutoNavigator) -> void:
+	_nav = nav
 
 
 func _ready() -> void:
@@ -131,6 +137,22 @@ func _build_ui() -> void:
 	EtheriaAuthTheme.style_secondary_button(targ_btn)
 	targ_btn.pressed.connect(select_nearest_target)
 	top_btns.add_child(targ_btn)
+
+	_nav_btn = Button.new()
+	_nav_btn.text = "AUTO-NAV"
+	_nav_btn.custom_minimum_size = Vector2(86, 36)
+	EtheriaAuthTheme.style_primary_button(_nav_btn)
+	_nav_btn.pressed.connect(func() -> void:
+		if _nav == null:
+			return
+		if _nav.get_state() == QuestAutoNavigator.NavState.NAVIGATING:
+			_nav.cancel_navigation("Cancelled")
+			_nav_btn.text = "AUTO-NAV"
+		else:
+			if _nav.start_navigation(true):
+				_nav_btn.text = "NAV: ON"
+	)
+	top_btns.add_child(_nav_btn)
 
 	var sk_row := HBoxContainer.new()
 	sk_row.alignment = BoxContainer.ALIGNMENT_END

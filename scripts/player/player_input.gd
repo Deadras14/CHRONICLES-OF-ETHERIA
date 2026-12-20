@@ -3,6 +3,9 @@ extends Node
 
 signal interact_requested()
 signal attack_requested()
+signal manual_movement_detected()
+
+var _auto_move_world_dir: Vector3 = Vector3.ZERO
 
 @export var zoom_step: float = 0.75
 @export var capture_mouse_on_enable: bool = true
@@ -54,6 +57,10 @@ func is_mouse_captured() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 
+func set_auto_move_world_dir(dir: Vector3) -> void:
+	_auto_move_world_dir = dir
+
+
 func sample_input(state: PlayerInputState, camera_rig: PlayerCameraRig) -> PlayerInputState:
 	if state == null:
 		state = PlayerInputState.new()
@@ -66,6 +73,13 @@ func sample_input(state: PlayerInputState, camera_rig: PlayerCameraRig) -> Playe
 	state.jump = Input.is_action_just_pressed("jump")
 	if camera_rig != null:
 		state.camera_yaw = camera_rig.get_yaw()
+	if state.move.length() > 0.05:
+		if _auto_move_world_dir != Vector3.ZERO:
+			_auto_move_world_dir = Vector3.ZERO
+			manual_movement_detected.emit()
+	elif _auto_move_world_dir.length() > 0.05:
+		var local_dir := _auto_move_world_dir.rotated(Vector3.UP, -state.camera_yaw)
+		state.move = Vector2(local_dir.x, local_dir.z).limit_length(1.0)
 	state.sequence += 1
 	return state
 

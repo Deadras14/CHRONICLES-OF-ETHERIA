@@ -88,6 +88,20 @@ func _build_terrain_and_bounds() -> void:
 	grass.material_override = gmat
 	add_child(grass)
 
+	# Walkable NavigationRegion3D for QuestAutoNavigator / NavigationAgent3D
+	var nav_reg := NavigationRegion3D.new()
+	nav_reg.name = "FrontierNavRegion"
+	var nav_mesh := NavigationMesh.new()
+	nav_mesh.set_vertices(PackedVector3Array([
+		Vector3(-58.0, 0.05, -58.0),
+		Vector3(58.0, 0.05, -58.0),
+		Vector3(58.0, 0.05, 58.0),
+		Vector3(-58.0, 0.05, 58.0),
+	]))
+	nav_mesh.add_polygon(PackedInt32Array([0, 1, 2, 3]))
+	nav_reg.navigation_mesh = nav_mesh
+	add_child(nav_reg)
+
 	# Dirt/Stone Frontier Roads & Grassland Variation Patches
 	for rdef in [
 		{"pos": Vector3(0.0, 0.015, -36.0), "size": Vector2(5.2, 34.0), "col": Color(0.44, 0.38, 0.29)},
