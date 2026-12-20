@@ -16,6 +16,7 @@ signal snapshot_broadcast(snapshot: Dictionary)
 signal snapshot_received(tick: int)
 signal client_players_changed()
 signal gathering_node_synced(node_id: String, available: bool, locked_by_char_id: int)
+signal skill_vfx_synced(network_id: int, skill_id: String, origin: Vector3, target_pos: Vector3)
 
 enum Mode {
 	NONE,
@@ -576,3 +577,23 @@ func _rpc_server_gathering_node_state(node_id: String, available: bool, locked_b
 @rpc("authority", "call_remote", "reliable", 0)
 func _rpc_client_gathering_node_state(node_id: String, available: bool, locked_by_char_id: int) -> void:
 	gathering_node_synced.emit(node_id, available, locked_by_char_id)
+
+
+func broadcast_skill_vfx(network_id: int, skill_id: String, origin: Vector3, target_pos: Vector3) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_skill_vfx.rpc(network_id, skill_id, origin, target_pos)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_skill_vfx.rpc_id(1, network_id, skill_id, origin, target_pos)
+
+
+@rpc("any_peer", "call_remote", "unreliable", 0)
+func _rpc_server_skill_vfx(network_id: int, skill_id: String, origin: Vector3, target_pos: Vector3) -> void:
+	if mode != Mode.SERVER:
+		return
+	skill_vfx_synced.emit(network_id, skill_id, origin, target_pos)
+	_rpc_client_skill_vfx.rpc(network_id, skill_id, origin, target_pos)
+
+
+@rpc("authority", "call_remote", "unreliable", 0)
+func _rpc_client_skill_vfx(network_id: int, skill_id: String, origin: Vector3, target_pos: Vector3) -> void:
+	skill_vfx_synced.emit(network_id, skill_id, origin, target_pos)

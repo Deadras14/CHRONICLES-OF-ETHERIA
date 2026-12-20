@@ -87,33 +87,42 @@ func activate_skill(skill_id: String) -> bool:
 		audio.play_sfx(skill.sfx_id)
 
 	var origin := _player.global_position
+	var pres := _player.get_presentation()
+	var muzzle := pres.get_weapon_muzzle_position() if pres != null else (origin + Vector3(0.0, 1.05, 0.0))
 	var forward := _get_player_forward()
 	var feedback := "%s activated!" % skill.skill_name
+	var sync_target := origin + forward * minf(skill.range_dist, 4.0)
 
 	match skill.kind:
 		"melee", "aoe_melee":
 			var target_pos := origin + forward * minf(skill.range_dist, 1.8)
-			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, target_pos, false)
+			sync_target = target_pos
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, target_pos, false, muzzle, _player)
 			var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, skill.attack_angle_deg, skill.damage, skill.accent_color, true)
 			if hits > 0:
 				feedback = "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
+				_trigger_camera_shake(0.08 if skill.kind == "melee" else 0.14, 0.14)
 		"nova":
-			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 1.5, false)
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 1.5, false, muzzle, _player)
 			var hits := _damage_targets_in_cone(origin, forward, skill.radius, 360.0, skill.damage, skill.accent_color, true)
 			if hits > 0:
 				feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
+			_trigger_camera_shake(0.13, 0.16)
 		"target_aoe":
 			var center := _find_target_point_ahead(origin, forward, skill.range_dist)
-			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, center, false)
+			sync_target = center
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, center, false, muzzle, _player)
 			var hits := _damage_targets_in_cone(center, forward, skill.radius, 360.0, skill.damage, skill.accent_color, false)
 			if hits > 0:
 				feedback = "%s blasted %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
+				_trigger_camera_shake(0.11, 0.14)
 		"projectile":
 			var ray_res := _trace_projectile_ray(origin, forward, skill.range_dist)
 			var hit_pos: Vector3 = ray_res["point"]
+			sync_target = hit_pos
 			var hit_target: PracticeTarget = ray_res["target"] as PracticeTarget
-			var travel_time := clampf(float(ray_res["dist"]) / maxf(skill.speed, 10.0), 0.08, 0.45)
-			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false)
+			var travel_time := clampf(float(ray_res["dist"]) / maxf(skill.speed, 10.0), 0.10, 0.45)
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false, muzzle, _player, travel_time)
 			get_tree().create_timer(travel_time).timeout.connect(func() -> void:
 				if not is_inside_tree():
 					return
@@ -160,6 +169,10 @@ func activate_skill(skill_id: String) -> bool:
 				player_hp_changed.emit(_hp, _max_hp)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin, false)
 			feedback = "%s active for %.1fs" % [skill.skill_name, skill.buff_duration]
+
+	var nm := get_node_or_null("/root/NetworkManager")
+	if nm != null and nm.has_method("broadcast_skill_vfx"):
+		nm.broadcast_skill_vfx(_player.get_network_id(), skill.skill_id, origin, sync_target)
 
 	skill_executed.emit(skill, feedback)
 	return true
@@ -283,36 +296,17 @@ func _trace_projectile_ray(origin: Vector3, dir: Vector3, max_range: float) -> D
 func _play_skill_animation(skill: SkillData) -> void:
 	if _player == null:
 		return
-	var visual := _player.get_node_or_null("Visual")
-	var model := visual.get_node_or_null("Model") if visual != null else null
-	var anim_player := model.get_node_or_null("AnimationPlayer") as AnimationPlayer if model != null else null
-	if anim_player == null or not anim_player.has_animation(skill.animation_name):
-		return
-	var anim := anim_player.get_animation(skill.animation_name)
-	var dur := 0.85
-	if anim != null:
-		anim.loop_mode = Animation.LOOP_NONE
-		dur = clampf(anim.length, 0.45, 1.35)
-	var tree := model.get_node_or_null("AnimationTree") as AnimationTree
-	if tree == null and visual != null:
-		tree = visual.get_node_or_null("AnimationTree") as AnimationTree
-	if tree != null:
-		tree.active = false
-	anim_player.play(skill.animation_name, 0.1)
-	_anim_lock_token += 1
-	var token := _anim_lock_token
-	get_tree().create_timer(dur).timeout.connect(_on_skill_anim_finished.bind(token))
+	var pres := _player.get_presentation()
+	if pres != null:
+		pres.play_skill_action(skill.animation_name, 0.10, 1.35)
 
 
-func _on_skill_anim_finished(token: int) -> void:
-	if token != _anim_lock_token or _player == null or not is_instance_valid(_player):
+func _trigger_camera_shake(strength: float, duration: float) -> void:
+	if _player == null:
 		return
-	var visual := _player.get_node_or_null("Visual")
-	if visual == null:
-		return
-	var tree := visual.get_node_or_null("AnimationTree") as AnimationTree
-	if tree != null:
-		tree.active = true
+	var rig := _player.get_camera_rig()
+	if rig != null:
+		rig.add_shake(strength, duration)
 
 
 func _find_skill(skill_id: String) -> SkillData:

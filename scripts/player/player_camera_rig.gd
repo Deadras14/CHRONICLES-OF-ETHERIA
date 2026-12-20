@@ -21,6 +21,10 @@ var _pitch: float = 0.0
 var _target_distance: float = 5.5
 var _current_distance: float = 5.5
 var _active: bool = false
+var _shake_strength: float = 0.0
+var _shake_duration: float = 0.0
+var _shake_elapsed: float = 0.0
+@export var shake_enabled: bool = true
 
 
 func _ready() -> void:
@@ -102,10 +106,22 @@ func set_distance(distance: float, immediate: bool = true) -> void:
 			_update_camera(0.0)
 
 
+func add_shake(strength: float, duration: float = 0.16) -> void:
+	if not shake_enabled:
+		return
+	_shake_strength = maxf(_shake_strength, clampf(strength, 0.0, 0.25))
+	_shake_duration = maxf(duration, 0.05)
+	_shake_elapsed = 0.0
+
+
 func _process(delta: float) -> void:
 	if not _active or _target == null:
 		return
 	_current_distance = lerpf(_current_distance, _target_distance, clampf(zoom_smoothing * delta, 0.0, 1.0))
+	if _shake_strength > 0.001:
+		_shake_elapsed += delta
+		if _shake_elapsed >= _shake_duration:
+			_shake_strength = 0.0
 	_update_camera(delta)
 
 
@@ -130,6 +146,14 @@ func _update_camera(_delta: float) -> void:
 				var allowed_distance := maxf(hit_distance - collision_margin, 0.5)
 				camera_position = pivot + offset.normalized() * allowed_distance
 	_camera.global_position = camera_position
+	if _shake_strength > 0.001 and _shake_duration > 0.0:
+		var decay := 1.0 - clampf(_shake_elapsed / _shake_duration, 0.0, 1.0)
+		var amp := _shake_strength * decay
+		_camera.global_position += Vector3(
+			sin(_shake_elapsed * 65.0) * amp,
+			cos(_shake_elapsed * 52.0) * amp * 0.7,
+			0.0
+		)
 	if camera_position.distance_squared_to(pivot) > 0.0001:
 		_camera.look_at(pivot, Vector3.UP)
 

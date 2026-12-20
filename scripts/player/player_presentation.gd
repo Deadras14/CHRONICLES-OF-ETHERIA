@@ -52,6 +52,8 @@ var _playback: AnimationNodeStateMachinePlayback
 var _current_state: String = "Idle"
 var _land_lock: float = 0.0
 var _initialized: bool = false
+var _action_lock_token: int = 0
+var _in_skill_action: bool = false
 
 
 func _ready() -> void:
@@ -144,6 +146,41 @@ func _resolve_animation_name(animation_name: String) -> String:
 	if _animation_player != null and _animation_player.has_animation(animation_name):
 		return animation_name
 	return FALLBACK_ANIMATION
+
+
+func play_skill_action(anim_name: String, blend_in: float = 0.10, max_dur: float = 1.25) -> float:
+	if not _initialized or _animation_player == null or not _animation_player.has_animation(anim_name):
+		return 0.0
+	var anim := _animation_player.get_animation(anim_name)
+	var dur := 0.85
+	if anim != null:
+		anim.loop_mode = Animation.LOOP_NONE
+		dur = clampf(anim.length, 0.40, max_dur)
+	_in_skill_action = true
+	if _tree != null:
+		_tree.active = false
+	_animation_player.play(anim_name, blend_in)
+	_action_lock_token += 1
+	var token := _action_lock_token
+	if is_inside_tree():
+		get_tree().create_timer(dur).timeout.connect(func() -> void:
+			if token != _action_lock_token or not is_instance_valid(self):
+				return
+			_in_skill_action = false
+			if _tree != null:
+				_tree.active = true
+				if _playback != null:
+					_playback.travel(_current_state)
+		)
+	return dur
+
+
+func get_weapon_muzzle_position(slot_name: String = "handslot_r") -> Vector3:
+	if _skeleton != null:
+		var ba := _skeleton.find_child(slot_name, true, false) as BoneAttachment3D
+		if ba != null:
+			return ba.global_position + Vector3(0.0, 0.18, 0.0)
+	return global_position + Vector3(0.0, 1.05, 0.0)
 
 
 func update_state(horizontal_speed: float, vertical_velocity: float, on_floor: bool, delta: float) -> String:
