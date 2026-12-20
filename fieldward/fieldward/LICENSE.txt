@@ -1,0 +1,11 @@
+FIELDWARD - Fantasy RPG UI (PNG pack) - licence
+
+You may:
+- use the pictures in any number of your own games and apps, free or commercial;
+- change, recolour, cut and combine them.
+
+You may not:
+- sell, share or give away the pictures themselves, changed or not, as assets or as part of another asset pack;
+- use them to train AI models.
+
+The fonts in fonts/ are under the SIL Open Font License 1.1 (see the licence files); those terms apply to them.

@@ -1,0 +1,132 @@
+{
+ "btn_wide_stone": {
+  "mode": "h",
+  "margins_1x": [
+   29,
+   6,
+   29,
+   6
+  ],
+  "margins_2x": [
+   58,
+   12,
+   58,
+   12
+  ],
+  "order": "left, top, right, bottom (px of the exported PNG, including the transparent pad on interactive pieces)",
+  "text_area_1x": [
+   19,
+   15,
+   159,
+   50
+  ]
+ },
+ "btn_wide_leather": {
+  "mode": "h",
+  "margins_1x": [
+   29,
+   6,
+   29,
+   6
+  ],
+  "margins_2x": [
+   58,
+   12,
+   58,
+   12
+  ],
+  "order": "left, top, right, bottom (px of the exported PNG, including the transparent pad on interactive pieces)",
+  "text_area_1x": [
+   19,
+   15,
+   158,
+   50
+  ]
+ },
+ "btn_round_stone": {
+  "mode": "fixed-size",
+  "note": "does not stretch: use at the exported size or scale it uniformly",
+  "text_area_1x": [
+   19,
+   18,
+   57,
+   58
+  ]
+ },
+ "checkbox_off": {
+  "mode": "fixed-size",
+  "note": "does not stretch: use at the exported size or scale it uniformly"
+ },
+ "checkbox_on": {
+  "mode": "fixed-size",
+  "note": "does not stretch: use at the exported size or scale it uniformly"
+ },
+ "toggle_off": {
+  "mode": "fixed-size",
+  "note": "does not stretch: use at the exported size or scale it uniformly"
+ },
+ "toggle_on": {
+  "mode": "fixed-size",
+  "note": "does not stretch: use at the exported size or scale it uniformly"
+ },
+ "slot_empty": {
+  "mode": "both",
+  "margins_1x": [
+   17,
+   17,
+   17,
+   17
+  ],
+  "margins_2x": [
+   34,
+   34,
+   34,
+   34
+  ],
+  "order": "left, top, right, bottom (px of the exported PNG, including the transparent pad on interactive pieces)",
+  "text_area_1x": [
+   11,
+   11,
+   56,
+   56
+  ]
+ },
+ "slot_rare": {
+  "mode": "both",
+  "margins_1x": [
+   11,
+   11,
+   11,
+   11
+  ],
+  "margins_2x": [
+   22,
+   22,
+   22,
+   22
+  ],
+  "order": "left, top, right, bottom (px of the exported PNG, including the transparent pad on interactive pieces)"
+ },
+ "tooltip_frame": {
+  "mode": "both",
+  "margins_1x": [
+   42,
+   38,
+   42,
+   38
+  ],
+  "margins_2x": [
+   84,
+   76,
+   84,
+   76
+  ],
+  "order": "left, top, right, bottom (px of the exported PNG, including the transparent pad on interactive pieces)",
+  "text_area_1x": [
+   13,
+   15,
+   196,
+   92
+  ]
+ }
+}

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://testscene123"]
+
+[ext_resource type="Script" path="res://scripts/ui/login/login_screen.gd" id="1_login_script"]
+
+[node name="TestRoot" type="CanvasLayer"]
+script = ExtResource("1_login_script")

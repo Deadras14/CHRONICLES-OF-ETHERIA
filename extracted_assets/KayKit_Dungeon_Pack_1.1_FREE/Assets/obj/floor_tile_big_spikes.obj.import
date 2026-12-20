@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cwj5ub5uy26vg"
+path="res://.godot/imported/floor_tile_big_spikes.obj-f17aba44bc6e02cc5c7f14e5ad27b0bd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/floor_tile_big_spikes.obj-f17aba44bc6e02cc5c7f14e5ad27b0bd.mesh"]
+
+source_file="res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/obj/floor_tile_big_spikes.obj"
+dest_files=["res://.godot/imported/floor_tile_big_spikes.obj-f17aba44bc6e02cc5c7f14e5ad27b0bd.mesh", "res://.godot/imported/floor_tile_big_spikes.obj-f17aba44bc6e02cc5c7f14e5ad27b0bd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

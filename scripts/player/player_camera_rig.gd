@@ -1,0 +1,139 @@
+class_name PlayerCameraRig
+extends Node3D
+
+@export var pivot_height: float = 1.45
+@export var min_distance: float = 2.5
+@export var max_distance: float = 9.0
+@export var default_distance: float = 5.5
+@export var min_pitch_degrees: float = -10.0
+@export var max_pitch_degrees: float = 65.0
+@export var default_pitch_degrees: float = 20.0
+@export var default_yaw: float = 0.0
+@export var mouse_sensitivity: float = 0.0025
+@export var zoom_smoothing: float = 12.0
+@export var collision_margin: float = 0.25
+@export var collision_mask: int = 1
+
+var _target: Node3D
+var _camera: Camera3D
+var _yaw: float = 0.0
+var _pitch: float = 0.0
+var _target_distance: float = 5.5
+var _current_distance: float = 5.5
+var _active: bool = false
+
+
+func _ready() -> void:
+	_target = get_parent() as Node3D
+	_camera = get_node_or_null("Camera3D") as Camera3D
+	_yaw = default_yaw
+	_pitch = deg_to_rad(default_pitch_degrees)
+	_target_distance = clampf(default_distance, min_distance, max_distance)
+	_current_distance = _target_distance
+	set_process(false)
+	if _camera != null:
+		_camera.current = false
+
+
+func set_camera_active(active: bool) -> void:
+	_active = active
+	if _camera != null:
+		_camera.current = active
+	set_process(active)
+	if active:
+		_update_camera(0.0)
+
+
+func is_camera_active() -> bool:
+	return _active
+
+
+func get_camera() -> Camera3D:
+	return _camera
+
+
+func get_yaw() -> float:
+	return _yaw
+
+
+func get_pitch() -> float:
+	return _pitch
+
+
+func get_distance() -> float:
+	return _current_distance
+
+
+func get_target_distance() -> float:
+	return _target_distance
+
+
+func get_pivot_position() -> Vector3:
+	if _target == null:
+		return global_position + Vector3(0.0, pivot_height, 0.0)
+	return _target.global_position + Vector3(0.0, pivot_height, 0.0)
+
+
+func orbit(pixel_delta: Vector2) -> void:
+	_yaw = wrapf(_yaw - pixel_delta.x * mouse_sensitivity, -PI, PI)
+	_pitch = clampf(_pitch + pixel_delta.y * mouse_sensitivity, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
+
+
+func set_orbit(yaw_radians: float, pitch_radians: float) -> void:
+	_yaw = wrapf(yaw_radians, -PI, PI)
+	_pitch = clampf(pitch_radians, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
+	if _active:
+		_update_camera(0.0)
+
+
+func zoom_by(steps: float) -> void:
+	_target_distance = clampf(_target_distance + steps, min_distance, max_distance)
+	if not _active or zoom_smoothing <= 0.0:
+		_current_distance = _target_distance
+		if _active:
+			_update_camera(0.0)
+
+
+func set_distance(distance: float, immediate: bool = true) -> void:
+	_target_distance = clampf(distance, min_distance, max_distance)
+	if immediate:
+		_current_distance = _target_distance
+		if _active:
+			_update_camera(0.0)
+
+
+func _process(delta: float) -> void:
+	if not _active or _target == null:
+		return
+	_current_distance = lerpf(_current_distance, _target_distance, clampf(zoom_smoothing * delta, 0.0, 1.0))
+	_update_camera(delta)
+
+
+func _update_camera(_delta: float) -> void:
+	if _camera == null or _target == null:
+		return
+	var pivot := get_pivot_position()
+	var offset := _compute_offset(_current_distance)
+	var camera_position := pivot + offset
+	if is_inside_tree():
+		var space_state := get_world_3d().direct_space_state
+		if space_state != null:
+			var query := PhysicsRayQueryParameters3D.create(pivot, camera_position)
+			query.collision_mask = collision_mask
+			query.collide_with_areas = false
+			if _target is CollisionObject3D:
+				query.exclude = [(_target as CollisionObject3D).get_rid()]
+			var hit: Dictionary = space_state.intersect_ray(query)
+			if not hit.is_empty():
+				var hit_position: Vector3 = hit.get("position", camera_position)
+				var hit_distance := pivot.distance_to(hit_position)
+				var allowed_distance := maxf(hit_distance - collision_margin, 0.5)
+				camera_position = pivot + offset.normalized() * allowed_distance
+	_camera.global_position = camera_position
+	if camera_position.distance_squared_to(pivot) > 0.0001:
+		_camera.look_at(pivot, Vector3.UP)
+
+
+func _compute_offset(distance: float) -> Vector3:
+	var elevation := Vector3(0.0, sin(_pitch), cos(_pitch)) * distance
+	return Basis(Vector3.UP, _yaw) * elevation

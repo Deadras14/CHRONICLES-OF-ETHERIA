@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ci5x0uu384ve0"
+path="res://.godot/imported/table_long.obj-51f1325ec48ee860ded146391e5567eb.mesh"
+
+[deps]
+
+files=["res://.godot/imported/table_long.obj-51f1325ec48ee860ded146391e5567eb.mesh"]
+
+source_file="res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/obj/table_long.obj"
+dest_files=["res://.godot/imported/table_long.obj-51f1325ec48ee860ded146391e5567eb.mesh", "res://.godot/imported/table_long.obj-51f1325ec48ee860ded146391e5567eb.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

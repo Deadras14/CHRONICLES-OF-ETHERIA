@@ -1,0 +1,95 @@
+class_name PlayerInput
+extends Node
+
+signal interact_requested()
+
+@export var zoom_step: float = 0.75
+@export var capture_mouse_on_enable: bool = true
+
+var _enabled: bool = false
+var _mouse_captured: bool = false
+var _camera_rig: PlayerCameraRig
+
+
+func _ready() -> void:
+	_camera_rig = get_parent().get_node_or_null("CameraRig") as PlayerCameraRig
+
+
+func set_input_enabled(enabled: bool) -> void:
+	_enabled = enabled
+	if not enabled:
+		clear_mouse_capture()
+	elif capture_mouse_on_enable:
+		capture_mouse()
+
+
+func is_input_enabled() -> bool:
+	return _enabled
+
+
+func capture_mouse() -> void:
+	_mouse_captured = true
+	if not is_inside_tree():
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func clear_mouse_capture() -> void:
+	_mouse_captured = false
+	if not is_inside_tree():
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func is_mouse_captured() -> bool:
+	if not _mouse_captured:
+		return false
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return true
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func sample_input(state: PlayerInputState, camera_rig: PlayerCameraRig) -> PlayerInputState:
+	if state == null:
+		state = PlayerInputState.new()
+	state.move = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	state.sprint = Input.is_action_pressed("sprint")
+	state.jump = Input.is_action_just_pressed("jump")
+	if camera_rig != null:
+		state.camera_yaw = camera_rig.get_yaw()
+	state.sequence += 1
+	return state
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _enabled:
+		return
+	if event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		if is_mouse_captured() and _camera_rig != null:
+			_camera_rig.orbit(motion.relative)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		clear_mouse_capture()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact"):
+		interact_requested.emit()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("camera_zoom_in"):
+		if _camera_rig != null:
+			_camera_rig.zoom_by(-zoom_step)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("camera_zoom_out"):
+		if _camera_rig != null:
+			_camera_rig.zoom_by(zoom_step)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.pressed and button.button_index == MOUSE_BUTTON_LEFT and not is_mouse_captured():
+			capture_mouse()
+			get_viewport().set_input_as_handled()

@@ -1,0 +1,134 @@
+{
+ "bar_fill_hp_normal": {
+  "left": 10,
+  "top": 0,
+  "right": 10,
+  "bottom": 0
+ },
+ "bar_frame_normal": {
+  "left": 18,
+  "top": 0,
+  "right": 18,
+  "bottom": 0
+ },
+ "camp_button_dark_disabled": {
+  "left": 26,
+  "top": 26,
+  "right": 26,
+  "bottom": 26
+ },
+ "camp_button_dark_hover": {
+  "left": 26,
+  "top": 26,
+  "right": 26,
+  "bottom": 26
+ },
+ "camp_button_dark_normal": {
+  "left": 26,
+  "top": 26,
+  "right": 26,
+  "bottom": 26
+ },
+ "camp_button_dark_pressed": {
+  "left": 26,
+  "top": 26,
+  "right": 26,
+  "bottom": 26
+ },
+ "camp_button_green_disabled": {
+  "left": 28,
+  "top": 28,
+  "right": 28,
+  "bottom": 28
+ },
+ "camp_button_green_hover": {
+  "left": 28,
+  "top": 28,
+  "right": 28,
+  "bottom": 28
+ },
+ "camp_button_green_normal": {
+  "left": 28,
+  "top": 28,
+  "right": 28,
+  "bottom": 28
+ },
+ "camp_button_green_pressed": {
+  "left": 28,
+  "top": 28,
+  "right": 28,
+  "bottom": 28
+ },
+ "camp_card_normal": {
+  "left": 22,
+  "top": 22,
+  "right": 22,
+  "bottom": 22
+ },
+ "camp_panel_green_normal": {
+  "left": 46,
+  "top": 46,
+  "right": 46,
+  "bottom": 46
+ },
+ "camp_row_hover": {
+  "left": 24,
+  "top": 24,
+  "right": 24,
+  "bottom": 24
+ },
+ "camp_row_normal": {
+  "left": 24,
+  "top": 24,
+  "right": 24,
+  "bottom": 24
+ },
+ "camp_row_selected": {
+  "left": 26,
+  "top": 26,
+  "right": 26,
+  "bottom": 26
+ },
+ "camp_slider_track_normal": {
+  "left": 24,
+  "top": 0,
+  "right": 24,
+  "bottom": 0
+ },
+ "camp_slot_hover": {
+  "left": 24,
+  "top": 24,
+  "right": 24,
+  "bottom": 24
+ },
+ "camp_slot_normal": {
+  "left": 24,
+  "top": 24,
+  "right": 24,
+  "bottom": 24
+ },
+ "camp_slot_selected": {
+  "left": 34,
+  "top": 34,
+  "right": 34,
+  "bottom": 34
+ },
+ "camp_tab_hover": {
+  "left": 30,
+  "top": 30,
+  "right": 30,
+  "bottom": 30
+ },
+ "camp_tab_normal": {
+  "left": 30,
+  "top": 30,
+  "right": 30,
+  "bottom": 30
+ },
+ "camp_tab_selected": {
+  "left": 34,
+  "top": 34,
+  "right": 34,
+  "bottom": 34
+ }
+}

@@ -1,0 +1,31 @@
+# Godot 4 generated caches and local editor state
+.godot/
+*.translation
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Go build outputs & local binaries
+backend/backend
+*.exe
+*.out
+*.test
+
+# Local secrets & environment configuration (never commit real secrets)
+.env
+.env.*
+!.env.example
+config/local.*
+config/*.secret.*
+
+# Temporary & scratch files
+*.tmp
+*.bak
+*.swp
+*~
+res:/
+
+# Exported builds
+build/
+exports/

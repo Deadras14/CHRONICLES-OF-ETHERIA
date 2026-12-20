@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://r7x3ly8ns8l2"
+path="res://.godot/imported/wall_cracked.obj-b56f083242b9219b6f75f9409b50fc1f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wall_cracked.obj-b56f083242b9219b6f75f9409b50fc1f.mesh"]
+
+source_file="res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/obj/wall_cracked.obj"
+dest_files=["res://.godot/imported/wall_cracked.obj-b56f083242b9219b6f75f9409b50fc1f.mesh", "res://.godot/imported/wall_cracked.obj-b56f083242b9219b6f75f9409b50fc1f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

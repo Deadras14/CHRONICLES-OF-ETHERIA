@@ -1,0 +1,37 @@
+Classic MMO RPG UI - License
+Copyright (c) 2026 StationSupply. All rights reserved except as granted below.
+
+By purchasing or downloading this asset pack ("the Assets": all PNG files, JSON data, the recolour script, the Godot scenes, scripts and
+theme in this package), you, the "Licensee", receive a non-exclusive, worldwide, perpetual, non-transferable license under these terms.
+
+YOU MAY
+1. Use the Assets in an unlimited number of personal and commercial games, applications, prototypes, game-jam entries and other interactive
+   projects, released on any platform or store.
+2. Modify, recolor, resize, crop and combine the Assets with other work inside your projects.
+3. Use the Assets in promotional material (trailers, screenshots, store pages) for projects that include them.
+4. Use the included Godot scenes, scripts and theme in your projects, modified or unmodified.
+
+Credit is appreciated but not required (for example "UI by StationSupply").
+
+YOU MAY NOT
+1. Resell, sublicense, redistribute or share the Assets themselves, as-is or modified, on their own or as part of another asset pack,
+   template, UI kit, icon set, font, sprite collection or similar product, whether paid or free.
+2. Make the Assets available in a form that lets others extract and reuse them as standalone assets (for example, uploading the source
+   files to a public repository). Shipping them compiled or packed inside your game is fine.
+3. Claim the Assets as your own original artwork, or register them as a trademark or logo.
+4. Use the Assets to train machine-learning or image-generation models.
+
+TEAMS
+A team or studio working on the same project may share the Assets internally among its members for that project.
+
+NO WARRANTY
+The Assets are provided "as is", without warranty of any kind. In no event shall StationSupply be liable for any claim, damages or other
+liability arising from the use of the Assets.
+
+AI DISCLOSURE
+The frames, panels, buttons, bars and icons were created with an AI image-generation model, then cut, cleaned, recoloured and composed by
+code. The empty bar frames, fills, slider and scrollbar parts, check mark, toggle states, item slots and all button states were made in
+code. The example screens, the Godot scenes and scripts and the recolour script were written with an AI assistant.
+
+The bundled font Caudex (GodotDemo/fonts/) is not part of the Assets: it is licensed separately by its authors under the SIL Open Font
+License 1.1 (GodotDemo/fonts/OFL.txt) and you may use, embed and redistribute it under that licence.

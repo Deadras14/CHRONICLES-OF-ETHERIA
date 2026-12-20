@@ -1,0 +1,420 @@
+class_name PlayerController
+extends CharacterBody3D
+
+signal vitals_changed(hit_points: int, max_hit_points: int, skill_points: int, max_skill_points: int)
+signal identity_changed(display_name: String, character_level: int, character_class: String)
+signal authority_mode_changed(mode: AuthorityMode)
+signal local_jump_requested()
+signal interaction_triggered(target: Interactable)
+
+enum AuthorityMode {
+	LOCAL_PREDICTION,
+	SERVER_SIMULATION,
+	REMOTE_PRESENTATION,
+}
+
+@export var display_name: String = "Wanderer"
+@export var character_level: int = 1
+@export var character_class: String = "Swordsman"
+@export var max_hit_points: int = 100
+@export var max_skill_points: int = 50
+@export var starting_hit_points: int = 100
+@export var starting_skill_points: int = 50
+@export var walk_speed: float = 3.2
+@export var run_speed: float = 6.0
+@export var acceleration: float = 24.0
+@export var deceleration: float = 28.0
+@export var air_control: float = 0.35
+@export var jump_height: float = 1.3
+@export var gravity: float = 20.0
+@export var rotation_smoothing: float = 12.0
+@export var remote_position_smoothing: float = 14.0
+@export var initial_network_id: int = 0
+@export var local_player: bool = false
+@export var camera_rig_path: NodePath = ^"CameraRig"
+@export var presentation_path: NodePath = ^"Visual"
+@export var player_input_path: NodePath = ^"PlayerInput"
+@export var interaction_origin_path: NodePath = ^"InteractionOrigin"
+
+var authority_mode: AuthorityMode = AuthorityMode.REMOTE_PRESENTATION
+var network_id: int = 0
+
+var _camera_rig: PlayerCameraRig
+var _presentation: PlayerPresentation
+var _player_input: PlayerInput
+var _interaction_origin: Marker3D
+var _interactor: PlayerInteractor
+var _input_state: PlayerInputState = PlayerInputState.new()
+var _last_local_command: PlayerInputState = PlayerInputState.new()
+var _pending_server_input: PlayerInputState
+var _has_server_input: bool = false
+var _remote_state: PlayerReplicationState = PlayerReplicationState.new()
+var _has_remote_state: bool = false
+var _server_correction_target: Vector3 = Vector3.ZERO
+var _server_correction_blend_speed: float = 10.0
+var _has_server_correction: bool = false
+var _device_input_enabled: bool = true
+var _visual_yaw: float = 0.0
+var _target_visual_yaw: float = 0.0
+var _sprinting: bool = false
+var _tick: int = 0
+var _display_name: String = "Wanderer"
+var _character_level: int = 1
+var _character_class: String = "Swordsman"
+var _hit_points: int = 100
+var _max_hit_points: int = 100
+var _skill_points: int = 50
+var _max_skill_points: int = 50
+
+
+func _ready() -> void:
+	_camera_rig = get_node_or_null(camera_rig_path) as PlayerCameraRig
+	_presentation = get_node_or_null(presentation_path) as PlayerPresentation
+	_player_input = get_node_or_null(player_input_path) as PlayerInput
+	_interaction_origin = get_node_or_null(interaction_origin_path) as Marker3D
+	_interactor = _interaction_origin as PlayerInteractor
+	if _player_input != null and not _player_input.interact_requested.is_connected(_on_interact_requested):
+		_player_input.interact_requested.connect(_on_interact_requested)
+	if _interactor != null and not _interactor.interaction_triggered.is_connected(_on_interactor_triggered):
+		_interactor.interaction_triggered.connect(_on_interactor_triggered)
+	network_id = initial_network_id if initial_network_id > 0 else 0
+	_display_name = display_name
+	_character_level = maxi(character_level, 1)
+	_character_class = character_class
+	_max_hit_points = maxi(max_hit_points, 1)
+	_max_skill_points = maxi(max_skill_points, 0)
+	_hit_points = clampi(starting_hit_points, 0, _max_hit_points)
+	_skill_points = clampi(starting_skill_points, 0, _max_skill_points)
+	add_to_group("player")
+	if local_player:
+		acquire_local_authority()
+	else:
+		set_authority_mode(AuthorityMode.REMOTE_PRESENTATION)
+	_emit_all_player_state()
+
+
+func set_authority_mode(mode: AuthorityMode) -> void:
+	authority_mode = mode
+	_input_state.jump = false
+	_has_server_input = false
+	_has_server_correction = false
+	_last_local_command.reset()
+	match authority_mode:
+		AuthorityMode.LOCAL_PREDICTION:
+			if _camera_rig != null:
+				_camera_rig.set_camera_active(true)
+			if _player_input != null:
+				_player_input.set_input_enabled(true)
+		AuthorityMode.SERVER_SIMULATION:
+			if _camera_rig != null:
+				_camera_rig.set_camera_active(false)
+			if _player_input != null:
+				_player_input.set_input_enabled(false)
+		AuthorityMode.REMOTE_PRESENTATION:
+			if _camera_rig != null:
+				_camera_rig.set_camera_active(false)
+			if _player_input != null:
+				_player_input.set_input_enabled(false)
+			_input_state.reset()
+	authority_mode_changed.emit(authority_mode)
+
+
+func acquire_local_authority() -> void:
+	if network_id <= 0:
+		assign_network_id(int(get_instance_id()))
+	set_authority_mode(AuthorityMode.LOCAL_PREDICTION)
+
+
+func release_local_authority() -> void:
+	set_authority_mode(AuthorityMode.REMOTE_PRESENTATION)
+
+
+func assign_network_id(new_network_id: int) -> void:
+	if new_network_id <= 0:
+		push_warning("PlayerController: refusing invalid network id %d" % new_network_id)
+		return
+	network_id = new_network_id
+
+
+func get_network_id() -> int:
+	return network_id
+
+
+func is_local_player() -> bool:
+	return authority_mode == AuthorityMode.LOCAL_PREDICTION
+
+
+func is_remote_presentation() -> bool:
+	return authority_mode == AuthorityMode.REMOTE_PRESENTATION
+
+
+func set_device_input_enabled(enabled: bool) -> void:
+	_device_input_enabled = enabled
+	if _player_input != null and not enabled:
+		_player_input.clear_mouse_capture()
+
+
+func set_local_input_state(state: PlayerInputState) -> void:
+	_input_state.copy_from(state)
+
+
+func get_local_input_state() -> PlayerInputState:
+	return _input_state
+
+
+func get_last_local_command() -> PlayerInputState:
+	return _last_local_command.duplicate_state()
+
+
+func apply_network_correction(state: PlayerReplicationState, snap_threshold: float = 1.5, blend_speed: float = 10.0) -> void:
+	if authority_mode != AuthorityMode.LOCAL_PREDICTION or state == null:
+		return
+	var error_distance := global_position.distance_to(state.position)
+	if error_distance > snap_threshold:
+		global_position = state.position
+		velocity = state.velocity
+		_visual_yaw = state.visual_yaw
+		_target_visual_yaw = state.visual_yaw
+		if _presentation != null:
+			_presentation.rotation.y = _visual_yaw
+		_has_server_correction = false
+	else:
+		_server_correction_target = state.position
+		_server_correction_blend_speed = maxf(blend_speed, 0.0)
+		_has_server_correction = true
+
+
+func has_pending_network_correction() -> bool:
+	return _has_server_correction
+
+
+func set_server_input(state: PlayerInputState) -> void:
+	_pending_server_input = state.duplicate_state()
+	_has_server_input = true
+
+
+func clear_server_input() -> void:
+	_has_server_input = false
+
+
+func get_replication_state() -> PlayerReplicationState:
+	var state := PlayerReplicationState.new()
+	state.network_id = network_id
+	state.position = global_position
+	state.velocity = velocity
+	state.visual_yaw = _visual_yaw
+	state.on_floor = is_on_floor()
+	state.sprinting = _sprinting
+	state.tick = _tick
+	return state
+
+
+func apply_replication_state(state: PlayerReplicationState) -> void:
+	if state == null:
+		return
+	if network_id <= 0 and state.network_id > 0:
+		network_id = state.network_id
+	_remote_state = state
+	if not _has_remote_state or authority_mode != AuthorityMode.REMOTE_PRESENTATION:
+		_has_remote_state = true
+		global_position = state.position
+		velocity = state.velocity
+		_visual_yaw = state.visual_yaw
+		_target_visual_yaw = state.visual_yaw
+		_sprinting = state.sprinting
+		if _presentation != null:
+			_presentation.rotation.y = _visual_yaw
+	_has_remote_state = true
+
+
+func get_remote_state() -> PlayerReplicationState:
+	return _remote_state
+
+
+func _physics_process(delta: float) -> void:
+	match authority_mode:
+		AuthorityMode.LOCAL_PREDICTION:
+			if _device_input_enabled and _player_input != null:
+				_player_input.sample_input(_input_state, _camera_rig)
+			if _input_state.jump:
+				local_jump_requested.emit()
+			_last_local_command.copy_from(_input_state)
+			_simulate_input(_input_state, delta)
+			_input_state.jump = false
+		AuthorityMode.SERVER_SIMULATION:
+			if _has_server_input and _pending_server_input != null:
+				_simulate_input(_pending_server_input, delta)
+				_has_server_input = false
+			else:
+				_simulate_input(null, delta)
+		AuthorityMode.REMOTE_PRESENTATION:
+			_update_remote_presentation(delta)
+
+
+func _simulate_input(command: PlayerInputState, delta: float) -> void:
+	_tick += 1
+	var was_on_floor := is_on_floor()
+	var move_vector := Vector2.ZERO
+	var wants_sprint := false
+	var wants_jump := false
+	var camera_yaw := 0.0
+	if command != null:
+		move_vector = command.move.limit_length(1.0)
+		wants_sprint = command.sprint
+		wants_jump = command.jump
+		camera_yaw = command.camera_yaw
+	var forward := Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))
+	var right := Vector3(cos(camera_yaw), 0.0, -sin(camera_yaw))
+	var wish_direction := right * move_vector.x - forward * move_vector.y
+	wish_direction.y = 0.0
+	if wish_direction.length_squared() > 1.0:
+		wish_direction = wish_direction.normalized()
+	var target_speed := run_speed if wants_sprint else walk_speed
+	var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
+	var control_factor := 1.0 if is_on_floor() else air_control
+	var accel_rate := acceleration if wish_direction.length_squared() > 0.0001 else deceleration
+	var blend := clampf(accel_rate * control_factor * delta, 0.0, 1.0)
+	horizontal_velocity = horizontal_velocity.lerp(wish_direction * target_speed, blend)
+	velocity.x = horizontal_velocity.x
+	velocity.z = horizontal_velocity.z
+	if is_on_floor():
+		if velocity.y < 0.0:
+			velocity.y = 0.0
+		if wants_jump:
+			velocity.y = sqrt(2.0 * gravity * jump_height)
+	else:
+		velocity.y -= gravity * delta
+	move_and_slide()
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	_sprinting = wants_sprint and horizontal_speed > walk_speed + 0.25
+	if wish_direction.length_squared() > 0.0001 and horizontal_speed > 0.2:
+		_target_visual_yaw = atan2(-wish_direction.x, -wish_direction.z)
+	var yaw_blend := clampf(rotation_smoothing * delta, 0.0, 1.0)
+	_visual_yaw = lerp_angle(_visual_yaw, _target_visual_yaw, yaw_blend)
+	if _presentation != null:
+		_presentation.rotation.y = _visual_yaw
+		_presentation.update_state(horizontal_speed, velocity.y, is_on_floor(), delta)
+	if not was_on_floor and is_on_floor() and _presentation != null:
+		_presentation.notify_landed()
+	if _has_server_correction:
+		var correction_blend := clampf(_server_correction_blend_speed * delta, 0.0, 1.0)
+		global_position = global_position.lerp(_server_correction_target, correction_blend)
+		if global_position.distance_squared_to(_server_correction_target) < 0.001:
+			global_position = _server_correction_target
+			_has_server_correction = false
+	if authority_mode == AuthorityMode.LOCAL_PREDICTION and _interactor != null:
+		_interactor.refresh_focus()
+
+
+func _update_remote_presentation(delta: float) -> void:
+	if not _has_remote_state:
+		return
+	var blend := clampf(remote_position_smoothing * delta, 0.0, 1.0)
+	global_position = global_position.lerp(_remote_state.position, blend)
+	velocity = _remote_state.velocity
+	_visual_yaw = _remote_state.visual_yaw
+	_target_visual_yaw = _visual_yaw
+	_sprinting = _remote_state.sprinting
+	if _presentation != null:
+		_presentation.rotation.y = _visual_yaw
+		var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+		_presentation.update_state(horizontal_speed, velocity.y, _remote_state.on_floor, delta)
+
+
+func get_hit_points() -> int:
+	return _hit_points
+
+
+func get_max_hit_points() -> int:
+	return _max_hit_points
+
+
+func get_skill_points() -> int:
+	return _skill_points
+
+
+func get_max_skill_points() -> int:
+	return _max_skill_points
+
+
+func get_display_name() -> String:
+	return _display_name
+
+
+func get_character_level() -> int:
+	return _character_level
+
+
+func get_character_class() -> String:
+	return _character_class
+
+
+func set_vitals(new_hit_points: int, new_max_hit_points: int, new_skill_points: int, new_max_skill_points: int) -> void:
+	_max_hit_points = maxi(new_max_hit_points, 1)
+	_hit_points = clampi(new_hit_points, 0, _max_hit_points)
+	_max_skill_points = maxi(new_max_skill_points, 0)
+	_skill_points = clampi(new_skill_points, 0, _max_skill_points)
+	vitals_changed.emit(_hit_points, _max_hit_points, _skill_points, _max_skill_points)
+
+
+func set_character_identity(new_display_name: String, new_character_level: int, new_character_class: String) -> void:
+	_display_name = new_display_name
+	_character_level = maxi(new_character_level, 1)
+	_character_class = new_character_class
+	identity_changed.emit(_display_name, _character_level, _character_class)
+
+
+func _emit_all_player_state() -> void:
+	vitals_changed.emit(_hit_points, _max_hit_points, _skill_points, _max_skill_points)
+	identity_changed.emit(_display_name, _character_level, _character_class)
+
+
+func get_camera_rig() -> PlayerCameraRig:
+	return _camera_rig
+
+
+func get_presentation() -> PlayerPresentation:
+	return _presentation
+
+
+func get_player_input() -> PlayerInput:
+	return _player_input
+
+
+func get_facing_forward() -> Vector3:
+	return Vector3(-sin(_visual_yaw), 0.0, -cos(_visual_yaw))
+
+
+func get_visual_yaw() -> float:
+	return _visual_yaw
+
+
+func get_jump_velocity() -> float:
+	return sqrt(2.0 * gravity * jump_height)
+
+
+func get_current_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+func get_interaction_origin() -> Marker3D:
+	return _interaction_origin
+
+
+func get_interactor() -> PlayerInteractor:
+	return _interactor
+
+
+func try_interact() -> bool:
+	if _interactor == null:
+		return false
+	return _interactor.try_interact()
+
+
+func _on_interact_requested() -> void:
+	if authority_mode == AuthorityMode.LOCAL_PREDICTION and _device_input_enabled:
+		try_interact()
+
+
+func _on_interactor_triggered(target: Interactable) -> void:
+	interaction_triggered.emit(target)
