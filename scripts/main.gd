@@ -254,6 +254,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			_world_hud.toggle_skill_book()
 		elif ke.keycode == KEY_B and _world_hud != null:
 			_world_hud.toggle_boutique()
+		elif ke.keycode == KEY_H and _world_hud != null:
+			_world_hud.toggle_complete_hud()
+		elif ke.keycode == KEY_TAB and _world_hud != null:
+			_world_hud.toggle_nav_menu()
+		elif ke.keycode == KEY_ENTER and _world_hud != null and _world_hud.get_chat_panel() != null:
+			_world_hud.get_chat_panel().focus_input()
+		elif ke.keycode == KEY_ESCAPE and _world_hud != null and (_cinematic_director == null or not _cinematic_director.is_playing()):
+			_world_hud.toggle_settings()
 		elif event.is_action_pressed("toggle_inventory") and _world_hud != null:
 			_world_hud.toggle_inventory()
 		elif _skill_ctrl != null:

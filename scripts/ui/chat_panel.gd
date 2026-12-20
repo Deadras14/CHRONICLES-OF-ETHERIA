@@ -10,6 +10,9 @@ var _channel_opt: OptionButton
 var _target_input: LineEdit
 var _log: RichTextLabel
 var _msg_input: LineEdit
+var _collapse_btn: Button
+var _body_box: VBoxContainer
+var _collapsed: bool = false
 
 
 func bind_manager(sm: SocialManager) -> void:
@@ -32,19 +35,41 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.add_theme_constant_override("separation", 4)
 	add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	vbox.add_child(hdr)
+
+	var clbl := Label.new()
+	clbl.text = "CHAT"
+	clbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clbl.add_theme_font_size_override("font_size", 11)
+	clbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
+	hdr.add_child(clbl)
+
+	_collapse_btn = Button.new()
+	_collapse_btn.text = "–"
+	_collapse_btn.custom_minimum_size = Vector2(26, 22)
+	EtheriaAuthTheme.style_secondary_button(_collapse_btn)
+	_collapse_btn.pressed.connect(toggle_collapse)
+	hdr.add_child(_collapse_btn)
+
+	_body_box = VBoxContainer.new()
+	_body_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body_box.add_theme_constant_override("separation", 6)
+	vbox.add_child(_body_box)
 
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log.add_theme_font_size_override("normal_font_size", 12)
-	vbox.add_child(_log)
+	_body_box.add_child(_log)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	vbox.add_child(row)
+	_body_box.add_child(row)
 
 	_channel_opt = OptionButton.new()
 	_channel_opt.add_item("Global", 0)
@@ -76,6 +101,35 @@ func _build_ui() -> void:
 	send_btn.custom_minimum_size = Vector2(62, 30)
 	send_btn.pressed.connect(_send)
 	row.add_child(send_btn)
+
+
+func toggle_collapse() -> void:
+	set_collapsed(not _collapsed)
+
+
+func set_collapsed(collapsed: bool) -> void:
+	_collapsed = collapsed
+	if _body_box != null:
+		_body_box.visible = not _collapsed
+	if _collapse_btn != null:
+		_collapse_btn.text = "+" if _collapsed else "–"
+	offset_top = -54 if _collapsed else -280
+
+
+func is_collapsed() -> bool:
+	return _collapsed
+
+
+func focus_input() -> void:
+	if _collapsed:
+		set_collapsed(false)
+	visible = true
+	if _msg_input != null:
+		_msg_input.grab_focus()
+
+
+func get_log_text() -> String:
+	return _log.get_parsed_text() if _log != null else ""
 
 
 func _send() -> void:

@@ -62,6 +62,23 @@ var _social_panel: SocialPanel
 var _chat_panel: ChatPanel
 var _party_hud: PartyHud
 var _social_manager: SocialManager
+var _char_panel: PanelContainer
+var _minimap_panel: PanelContainer
+var _hotbar_wrap: HBoxContainer
+var _quest_tracker_panel: PanelContainer
+var _quest_tracker_lbl: Label
+var _nav_toggle_btn: Button
+var _nav_drawer: PanelContainer
+var _nav_open: bool = false
+var _hud_hidden: bool = false
+var _hud_prefs: Dictionary = {
+	"show_char_panel": true,
+	"show_minimap": true,
+	"show_chat": true,
+	"show_quest_tracker": true,
+	"show_hotbar": true,
+	"compact_hud": false,
+}
 
 
 func _ready() -> void:
@@ -173,6 +190,9 @@ func bind_quest_manager(qm: QuestManager) -> void:
 			qm.leveled_up.connect(_on_leveled_up)
 		if not qm.quest_feedback.is_connected(_on_quest_feedback):
 			qm.quest_feedback.connect(_on_quest_feedback)
+		if not qm.quests_updated.is_connected(_refresh_quest_tracker):
+			qm.quests_updated.connect(_refresh_quest_tracker)
+		_refresh_quest_tracker()
 
 
 func bind_inventory_manager(inv: InventoryManager) -> void:
@@ -358,6 +378,90 @@ func toggle_quest_journal() -> void:
 			_quest_journal.refresh()
 
 
+func toggle_nav_menu() -> void:
+	if _nav_drawer == null:
+		return
+	_nav_open = not _nav_open
+	_nav_drawer.visible = _nav_open
+	if _nav_open:
+		EtheriaAuthTheme.animate_panel_open(_nav_drawer)
+
+
+func close_nav_menu() -> void:
+	_nav_open = false
+	if _nav_drawer != null:
+		_nav_drawer.visible = false
+
+
+func get_nav_drawer_open() -> bool:
+	return _nav_open
+
+
+func toggle_complete_hud() -> void:
+	_hud_hidden = not _hud_hidden
+	_apply_visibility_state()
+
+
+func is_hud_hidden() -> bool:
+	return _hud_hidden
+
+
+func apply_hud_preferences(prefs: Dictionary) -> void:
+	for k in _hud_prefs.keys():
+		if prefs.has(k):
+			_hud_prefs[k] = prefs[k]
+	_apply_visibility_state()
+
+
+func _apply_visibility_state() -> void:
+	var vis_all := not _hud_hidden
+	if _char_panel != null:
+		_char_panel.visible = vis_all and bool(_hud_prefs.get("show_char_panel", true))
+	if _minimap_panel != null:
+		_minimap_panel.visible = vis_all and bool(_hud_prefs.get("show_minimap", true))
+	if _chat_panel != null:
+		_chat_panel.visible = vis_all and bool(_hud_prefs.get("show_chat", true))
+	if _quest_tracker_panel != null:
+		_quest_tracker_panel.visible = vis_all and bool(_hud_prefs.get("show_quest_tracker", true))
+	if _hotbar_wrap != null:
+		_hotbar_wrap.visible = vis_all and bool(_hud_prefs.get("show_hotbar", true))
+	if _nav_toggle_btn != null:
+		_nav_toggle_btn.visible = vis_all
+	if _nav_drawer != null and _hud_hidden:
+		_nav_drawer.visible = false
+		_nav_open = false
+	if _party_hud != null:
+		_party_hud.visible = vis_all
+
+
+func get_chat_panel() -> ChatPanel:
+	return _chat_panel
+
+
+func get_quest_tracker_text() -> String:
+	return _quest_tracker_lbl.text if _quest_tracker_lbl != null else ""
+
+
+func _refresh_quest_tracker() -> void:
+	if _quest_tracker_lbl == null or _quest_manager == null:
+		return
+	for q in QuestCatalog.get_all_quests():
+		if not q.implemented:
+			continue
+		var st := _quest_manager.get_quest_status(q.quest_id)
+		if st == "active" or st == "completed":
+			var lines: Array[String] = ["[%s] %s" % ["READY" if st == "completed" else "ACTIVE", q.title]]
+			for obj in q.objectives:
+				var oid := str(obj.get("id", ""))
+				var qty := int(obj.get("quantity", 1))
+				var cur := _quest_manager.get_objective_progress(q.quest_id, oid)
+				if cur < qty:
+					lines.append("• %s (%d/%d)" % [str(obj.get("label", oid)), cur, qty])
+			_quest_tracker_lbl.text = "\n".join(lines)
+			return
+	_quest_tracker_lbl.text = "No active quest • Press J for Journal"
+
+
 func _on_progression_updated(lv: int, xp: int, xp_to_next: int, gold: int, is_max: bool) -> void:
 	if _meta_label != null:
 		var parts := _meta_label.text.split("•")
@@ -420,6 +524,7 @@ func _build_ui() -> void:
 
 	# Top-left: Character Frame
 	var tl_panel := PanelContainer.new()
+	_char_panel = tl_panel
 	tl_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	tl_panel.offset_left = 18
 	tl_panel.offset_top = 16
@@ -523,6 +628,7 @@ func _build_ui() -> void:
 	root.add_child(tr_vbox)
 
 	var loc_panel := PanelContainer.new()
+	_minimap_panel = loc_panel
 	loc_panel.add_theme_stylebox_override("panel", _panel_style())
 	tr_vbox.add_child(loc_panel)
 
@@ -574,75 +680,86 @@ func _build_ui() -> void:
 	_coords_label.add_theme_font_size_override("font_size", 11)
 	loc_box.add_child(_coords_label)
 
-	var ret_btn := Button.new()
-	ret_btn.text = "CHARACTER SELECT"
-	EtheriaAuthTheme.style_secondary_button(ret_btn)
-	ret_btn.custom_minimum_size = Vector2(220, 38)
-	ret_btn.pressed.connect(func() -> void: return_to_characters_requested.emit())
-	tr_vbox.add_child(ret_btn)
+	var _nav_toggle := Button.new()
+	_nav_toggle_btn = _nav_toggle
+	_nav_toggle_btn.text = "MENU [TAB]"
+	EtheriaAuthTheme.style_primary_button(_nav_toggle_btn)
+	_nav_toggle_btn.custom_minimum_size = Vector2(140, 36)
+	_nav_toggle_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_nav_toggle_btn.pressed.connect(toggle_nav_menu)
+	tr_vbox.add_child(_nav_toggle_btn)
 
-	var journal_btn := Button.new()
-	journal_btn.text = "QUEST JOURNAL (J)"
-	EtheriaAuthTheme.style_secondary_button(journal_btn)
-	journal_btn.custom_minimum_size = Vector2(220, 36)
-	journal_btn.pressed.connect(toggle_quest_journal)
-	tr_vbox.add_child(journal_btn)
+	_nav_drawer = PanelContainer.new()
+	_nav_drawer.visible = false
+	_nav_drawer.add_theme_stylebox_override("panel", _panel_style())
+	tr_vbox.add_child(_nav_drawer)
 
-	var inv_btn := Button.new()
-	inv_btn.text = "INVENTORY (I)"
-	EtheriaAuthTheme.style_secondary_button(inv_btn)
-	inv_btn.custom_minimum_size = Vector2(220, 36)
-	inv_btn.pressed.connect(toggle_inventory)
-	tr_vbox.add_child(inv_btn)
+	var nav_vbox := VBoxContainer.new()
+	nav_vbox.add_theme_constant_override("separation", 4)
+	_nav_drawer.add_child(nav_vbox)
 
-	var enh_btn := Button.new()
-	enh_btn.text = "ENHANCE FORGE (K)"
-	EtheriaAuthTheme.style_secondary_button(enh_btn)
-	enh_btn.custom_minimum_size = Vector2(220, 36)
-	enh_btn.pressed.connect(func() -> void: toggle_enhancement())
-	tr_vbox.add_child(enh_btn)
+	var nav_sections := [
+		{"hdr": "CHARACTER", "items": [
+			{"label": "Character Select", "fn": func() -> void: close_nav_menu(); return_to_characters_requested.emit()},
+			{"label": "Inventory & Gear (I)", "fn": func() -> void: close_nav_menu(); toggle_inventory()},
+			{"label": "Enhance Forge (K)", "fn": func() -> void: close_nav_menu(); toggle_enhancement()},
+			{"label": "Skills (V)", "fn": func() -> void: close_nav_menu(); toggle_skill_book()},
+		]},
+		{"hdr": "WORLD", "items": [
+			{"label": "World Map (M)", "fn": func() -> void: close_nav_menu(); toggle_world_map()},
+			{"label": "Quest Journal (J)", "fn": func() -> void: close_nav_menu(); toggle_quest_journal()},
+			{"label": "Professions (P)", "fn": func() -> void: close_nav_menu(); toggle_professions()},
+		]},
+		{"hdr": "SOCIAL", "items": [
+			{"label": "Friends & Party (O)", "fn": func() -> void: close_nav_menu(); toggle_social()},
+			{"label": "Chat [Enter]", "fn": func() -> void: close_nav_menu(); if _chat_panel != null: _chat_panel.focus_input()},
+		]},
+		{"hdr": "SYSTEM", "items": [
+			{"label": "Etherian Boutique (B)", "fn": func() -> void: close_nav_menu(); toggle_boutique()},
+			{"label": "Settings [Esc]", "fn": func() -> void: close_nav_menu(); toggle_settings()},
+			{"label": "Hide HUD (H)", "fn": func() -> void: close_nav_menu(); toggle_complete_hud()},
+		]},
+	]
+	for sec in nav_sections:
+		var slbl := Label.new()
+		slbl.text = str(sec["hdr"])
+		slbl.add_theme_font_size_override("font_size", 10)
+		slbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
+		nav_vbox.add_child(slbl)
+		for it in sec["items"]:
+			var ib := Button.new()
+			ib.text = str(it["label"])
+			ib.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			ib.custom_minimum_size = Vector2(185, 28)
+			EtheriaAuthTheme.style_secondary_button(ib)
+			ib.pressed.connect(it["fn"])
+			nav_vbox.add_child(ib)
 
-	var prof_btn := Button.new()
-	prof_btn.text = "PROFESSIONS (P)"
-	EtheriaAuthTheme.style_secondary_button(prof_btn)
-	prof_btn.custom_minimum_size = Vector2(220, 36)
-	prof_btn.pressed.connect(toggle_professions)
-	tr_vbox.add_child(prof_btn)
+	# Compact Quest Tracker below menu
+	_quest_tracker_panel = PanelContainer.new()
+	_quest_tracker_panel.add_theme_stylebox_override("panel", _panel_style())
+	tr_vbox.add_child(_quest_tracker_panel)
 
-	var soc_btn := Button.new()
-	soc_btn.text = "SOCIAL / PARTY (O)"
-	EtheriaAuthTheme.style_secondary_button(soc_btn)
-	soc_btn.custom_minimum_size = Vector2(220, 36)
-	soc_btn.pressed.connect(toggle_social)
-	tr_vbox.add_child(soc_btn)
+	var qtv := VBoxContainer.new()
+	qtv.add_theme_constant_override("separation", 3)
+	_quest_tracker_panel.add_child(qtv)
 
-	var map_btn := Button.new()
-	map_btn.text = "WORLD MAP (M)"
-	EtheriaAuthTheme.style_secondary_button(map_btn)
-	map_btn.custom_minimum_size = Vector2(220, 34)
-	map_btn.pressed.connect(toggle_world_map)
-	tr_vbox.add_child(map_btn)
+	var qth := Label.new()
+	qth.text = "QUEST TRACKER"
+	if f_title != null:
+		qth.add_theme_font_override("font", f_title)
+	qth.add_theme_font_size_override("font_size", 11)
+	qth.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
+	qtv.add_child(qth)
 
-	var sk_btn := Button.new()
-	sk_btn.text = "SKILLS (V)"
-	EtheriaAuthTheme.style_secondary_button(sk_btn)
-	sk_btn.custom_minimum_size = Vector2(220, 34)
-	sk_btn.pressed.connect(toggle_skill_book)
-	tr_vbox.add_child(sk_btn)
-
-	var set_btn := Button.new()
-	set_btn.text = "SETTINGS"
-	EtheriaAuthTheme.style_secondary_button(set_btn)
-	set_btn.custom_minimum_size = Vector2(220, 34)
-	set_btn.pressed.connect(toggle_settings)
-	tr_vbox.add_child(set_btn)
-
-	var btq_btn := Button.new()
-	btq_btn.text = "BOUTIQUE (B)"
-	EtheriaAuthTheme.style_primary_button(btq_btn)
-	btq_btn.custom_minimum_size = Vector2(220, 34)
-	btq_btn.pressed.connect(toggle_boutique)
-	tr_vbox.add_child(btq_btn)
+	_quest_tracker_lbl = Label.new()
+	_quest_tracker_lbl.text = "No active quest • Press J for Journal"
+	_quest_tracker_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		_quest_tracker_lbl.add_theme_font_override("font", f_body)
+	_quest_tracker_lbl.add_theme_font_size_override("font_size", 11)
+	_quest_tracker_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
+	qtv.add_child(_quest_tracker_lbl)
 
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
@@ -657,6 +774,7 @@ func _build_ui() -> void:
 	root.add_child(_quest_toast_label)
 
 	var hotbar_wrap := HBoxContainer.new()
+	_hotbar_wrap = hotbar_wrap
 	hotbar_wrap.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hotbar_wrap.offset_top = -82
 	hotbar_wrap.offset_bottom = -12
@@ -760,7 +878,9 @@ func _build_ui() -> void:
 	root.add_child(_skill_book_panel)
 
 	_settings_panel = SettingsPanel.new()
+	_settings_panel.settings_applied.connect(apply_hud_preferences)
 	root.add_child(_settings_panel)
+	apply_hud_preferences(_settings_panel.get_settings_data())
 
 	_event_hud = WorldEventHud.new()
 	root.add_child(_event_hud)

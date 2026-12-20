@@ -948,9 +948,13 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Entering world as %s..." % str(handoff_data.get("name", "")), "success")
 	if _audio != null:
 		_audio.fade_out_music(0.55)
-	await get_tree().create_timer(0.50).timeout
+	await get_tree().create_timer(0.35).timeout
 	if is_inside_tree():
-		_transition_to(MAIN_SCENE_PATH)
+		var loader := WorldLoadingScreen.new()
+		get_tree().root.add_child(loader)
+		var ch_data: Dictionary = _characters[_selected_index] if _selected_index >= 0 and _selected_index < _characters.size() else {}
+		loader.start_world_load(MAIN_SCENE_PATH, ch_data)
+		queue_free()
 
 
 func _on_sign_out_pressed() -> void:
