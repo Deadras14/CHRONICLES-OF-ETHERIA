@@ -214,6 +214,9 @@ func _spawn_player() -> void:
 			visual.add_child(new_model)
 			visual.set("_initialized", false)
 			visual.setup()
+			var eq_data: Variant = _character_data.get("equipped_items", {})
+			if eq_data is Dictionary and not (eq_data as Dictionary).is_empty():
+				EquipmentVfxController.apply_equipment_vfx(new_model, eq_data as Dictionary)
 
 	_player.set_character_identity(
 		str(_character_data.get("name", "Adventurer")),

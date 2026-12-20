@@ -8,6 +8,8 @@ signal inventory_changed()
 signal equipment_changed()
 signal stats_updated(stats: Dictionary)
 signal inventory_feedback(message: String, is_error: bool)
+signal legendary_acquired(item: ItemData, enhancement_level: int)
+signal enhancement_finished(succeeded: bool, item_id: String, new_level: int, message: String)
 
 const DEFAULT_CAPACITY := 24
 const CONSUMABLE_COOLDOWN := 1.0
@@ -15,10 +17,16 @@ const CONSUMABLE_COOLDOWN := 1.0
 var capacity: int = DEFAULT_CAPACITY
 var _class_id: String = "warrior"
 var _level: int = 1
-var _slots: Array = [] # Array of null or {item_id: String, quantity: int}
-var _equipped: Dictionary = {} # slot_name -> item_id
+var _slots: Array = [] # Array of null or {item_id: String, quantity: int, instance_id: String, enhancement_level: int}
+var _equipped: Dictionary = {} # slot_name -> {item_id: String, instance_id: String, enhancement_level: int}
 var _player: PlayerController
 var _consumable_cd: float = 0.0
+var _next_instance_seq: int = 1
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
 
 
 func setup(char_data: Dictionary, player: PlayerController = null) -> void:
@@ -39,16 +47,21 @@ func setup(char_data: Dictionary, player: PlayerController = null) -> void:
 				var idx := int(entry.get("slot_index", -1))
 				var iid := str(entry.get("item_id", ""))
 				var qty := int(entry.get("quantity", 1))
+				var inst_id := str(entry.get("instance_id", _alloc_instance_id()))
+				var enh := clampi(int(entry.get("enhancement_level", 0)), 0, EnhancementRules.MAX_ENHANCEMENT)
 				if idx >= 0 and idx < capacity and ItemCatalog.get_item(iid) != null and qty > 0:
-					_slots[idx] = {"item_id": iid, "quantity": qty}
+					_slots[idx] = {"item_id": iid, "quantity": qty, "instance_id": inst_id, "enhancement_level": enh}
 	else:
 		_grant_starter_kit()
 
 	if saved_eq is Dictionary:
 		for sname in (saved_eq as Dictionary).keys():
-			var iid := str(saved_eq[sname])
+			var val: Variant = saved_eq[sname]
+			var iid := str(val.get("item_id", "")) if val is Dictionary else str(val)
+			var inst_id := str(val.get("instance_id", _alloc_instance_id())) if val is Dictionary else _alloc_instance_id()
+			var enh := clampi(int(val.get("enhancement_level", 0)) if val is Dictionary else 0, 0, EnhancementRules.MAX_ENHANCEMENT)
 			if ItemCatalog.get_item(iid) != null:
-				_equipped[str(sname)] = iid
+				_equipped[str(sname)] = {"item_id": iid, "instance_id": inst_id, "enhancement_level": enh}
 
 	_sync_player_stats_and_visuals(true)
 	inventory_changed.emit()
@@ -127,12 +140,44 @@ func add_item(item_id: String, quantity: int = 1) -> bool:
 		if free_idx < 0:
 			break
 		var put := mini(rem, item.max_stack)
-		_slots[free_idx] = {"item_id": item_id, "quantity": put}
+		_slots[free_idx] = {
+			"item_id": item_id,
+			"quantity": put,
+			"instance_id": _alloc_instance_id(),
+			"enhancement_level": 0,
+		}
 		rem -= put
 
 	_persist_to_gateway()
 	inventory_changed.emit()
+	if item.rarity == "legendary":
+		legendary_acquired.emit(item, 0)
 	return true
+
+
+func get_item_count(item_id: String) -> int:
+	var total := 0
+	for s in _slots:
+		if s != null and str(s["item_id"]) == item_id:
+			total += int(s["quantity"])
+	return total
+
+
+func consume_item_by_id(item_id: String, needed: int) -> bool:
+	if needed <= 0:
+		return true
+	if get_item_count(item_id) < needed:
+		return false
+	var rem := needed
+	for i in capacity:
+		if rem <= 0:
+			break
+		if _slots[i] != null and str(_slots[i]["item_id"]) == item_id:
+			var q := int(_slots[i]["quantity"])
+			var take := mini(rem, q)
+			remove_item_at(i, take)
+			rem -= take
+	return rem == 0
 
 
 func remove_item_at(slot_idx: int, quantity: int = 1) -> bool:
@@ -193,36 +238,137 @@ func equip_from_slot(slot_idx: int, preferred_slot: String = "") -> bool:
 	if (target_slot == "ring_1" or target_slot == "ring_2") and (preferred_slot == "ring_1" or preferred_slot == "ring_2"):
 		target_slot = preferred_slot
 
-	var prev_id := str(_equipped.get(target_slot, ""))
-	_equipped[target_slot] = item.item_id
-	if prev_id.is_empty():
+	var prev_entry: Variant = _equipped.get(target_slot, null)
+	_equipped[target_slot] = {
+		"item_id": item.item_id,
+		"instance_id": str(entry.get("instance_id", _alloc_instance_id())),
+		"enhancement_level": int(entry.get("enhancement_level", 0)),
+	}
+	if prev_entry == null:
 		_slots[slot_idx] = null
 	else:
-		_slots[slot_idx] = {"item_id": prev_id, "quantity": 1}
+		_slots[slot_idx] = {
+			"item_id": str(prev_entry["item_id"]),
+			"quantity": 1,
+			"instance_id": str(prev_entry.get("instance_id", _alloc_instance_id())),
+			"enhancement_level": int(prev_entry.get("enhancement_level", 0)),
+		}
 
 	_sync_player_stats_and_visuals()
 	_persist_to_gateway()
 	inventory_changed.emit()
 	equipment_changed.emit()
-	inventory_feedback.emit("Equipped %s." % item.item_name, false)
+	var enh := int(_equipped[target_slot]["enhancement_level"])
+	inventory_feedback.emit("Equipped %s%s." % [item.item_name, (" +%d" % enh) if enh > 0 else ""], false)
 	return true
 
 
 func unequip_slot(slot_name: String) -> bool:
 	if not _equipped.has(slot_name):
 		return false
-	var item_id := str(_equipped[slot_name])
+	var eq_entry: Dictionary = _equipped[slot_name]
 	var free_idx := _find_first_free_slot()
 	if free_idx < 0:
 		inventory_feedback.emit("Inventory is full! Cannot unequip.", true)
 		return false
 	_equipped.erase(slot_name)
-	_slots[free_idx] = {"item_id": item_id, "quantity": 1}
+	_slots[free_idx] = {
+		"item_id": str(eq_entry["item_id"]),
+		"quantity": 1,
+		"instance_id": str(eq_entry.get("instance_id", _alloc_instance_id())),
+		"enhancement_level": int(eq_entry.get("enhancement_level", 0)),
+	}
 	_sync_player_stats_and_visuals()
 	_persist_to_gateway()
 	inventory_changed.emit()
 	equipment_changed.emit()
 	return true
+
+
+func enhance_item(
+	slot_idx: int,
+	equip_slot: String,
+	use_protection: bool,
+	use_lucky: bool,
+	quest_mgr: QuestManager = null,
+	forced_roll: int = -1
+) -> Dictionary:
+	var target_entry: Dictionary = {}
+	var is_equipped := not equip_slot.is_empty()
+	if is_equipped:
+		if not _equipped.has(equip_slot):
+			return {"ok": false, "message": "No item in equipment slot."}
+		target_entry = _equipped[equip_slot]
+	else:
+		target_entry = get_slot(slot_idx)
+		if target_entry.is_empty():
+			return {"ok": false, "message": "Inventory slot is empty."}
+
+	var item_id := str(target_entry.get("item_id", ""))
+	var item := ItemCatalog.get_item(item_id)
+	if item == null or item.equip_slot.is_empty():
+		return {"ok": false, "message": "This item cannot be enhanced."}
+
+	var cur_enh := int(target_entry.get("enhancement_level", 0))
+	if cur_enh >= EnhancementRules.MAX_ENHANCEMENT:
+		return {"ok": false, "message": "Already at maximum +10 enhancement."}
+
+	var tier := EnhancementRules.get_next_tier(cur_enh)
+	var stones_needed := int(tier["stones"])
+	var gold_cost := int(tier["gold"])
+	if get_item_count("mat_enhance_stone") < stones_needed:
+		return {"ok": false, "message": "Need %d Enhancement Stone(s)." % stones_needed}
+	if use_protection and get_item_count("mat_protect_stone") < 1:
+		return {"ok": false, "message": "No Enhancement Protection Stone available."}
+	if use_lucky and get_item_count("mat_lucky_charm") < 1:
+		return {"ok": false, "message": "No Lucky Enhancement Charm available."}
+
+	var gw := get_node_or_null("/root/AuthGateway")
+	var cur_gold := quest_mgr.get_gold() if quest_mgr != null else (int(gw.selected_character.get("gold", 0)) if gw != null and gw.selected_character is Dictionary else 99999)
+	if cur_gold < gold_cost:
+		return {"ok": false, "message": "Need %d Gold (have %d)." % [gold_cost, cur_gold]}
+
+	# Consume materials & gold
+	consume_item_by_id("mat_enhance_stone", stones_needed)
+	if use_protection:
+		consume_item_by_id("mat_protect_stone", 1)
+	if use_lucky:
+		consume_item_by_id("mat_lucky_charm", 1)
+	if quest_mgr != null:
+		quest_mgr._gold = maxi(quest_mgr._gold - gold_cost, 0)
+		quest_mgr._emit_progression()
+	if gw != null and gw.selected_character is Dictionary:
+		gw.selected_character["gold"] = maxi(cur_gold - gold_cost, 0)
+
+	var chance := int(tier["success_pct"]) + (EnhancementRules.LUCKY_CHARM_BONUS_PCT if use_lucky else 0)
+	chance = mini(chance, 100)
+	var roll := forced_roll if forced_roll >= 0 else _rng.randi_range(0, 99)
+	var succeeded := roll < chance
+	var new_enh := cur_enh
+	var msg := ""
+	if succeeded:
+		new_enh = cur_enh + 1
+		msg = "Enhancement Succeeded! %s is now +%d!" % [item.item_name, new_enh]
+	else:
+		if bool(tier["downgrade_on_fail"]) and not use_protection and cur_enh > 0:
+			new_enh = cur_enh - 1
+			msg = "Enhancement Failed! %s dropped to +%d." % [item.item_name, new_enh]
+		else:
+			msg = "Enhancement Failed! %s remained at +%d%s." % [item.item_name, cur_enh, " (Protected)" if use_protection else ""]
+
+	target_entry["enhancement_level"] = new_enh
+	if is_equipped:
+		_equipped[equip_slot] = target_entry
+	else:
+		_slots[slot_idx] = target_entry
+
+	_sync_player_stats_and_visuals()
+	_persist_to_gateway()
+	inventory_changed.emit()
+	equipment_changed.emit()
+	enhancement_finished.emit(succeeded, item_id, new_enh, msg)
+	inventory_feedback.emit(msg, not succeeded)
+	return {"ok": true, "succeeded": succeeded, "from_level": cur_enh, "enhancement_level": new_enh, "message": msg}
 
 
 func use_consumable(slot_idx: int) -> bool:
@@ -296,6 +442,15 @@ func _grant_starter_kit() -> void:
 			add_item("arm_veil_robe", 1)
 	add_item("acc_frontier_ring", 1)
 	add_item("mat_iron_ore", 4)
+	add_item("mat_enhance_stone", 8)
+	add_item("mat_protect_stone", 2)
+	add_item("mat_lucky_charm", 2)
+
+
+func _alloc_instance_id() -> String:
+	var id := "inst_%d_%d" % [Time.get_ticks_msec(), _next_instance_seq]
+	_next_instance_seq += 1
+	return id
 
 
 func _find_first_free_slot() -> int:
@@ -332,19 +487,21 @@ func _update_equipped_weapon_meshes() -> void:
 	var wanted_meshes: Array[String] = []
 	for slot_name in ["main_hand", "off_hand"]:
 		if _equipped.has(slot_name):
-			var it := ItemCatalog.get_item(str(_equipped[slot_name]))
+			var eq_val: Variant = _equipped[slot_name]
+			var iid := str(eq_val.get("item_id", "")) if eq_val is Dictionary else str(eq_val)
+			var it := ItemCatalog.get_item(iid)
 			if it != null:
 				wanted_meshes.append_array(it.visual_meshes)
-	if wanted_meshes.is_empty():
-		return
+	if not wanted_meshes.is_empty():
+		for attach_name in ["handslot_l", "handslot_r"]:
+			var attach := skel.find_child(attach_name, true, false) as BoneAttachment3D
+			if attach == null:
+				continue
+			for child in attach.get_children():
+				if child is MeshInstance3D:
+					(child as MeshInstance3D).visible = wanted_meshes.has(String(child.name))
 
-	for attach_name in ["handslot_l", "handslot_r"]:
-		var attach := skel.find_child(attach_name, true, false) as BoneAttachment3D
-		if attach == null:
-			continue
-		for child in attach.get_children():
-			if child is MeshInstance3D:
-				(child as MeshInstance3D).visible = wanted_meshes.has(String(child.name))
+	EquipmentVfxController.apply_equipment_vfx(model, _equipped)
 
 
 func _persist_to_gateway() -> void:
@@ -355,6 +512,12 @@ func _persist_to_gateway() -> void:
 	var arr := []
 	for i in capacity:
 		if _slots[i] != null:
-			arr.append({"slot_index": i, "item_id": _slots[i]["item_id"], "quantity": _slots[i]["quantity"]})
+			arr.append({
+				"slot_index": i,
+				"item_id": _slots[i]["item_id"],
+				"quantity": _slots[i]["quantity"],
+				"instance_id": _slots[i].get("instance_id", ""),
+				"enhancement_level": _slots[i].get("enhancement_level", 0),
+			})
 	ch["inventory_items"] = arr
-	ch["equipped_items"] = _equipped.duplicate()
+	ch["equipped_items"] = _equipped.duplicate(true)

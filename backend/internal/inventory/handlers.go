@@ -45,11 +45,13 @@ func (s *Service) routeHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		CharacterID int    `json:"character_id"`
-		SlotIndex   int    `json:"slot_index"`
-		EquipSlot   string `json:"equip_slot"`
-		ItemID      string `json:"item_id"`
-		Quantity    int    `json:"quantity"`
+		CharacterID   int    `json:"character_id"`
+		SlotIndex     int    `json:"slot_index"`
+		EquipSlot     string `json:"equip_slot"`
+		ItemID        string `json:"item_id"`
+		Quantity      int    `json:"quantity"`
+		UseProtection bool   `json:"use_protection"`
+		UseLucky      bool   `json:"use_lucky"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid JSON payload")
@@ -74,6 +76,8 @@ func (s *Service) routeHandler(w http.ResponseWriter, r *http.Request) {
 			qty = 1
 		}
 		s.grantItem(w, r, ident.AccountID, body.CharacterID, body.ItemID, qty)
+	case "enhance":
+		s.enhanceItem(w, r, ident.AccountID, body.CharacterID, body.SlotIndex, body.EquipSlot, body.UseProtection, body.UseLucky)
 	default:
 		writeJSONError(w, http.StatusBadRequest, "unknown inventory action")
 	}
@@ -96,7 +100,7 @@ func (s *Service) getInventory(w http.ResponseWriter, r *http.Request, accountID
 	}
 
 	invRows, err := s.DB.QueryContext(r.Context(),
-		`SELECT slot_index, item_id, quantity FROM character_inventory WHERE character_id = $1 ORDER BY slot_index ASC`,
+		`SELECT slot_index, item_id, quantity, instance_uuid::text, enhancement_level FROM character_inventory WHERE character_id = $1 ORDER BY slot_index ASC`,
 		charID,
 	)
 	if err != nil {
@@ -107,17 +111,20 @@ func (s *Service) getInventory(w http.ResponseWriter, r *http.Request, accountID
 
 	items := []map[string]any{}
 	for invRows.Next() {
-		var slotIdx, qty int
-		var itemID string
-		if err := invRows.Scan(&slotIdx, &itemID, &qty); err != nil {
+		var slotIdx, qty, enhLvl int
+		var itemID, instID string
+		if err := invRows.Scan(&slotIdx, &itemID, &qty, &instID, &enhLvl); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "database error")
 			return
 		}
-		items = append(items, map[string]any{"slot_index": slotIdx, "item_id": itemID, "quantity": qty})
+		items = append(items, map[string]any{
+			"slot_index": slotIdx, "item_id": itemID, "quantity": qty,
+			"instance_id": instID, "enhancement_level": enhLvl,
+		})
 	}
 
 	eqRows, err := s.DB.QueryContext(r.Context(),
-		`SELECT slot_name, item_id FROM character_equipment WHERE character_id = $1`,
+		`SELECT slot_name, item_id, instance_uuid::text, enhancement_level FROM character_equipment WHERE character_id = $1`,
 		charID,
 	)
 	if err != nil {
@@ -126,14 +133,17 @@ func (s *Service) getInventory(w http.ResponseWriter, r *http.Request, accountID
 	}
 	defer eqRows.Close()
 
-	equipped := map[string]string{}
+	equipped := map[string]any{}
 	for eqRows.Next() {
-		var slotName, itemID string
-		if err := eqRows.Scan(&slotName, &itemID); err != nil {
+		var slotName, itemID, instID string
+		var enhLvl int
+		if err := eqRows.Scan(&slotName, &itemID, &instID, &enhLvl); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "database error")
 			return
 		}
-		equipped[slotName] = itemID
+		equipped[slotName] = map[string]any{
+			"item_id": itemID, "instance_id": instID, "enhancement_level": enhLvl,
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -167,12 +177,12 @@ func (s *Service) equipItem(w http.ResponseWriter, r *http.Request, accountID, c
 		return
 	}
 
-	var itemID string
-	var qty int
+	var itemID, instUUID string
+	var qty, enhLvl int
 	err = tx.QueryRowContext(r.Context(),
-		`SELECT item_id, quantity FROM character_inventory WHERE character_id = $1 AND slot_index = $2 FOR UPDATE`,
+		`SELECT item_id, quantity, instance_uuid::text, enhancement_level FROM character_inventory WHERE character_id = $1 AND slot_index = $2 FOR UPDATE`,
 		charID, slotIndex,
-	).Scan(&itemID, &qty)
+	).Scan(&itemID, &qty, &instUUID, &enhLvl)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "inventory slot is empty")
 		return
@@ -205,17 +215,18 @@ func (s *Service) equipItem(w http.ResponseWriter, r *http.Request, accountID, c
 		return
 	}
 
-	var prevEquipped string
+	var prevEquipped, prevUUID string
+	var prevEnh int
 	err = tx.QueryRowContext(r.Context(),
-		`SELECT item_id FROM character_equipment WHERE character_id = $1 AND slot_name = $2 FOR UPDATE`,
+		`SELECT item_id, instance_uuid::text, enhancement_level FROM character_equipment WHERE character_id = $1 AND slot_name = $2 FOR UPDATE`,
 		charID, slot,
-	).Scan(&prevEquipped)
+	).Scan(&prevEquipped, &prevUUID, &prevEnh)
 
 	if err == nil {
 		// Swap: replace inventory slot with previously equipped item
 		_, err = tx.ExecContext(r.Context(),
-			`UPDATE character_inventory SET item_id = $1, quantity = 1 WHERE character_id = $2 AND slot_index = $3`,
-			prevEquipped, charID, slotIndex,
+			`UPDATE character_inventory SET item_id = $1, quantity = 1, instance_uuid = $2::uuid, enhancement_level = $3 WHERE character_id = $4 AND slot_index = $5`,
+			prevEquipped, prevUUID, prevEnh, charID, slotIndex,
 		)
 	} else if err == sql.ErrNoRows {
 		_, err = tx.ExecContext(r.Context(),
@@ -229,11 +240,11 @@ func (s *Service) equipItem(w http.ResponseWriter, r *http.Request, accountID, c
 	}
 
 	_, err = tx.ExecContext(r.Context(),
-		`INSERT INTO character_equipment (character_id, slot_name, item_id)
-		 VALUES ($1, $2, $3)
+		`INSERT INTO character_equipment (character_id, slot_name, item_id, instance_uuid, enhancement_level)
+		 VALUES ($1, $2, $3, $4::uuid, $5)
 		 ON CONFLICT (character_id, slot_name)
-		 DO UPDATE SET item_id = EXCLUDED.item_id, equipped_at = NOW()`,
-		charID, slot, itemID,
+		 DO UPDATE SET item_id = EXCLUDED.item_id, instance_uuid = EXCLUDED.instance_uuid, enhancement_level = EXCLUDED.enhancement_level, equipped_at = NOW()`,
+		charID, slot, itemID, instUUID, enhLvl,
 	)
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "database error")
@@ -315,12 +326,12 @@ func (s *Service) useConsumable(w http.ResponseWriter, r *http.Request, accountI
 		return
 	}
 
-	var itemID string
-	var qty int
+	var itemID, instUUID string
+	var qty, enhLvl int
 	err = tx.QueryRowContext(r.Context(),
-		`SELECT item_id, quantity FROM character_inventory WHERE character_id = $1 AND slot_index = $2 FOR UPDATE`,
+		`SELECT item_id, quantity, instance_uuid::text, enhancement_level FROM character_inventory WHERE character_id = $1 AND slot_index = $2 FOR UPDATE`,
 		charID, slotIndex,
-	).Scan(&itemID, &qty)
+	).Scan(&itemID, &qty, &instUUID, &enhLvl)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "inventory slot is empty")
 		return
@@ -412,6 +423,176 @@ func (s *Service) grantItem(w http.ResponseWriter, r *http.Request, accountID, c
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"slot_index": freeSlot, "item_id": itemID, "quantity": quantity})
 }
+
+func (s *Service) enhanceItem(w http.ResponseWriter, r *http.Request, accountID, charID, slotIndex int, equipSlot string, useProtection, useLucky bool) {
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer tx.Rollback()
+
+	var charGold int64
+	err = tx.QueryRowContext(r.Context(),
+		`SELECT gold FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE`,
+		charID, accountID,
+	).Scan(&charGold)
+	if err == sql.ErrNoRows {
+		writeJSONError(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	var itemID, instUUID string
+	var enhLvl int
+	if equipSlot != "" {
+		if !ValidEquipSlots[equipSlot] {
+			writeJSONError(w, http.StatusBadRequest, "invalid equipment slot")
+			return
+		}
+		err = tx.QueryRowContext(r.Context(),
+			`SELECT item_id, instance_uuid::text, enhancement_level FROM character_equipment WHERE character_id = $1 AND slot_name = $2 FOR UPDATE`,
+			charID, equipSlot,
+		).Scan(&itemID, &instUUID, &enhLvl)
+	} else {
+		err = tx.QueryRowContext(r.Context(),
+			`SELECT item_id, instance_uuid::text, enhancement_level FROM character_inventory WHERE character_id = $1 AND slot_index = $2 FOR UPDATE`,
+			charID, slotIndex,
+		).Scan(&itemID, &instUUID, &enhLvl)
+	}
+	if err == sql.ErrNoRows {
+		writeJSONError(w, http.StatusNotFound, "target equipment not found")
+		return
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	def, ok := ItemCatalog[itemID]
+	if !ok || def.EquipSlot == "" {
+		writeJSONError(w, http.StatusBadRequest, "item cannot be enhanced")
+		return
+	}
+	if enhLvl >= MaxEnhancementLevel {
+		writeJSONError(w, http.StatusConflict, "equipment is already at maximum +10 enhancement")
+		return
+	}
+
+	tier := EnhancementTable[enhLvl+1]
+	if charGold < tier.GoldCost {
+		writeJSONError(w, http.StatusBadRequest, "insufficient gold")
+		return
+	}
+
+	if !consumeMaterialTx(tx, r, charID, "mat_enhance_stone", tier.StonesRequired) {
+		writeJSONError(w, http.StatusBadRequest, "insufficient Etheria Enhancement Stones")
+		return
+	}
+	if useProtection && !consumeMaterialTx(tx, r, charID, "mat_protect_stone", 1) {
+		writeJSONError(w, http.StatusBadRequest, "missing Enhancement Protection Stone")
+		return
+	}
+	if useLucky && !consumeMaterialTx(tx, r, charID, "mat_lucky_charm", 1) {
+		writeJSONError(w, http.StatusBadRequest, "missing Lucky Enhancement Charm")
+		return
+	}
+
+	newLevel, succeeded, validRoll := RollEnhancementAttempt(enhLvl, useProtection, useLucky)
+	if !validRoll {
+		writeJSONError(w, http.StatusBadRequest, "enhancement roll invalid")
+		return
+	}
+
+	if _, err := tx.ExecContext(r.Context(), `UPDATE characters SET gold = gold - $1 WHERE id = $2`, tier.GoldCost, charID); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	if equipSlot != "" {
+		_, err = tx.ExecContext(r.Context(), `UPDATE character_equipment SET enhancement_level = $1 WHERE character_id = $2 AND slot_name = $3`, newLevel, charID, equipSlot)
+	} else {
+		_, err = tx.ExecContext(r.Context(), `UPDATE character_inventory SET enhancement_level = $1 WHERE character_id = $2 AND slot_index = $3`, newLevel, charID, slotIndex)
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	_, err = tx.ExecContext(r.Context(),
+		`INSERT INTO character_enhancement_history (character_id, instance_uuid, item_id, from_level, to_level, succeeded, used_protection, used_lucky, gold_spent)
+		 VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9)`,
+		charID, instUUID, itemID, enhLvl, newLevel, succeeded, useProtection, useLucky, tier.GoldCost,
+	)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"item_id":           itemID,
+		"instance_id":       instUUID,
+		"from_level":        enhLvl,
+		"enhancement_level": newLevel,
+		"succeeded":         succeeded,
+		"gold_remaining":    charGold - tier.GoldCost,
+	})
+}
+
+func consumeMaterialTx(tx *sql.Tx, r *http.Request, charID int, itemID string, needed int) bool {
+	rows, err := tx.QueryContext(r.Context(),
+		`SELECT slot_index, quantity FROM character_inventory WHERE character_id = $1 AND item_id = $2 ORDER BY slot_index ASC FOR UPDATE`,
+		charID, itemID,
+	)
+	if err != nil {
+		return false
+	}
+	type slotQty struct {
+		slot int
+		qty  int
+	}
+	var stacks []slotQty
+	total := 0
+	for rows.Next() {
+		var s, q int
+		if err := rows.Scan(&s, &q); err == nil {
+			stacks = append(stacks, slotQty{slot: s, qty: q})
+			total += q
+		}
+	}
+	rows.Close()
+	if total < needed {
+		return false
+	}
+	rem := needed
+	for _, st := range stacks {
+		if rem <= 0 {
+			break
+		}
+		take := rem
+		if st.qty < take {
+			take = st.qty
+		}
+		if take == st.qty {
+			if _, err := tx.ExecContext(r.Context(), `DELETE FROM character_inventory WHERE character_id = $1 AND slot_index = $2`, charID, st.slot); err != nil {
+				return false
+			}
+		} else {
+			if _, err := tx.ExecContext(r.Context(), `UPDATE character_inventory SET quantity = quantity - $1 WHERE character_id = $2 AND slot_index = $3`, take, charID, st.slot); err != nil {
+				return false
+			}
+		}
+		rem -= take
+	}
+	return rem == 0
+}
+
 
 func findFreeInventorySlot(tx *sql.Tx, r *http.Request, charID int) (int, bool) {
 	rows, err := tx.QueryContext(r.Context(), `SELECT slot_index FROM character_inventory WHERE character_id = $1`, charID)

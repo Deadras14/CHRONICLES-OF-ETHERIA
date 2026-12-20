@@ -193,6 +193,19 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 			anim_player.play("Idle")
 
 	_apply_appearance(class_id, appearance, default_app)
+	var eq_items: Dictionary = {}
+	var app_eq: Variant = appearance.get("equipped_items", null)
+	if app_eq is Dictionary and not (app_eq as Dictionary).is_empty():
+		eq_items = app_eq as Dictionary
+	else:
+		var gw := get_node_or_null("/root/AuthGateway")
+		if gw != null:
+			var sel_char: Variant = gw.get("selected_character")
+			if sel_char is Dictionary and str((sel_char as Dictionary).get("class_id", "")).to_lower() == class_id.to_lower():
+				var sel_eq: Variant = (sel_char as Dictionary).get("equipped_items", {})
+				if sel_eq is Dictionary:
+					eq_items = sel_eq as Dictionary
+	EquipmentVfxController.apply_equipment_vfx(_current_model, eq_items)
 	_fit_camera_to_model(_current_model)
 
 

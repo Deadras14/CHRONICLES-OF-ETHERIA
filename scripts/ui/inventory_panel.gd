@@ -5,6 +5,8 @@ extends Control
 
 const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
+signal enhance_requested(slot_idx: int, equip_slot: String)
+
 var _inv: InventoryManager
 var _gold: int = 0
 var _selected_slot: int = -1
@@ -19,6 +21,7 @@ var _detail_meta: Label
 var _detail_desc: Label
 var _detail_compare: Label
 var _action_btn: Button
+var _enhance_btn: Button
 var _feedback_label: Label
 
 
@@ -220,6 +223,14 @@ func _build_ui() -> void:
 	_action_btn.pressed.connect(_on_action_pressed)
 	det_vbox.add_child(_action_btn)
 
+	_enhance_btn = Button.new()
+	_enhance_btn.text = "ENHANCE FORGE (K)"
+	_enhance_btn.visible = false
+	EtheriaAuthTheme.style_secondary_button(_enhance_btn)
+	_enhance_btn.custom_minimum_size = Vector2(0, 36)
+	_enhance_btn.pressed.connect(func() -> void: enhance_requested.emit(_selected_slot, ""))
+	det_vbox.add_child(_enhance_btn)
+
 	_feedback_label = Label.new()
 	_feedback_label.text = ""
 	_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -241,14 +252,17 @@ func refresh() -> void:
 	for slot_def in ItemCatalog.EQUIP_SLOTS:
 		var sid := str(slot_def["id"])
 		var label := str(slot_def["label"])
-		var iid := str(eq.get(sid, ""))
+		var eq_val: Variant = eq.get(sid, null)
+		var iid := str(eq_val.get("item_id", "")) if eq_val is Dictionary else (str(eq_val) if eq_val != null else "")
+		var enh_lvl := int(eq_val.get("enhancement_level", 0)) if eq_val is Dictionary else 0
 		var item := ItemCatalog.get_item(iid) if not iid.is_empty() else null
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(0, 32)
 		EtheriaAuthTheme.style_secondary_button(btn)
 		if item != null:
-			btn.text = "%s: %s" % [label, item.item_name]
+			var enh_suffix := (" +%d" % enh_lvl) if enh_lvl > 0 else ""
+			btn.text = "%s: %s%s" % [label, item.item_name, enh_suffix]
 			btn.add_theme_color_override("font_color", ItemCatalog.get_rarity_color(item.rarity))
 			if ResourceLoader.exists(item.icon_path):
 				btn.icon = load(item.icon_path) as Texture2D
@@ -321,6 +335,19 @@ func refresh() -> void:
 				qlbl.add_theme_constant_override("outline_size", 3)
 				slot_panel.add_child(qlbl)
 
+			var enh_bag := int(entry.get("enhancement_level", 0))
+			if enh_bag > 0:
+				var elbl := Label.new()
+				elbl.text = "+%d" % enh_bag
+				elbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+				elbl.offset_left = 4
+				elbl.offset_top = 2
+				elbl.add_theme_font_size_override("font_size", 11)
+				elbl.add_theme_color_override("font_color", EnhancementRules.get_visual_tier(enh_bag).get("color", EtheriaAuthTheme.COL_GOLD_BRIGHT))
+				elbl.add_theme_color_override("font_outline_color", Color.BLACK)
+				elbl.add_theme_constant_override("outline_size", 3)
+				slot_panel.add_child(elbl)
+
 			var btn := Button.new()
 			btn.flat = true
 			btn.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -345,7 +372,8 @@ func _refresh_detail() -> void:
 		_action_btn.visible = false
 		return
 
-	_detail_name.text = item.item_name
+	var enh_lvl := int(entry.get("enhancement_level", 0))
+	_detail_name.text = item.item_name + ((" +%d" % enh_lvl) if enh_lvl > 0 else "")
 	_detail_name.add_theme_color_override("font_color", ItemCatalog.get_rarity_color(item.rarity))
 	var cls_txt := "All Classes" if item.allowed_classes.is_empty() else ", ".join(item.allowed_classes).capitalize()
 	_detail_meta.text = "%s %s  •  Lv. %d+\nClasses: %s" % [ItemCatalog.get_rarity_label(item.rarity), item.category.capitalize(), item.min_level, cls_txt]
@@ -353,24 +381,35 @@ func _refresh_detail() -> void:
 
 	if not item.equip_slot.is_empty():
 		var eq := _inv.get_equipped()
-		var cur_item := ItemCatalog.get_item(str(eq.get(item.equip_slot, "")))
+		var cur_val_entry: Variant = eq.get(item.equip_slot, null)
+		var cur_id := str(cur_val_entry.get("item_id", "")) if cur_val_entry is Dictionary else (str(cur_val_entry) if cur_val_entry != null else "")
+		var cur_enh := int(cur_val_entry.get("enhancement_level", 0)) if cur_val_entry is Dictionary else 0
+		var cur_item := ItemCatalog.get_item(cur_id) if not cur_id.is_empty() else null
+		var eff_stats := EnhancementRules.compute_enhanced_stats(item.stats, enh_lvl)
+		var cur_eff_stats := EnhancementRules.compute_enhanced_stats(cur_item.stats, cur_enh) if cur_item != null else {}
 		var lines: Array[String] = ["Slot: %s" % item.equip_slot.replace("_", " ").capitalize()]
-		for k in item.stats.keys():
-			var val := int(item.stats[k])
-			var cur_val := int(cur_item.stats.get(k, 0)) if cur_item != null else 0
+		for k in eff_stats.keys():
+			var val := int(eff_stats[k])
+			var cur_val := int(cur_eff_stats.get(k, 0)) if cur_item != null else 0
 			var diff := val - cur_val
 			var dstr := (" (+%d)" % diff) if diff > 0 else ((" (%d)" % diff) if diff < 0 else " (±0)")
 			lines.append("%s: +%d%s" % [str(k).to_upper(), val, dstr if cur_item != null else ""])
 		_detail_compare.text = "\n".join(lines)
 		_action_btn.text = "EQUIP"
 		_action_btn.visible = true
+		if _enhance_btn != null:
+			_enhance_btn.visible = true
 	elif item.category == "consumable":
 		_detail_compare.text = ""
 		_action_btn.text = "USE"
 		_action_btn.visible = true
+		if _enhance_btn != null:
+			_enhance_btn.visible = false
 	else:
 		_detail_compare.text = ""
 		_action_btn.visible = false
+		if _enhance_btn != null:
+			_enhance_btn.visible = false
 
 
 func _on_action_pressed() -> void:

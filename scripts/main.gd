@@ -263,6 +263,8 @@ func _on_player_interacted(target: Interactable) -> void:
 		var npc_name := prompt.trim_prefix("Talk to ")
 		_quest_manager.record_objective_event("talk_npc", npc_name, 1)
 		_quest_manager.record_objective_event("return_npc", npc_name, 1)
+		if npc_name == "Blacksmith Doran" and _world_hud != null:
+			_world_hud.toggle_enhancement()
 		_quest_manager.record_objective_event("deliver_item", npc_name, 1)
 	else:
 		_quest_manager.record_objective_event("interact_object", prompt, 1)

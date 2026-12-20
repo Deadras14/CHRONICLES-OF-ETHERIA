@@ -109,6 +109,28 @@ var ItemCatalog = map[string]ItemDef{
 		ID: "mat_iron_ore", Name: "Highland Iron Ore", Category: "material", Rarity: "common",
 		MinLevel: 1, MaxStack: 50,
 	},
+	"mat_enhance_stone": {
+		ID: "mat_enhance_stone", Name: "Etheria Enhancement Stone", Category: "material", Rarity: "uncommon",
+		MinLevel: 1, MaxStack: 99,
+	},
+	"mat_protect_stone": {
+		ID: "mat_protect_stone", Name: "Enhancement Protection Stone", Category: "material", Rarity: "rare",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"mat_lucky_charm": {
+		ID: "mat_lucky_charm", Name: "Lucky Enhancement Charm", Category: "material", Rarity: "rare",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"arm_iron_boots": {
+		ID: "arm_iron_boots", Name: "Asteria Greaves", Category: "armor", Rarity: "uncommon",
+		MinLevel: 1, MaxStack: 1, EquipSlot: "feet", AllowedClasses: []string{"warrior", "mage", "archer", "thief", "cleric"},
+		Stats: map[string]int{"defense": 8, "move_speed": 1},
+	},
+	"wpn_excalibur_legendary": {
+		ID: "wpn_excalibur_legendary", Name: "Solaris, Blade of the Veil", Category: "weapon", Rarity: "legendary",
+		MinLevel: 5, MaxStack: 1, EquipSlot: "main_hand", AllowedClasses: []string{"warrior"},
+		Stats: map[string]int{"attack": 42, "hp": 55, "crit_rate": 8, "crit_damage": 25},
+	},
 	"qst_survey_ledger": {
 		ID: "qst_survey_ledger", Name: "Frontier Survey Ledger", Category: "quest", Rarity: "uncommon",
 		MinLevel: 1, MaxStack: 1,

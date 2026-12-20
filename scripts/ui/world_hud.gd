@@ -40,6 +40,8 @@ var _hotbar_slots: Dictionary = {}
 var _tooltip: SkillTooltipPanel
 var _inventory_panel: InventoryPanel
 var _inventory_manager: InventoryManager
+var _enhancement_panel: EnhancementPanel
+var _legendary_modal: LegendaryAcquisitionModal
 
 
 func _ready() -> void:
@@ -134,6 +136,8 @@ func bind_quest_manager(qm: QuestManager) -> void:
 	_quest_manager = qm
 	if _quest_journal != null:
 		_quest_journal.bind_manager(qm)
+	if _enhancement_panel != null:
+		_enhancement_panel.bind_managers(_inventory_manager, _quest_manager)
 	if qm != null:
 		if not qm.progression_updated.is_connected(_on_progression_updated):
 			qm.progression_updated.connect(_on_progression_updated)
@@ -147,6 +151,42 @@ func bind_inventory_manager(inv: InventoryManager) -> void:
 	_inventory_manager = inv
 	if _inventory_panel != null:
 		_inventory_panel.bind_manager(inv, _quest_manager.get_gold() if _quest_manager != null else 0)
+		if not _inventory_panel.enhance_requested.is_connected(_on_enhance_requested):
+			_inventory_panel.enhance_requested.connect(_on_enhance_requested)
+	if _enhancement_panel != null:
+		_enhancement_panel.bind_managers(inv, _quest_manager)
+	if inv != null and not inv.legendary_acquired.is_connected(_on_legendary_acquired):
+		inv.legendary_acquired.connect(_on_legendary_acquired)
+
+
+func toggle_enhancement(slot_idx: int = -1) -> void:
+	if _enhancement_panel == null:
+		return
+	if slot_idx >= 0:
+		_enhancement_panel.visible = true
+		_enhancement_panel.select_bag_slot(slot_idx)
+		return
+	_enhancement_panel.visible = not _enhancement_panel.visible
+	if _enhancement_panel.visible:
+		_enhancement_panel.refresh()
+
+
+func _on_enhance_requested(slot_idx: int, _equip_slot: String) -> void:
+	if _inventory_panel != null:
+		_inventory_panel.visible = false
+	toggle_enhancement(slot_idx)
+
+
+func _on_legendary_acquired(item: ItemData, enh: int) -> void:
+	if _legendary_modal != null:
+		_legendary_modal.show_item(item, enh)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).keycode == KEY_K:
+			toggle_enhancement()
+			get_viewport().set_input_as_handled()
 
 
 func toggle_inventory() -> void:
@@ -210,7 +250,7 @@ func _on_vitals_changed(hp: int, max_hp: int, _sp: int, _max_sp: int) -> void:
 
 func _build_ui() -> void:
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
@@ -375,6 +415,13 @@ func _build_ui() -> void:
 	inv_btn.pressed.connect(toggle_inventory)
 	tr_vbox.add_child(inv_btn)
 
+	var enh_btn := Button.new()
+	enh_btn.text = "ENHANCE FORGE (K)"
+	EtheriaAuthTheme.style_secondary_button(enh_btn)
+	enh_btn.custom_minimum_size = Vector2(220, 36)
+	enh_btn.pressed.connect(func() -> void: toggle_enhancement())
+	tr_vbox.add_child(enh_btn)
+
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
 	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -425,6 +472,12 @@ func _build_ui() -> void:
 
 	_inventory_panel = InventoryPanel.new()
 	root.add_child(_inventory_panel)
+
+	_enhancement_panel = EnhancementPanel.new()
+	root.add_child(_enhancement_panel)
+
+	_legendary_modal = LegendaryAcquisitionModal.new()
+	root.add_child(_legendary_modal)
 
 
 func _panel_style() -> StyleBoxFlat:

@@ -30,12 +30,15 @@ static func compute_stats(class_id: String, level: int, equipped_items: Dictiona
 	}
 
 	for slot_name in equipped_items.keys():
-		var item_id := str(equipped_items[slot_name])
+		var val: Variant = equipped_items[slot_name]
+		var item_id := str(val.get("item_id", "")) if val is Dictionary else str(val)
+		var enh_lvl := int(val.get("enhancement_level", 0)) if val is Dictionary else 0
 		var item := ItemCatalog.get_item(item_id)
 		if item == null:
 			continue
+		var scaled_stats := EnhancementRules.compute_enhanced_stats(item.stats, enh_lvl)
 		for k in bonus.keys():
-			bonus[k] = int(bonus[k]) + maxi(int(item.stats.get(k, 0)), 0)
+			bonus[k] = int(bonus[k]) + maxi(int(scaled_stats.get(k, 0)), 0)
 
 	var total := {}
 	for k in base.keys():
