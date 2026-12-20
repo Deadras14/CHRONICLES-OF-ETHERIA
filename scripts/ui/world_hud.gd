@@ -5,6 +5,7 @@ extends CanvasLayer
 ## location banner, minimap position indicator, and Return to Character Selection.
 
 signal return_to_characters_requested()
+signal logout_requested()
 
 const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
 const PANEL_IRON_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/windows_panels/panel_iron_dark.png"
@@ -1124,6 +1125,8 @@ func _build_ui() -> void:
 
 	_settings_panel = SettingsPanel.new()
 	_settings_panel.settings_applied.connect(apply_hud_preferences)
+	_settings_panel.home_confirmed.connect(func() -> void: return_to_characters_requested.emit())
+	_settings_panel.logout_confirmed.connect(func() -> void: logout_requested.emit())
 	root.add_child(_settings_panel)
 	apply_hud_preferences(_settings_panel.get_settings_data())
 

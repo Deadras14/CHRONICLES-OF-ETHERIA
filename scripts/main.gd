@@ -6,6 +6,7 @@ const PLAYER_HUD_SCENE_PATH := "res://scenes/ui/player_hud.tscn"
 const PLAYER_SPAWN_PATH := "World/PlayerSpawn"
 
 const CHAR_SELECT_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"
+const LOGIN_SCENE_PATH := "res://scenes/auth/auth_screen.tscn"
 
 var _network_ids: NetworkIdAllocator = NetworkIdAllocator.new()
 var _player: PlayerController
@@ -337,6 +338,7 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.name = "WorldHud"
 		add_child(_world_hud)
 		_world_hud.return_to_characters_requested.connect(_on_return_to_character_selection)
+		_world_hud.logout_requested.connect(_on_logout_requested)
 	_world_hud.bind_world_state(_player, char_data, "Etheria: The First Frontier\nTown of Asteria", status_text)
 	_world_hud.bind_quest_manager(_quest_manager)
 	if _inventory_manager != null:
@@ -537,17 +539,74 @@ func _on_player_interacted(target: Interactable) -> void:
 		_quest_manager.record_objective_event("discover_location", prompt, 1)
 
 
-func _on_return_to_character_selection() -> void:
-	_save_last_location()
+var _session_exit_in_flight: bool = false
+
+
+func _cleanup_world_before_exit(disconnect_reason: String) -> void:
+	_save_last_location(true)
+	if _quest_nav != null:
+		_quest_nav.cancel_navigation("Session exit")
 	if _profession_manager != null:
-		_profession_manager.cancel_gathering("Disconnected / returned to lobby.")
+		_profession_manager.cancel_gathering("Disconnected / leaving world.")
 	if not _active_instance_id.is_empty():
 		exit_dungeon()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _network != null and _online_mode:
-		_network.stop_client("return_to_character_select")
+		_network.stop_client(disconnect_reason)
+	if _player != null and is_instance_valid(_player):
+		_player.set_physics_process(false)
+
+
+func _on_return_to_character_selection() -> void:
+	if _session_exit_in_flight:
+		return
+	_session_exit_in_flight = true
+	var sp := _world_hud.get_settings_panel() if _world_hud != null else null
+	if sp != null:
+		sp.set_transition_status(true, "Saving character location & progress...", false)
+	_cleanup_world_before_exit("return_to_character_select")
+	if sp != null:
+		sp.set_transition_status(true, "Returning to Character Selection...", false)
+	await get_tree().process_frame
 	if ResourceLoader.exists(CHAR_SELECT_SCENE_PATH):
 		get_tree().change_scene_to_file(CHAR_SELECT_SCENE_PATH)
+
+
+func _on_logout_requested() -> void:
+	if _session_exit_in_flight:
+		return
+	_session_exit_in_flight = true
+	var sp := _world_hud.get_settings_panel() if _world_hud != null else null
+	if sp != null:
+		sp.set_transition_status(true, "Saving character progress...", false)
+	_cleanup_world_before_exit("account_logout")
+
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw != null and gw.has_method("logout"):
+		if sp != null:
+			sp.set_transition_status(true, "Disconnecting & revoking session...", false)
+		var done := [false]
+		var ok_flag := [false]
+		var cb := func(success: bool, _err: String) -> void:
+			done[0] = true
+			ok_flag[0] = success
+		if not gw.logout_completed.is_connected(cb):
+			gw.logout_completed.connect(cb, CONNECT_ONE_SHOT)
+		gw.logout()
+		var waited := 0.0
+		while not done[0] and waited < 3.5:
+			await get_tree().create_timer(0.1).timeout
+			waited += 0.1
+		if not done[0] or not ok_flag[0]:
+			if sp != null:
+				sp.set_transition_status(true, "Server unreachable — clearing local session; remote save unconfirmed.", true)
+		# Clear sensitive local session credentials regardless of network state
+		gw.set("session_token", "")
+		gw.set("selected_character", {})
+		gw.set("current_account", {})
+	await get_tree().process_frame
+	if ResourceLoader.exists(LOGIN_SCENE_PATH):
+		get_tree().change_scene_to_file(LOGIN_SCENE_PATH)
 
 func get_local_player() -> PlayerController:
 	return _player
