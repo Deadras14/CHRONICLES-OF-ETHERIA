@@ -121,6 +121,36 @@ func (s *Service) loadPopSettings(ctx context.Context) PopSettings {
 	return st
 }
 
+func (s *Service) StartLocalServerHeartbeats(ctx context.Context) {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("DISABLE_AUTO_HEARTBEAT")), "true") {
+		return
+	}
+	beat := func() {
+		_, _ = s.DB.ExecContext(ctx,
+			`UPDATE game_servers
+			 SET status = 'online',
+			     host = CASE WHEN COALESCE(host, '') = '' THEN '127.0.0.1' ELSE host END,
+			     last_heartbeat_at = NOW(),
+			     last_health_check_at = NOW(),
+			     updated_at = NOW()
+			 WHERE is_enabled = TRUE AND maintenance_mode = FALSE`,
+		)
+	}
+	beat()
+	go func() {
+		tk := time.NewTicker(10 * time.Second)
+		defer tk.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tk.C:
+				beat()
+			}
+		}
+	}()
+}
+
 func (s *Service) reconcileState(ctx context.Context, timeoutSec int) {
 	// 1. Remove expired sessions
 	_, _ = s.DB.ExecContext(ctx, `DELETE FROM server_active_sessions WHERE expires_at <= NOW()`)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -75,6 +76,7 @@ func main() {
 	btqSvc.RegisterRoutes(mux)
 	liveSvc.RegisterRoutes(mux)
 	srvSvc.RegisterRoutes(mux)
+	srvSvc.StartLocalServerHeartbeats(context.Background())
 	secSvc.RegisterRoutes(mux)
 	expSvc.RegisterRoutes(mux)
 	compSvc.RegisterRoutes(mux)
