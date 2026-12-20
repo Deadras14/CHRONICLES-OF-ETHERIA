@@ -14,6 +14,7 @@ config/name="CHRONICLES OF ETHERIA"
 config/description="A 3D fantasy MMORPG inspired by Ragnarok Online, using the KayKit Adventurers visual style."
 run/main_scene="res://scenes/ui/login/login_screen.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.05, 0.06, 0.09, 1)
 boot_splash/show_image=false
 
