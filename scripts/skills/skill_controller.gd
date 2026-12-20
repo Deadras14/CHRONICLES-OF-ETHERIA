@@ -82,47 +82,51 @@ func activate_skill(skill_id: String) -> bool:
 
 	var origin := _player.global_position
 	var forward := _get_player_forward()
-	var is_arrow := _class_id == "archer"
 	var feedback := "%s activated!" % skill.skill_name
 
 	match skill.kind:
 		"melee", "aoe_melee":
-			SkillVfxFactory.spawn_slash_arc(_world, origin, forward, skill.accent_color, skill.radius)
-			SkillVfxFactory.spawn_ground_impact(_world, origin + forward * 1.4, skill.accent_color, skill.secondary_color, skill.radius * 0.8)
+			var target_pos := origin + forward * 1.6
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, target_pos, false)
 			var hits := _damage_targets_in_range(origin + forward * 1.2, skill.radius, skill.damage, skill.accent_color)
 			if hits > 0:
 				feedback = "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"nova":
-			SkillVfxFactory.spawn_ground_impact(_world, origin, skill.accent_color, skill.secondary_color, skill.radius)
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 1.5, false)
 			var hits := _damage_targets_in_range(origin, skill.radius, skill.damage, skill.accent_color)
 			if hits > 0:
 				feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"target_aoe":
 			var center := _find_target_point_ahead(origin, forward, skill.range_dist)
-			SkillVfxFactory.spawn_ground_impact(_world, center, skill.accent_color, skill.secondary_color, skill.radius)
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, center, false)
 			var hits := _damage_targets_in_range(center, skill.radius, skill.damage, skill.accent_color)
 			if hits > 0:
 				feedback = "%s blasted %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
 		"projectile":
-			var spawn_pos := origin + Vector3(0.0, 1.1, 0.0) + forward * 0.7
 			var target_dist := _get_ray_hit_distance(origin, forward, skill.range_dist)
-			SkillVfxFactory.spawn_projectile(_world, spawn_pos, forward, skill.accent_color, skill.secondary_color, skill.speed, target_dist, is_arrow, func(hit_pos: Vector3) -> void:
-				var hits := _damage_targets_in_range(hit_pos - Vector3(0.0, 1.0, 0.0), maxf(skill.radius, 1.6), skill.damage, skill.accent_color)
+			var hit_pos := origin + forward * target_dist
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false)
+			get_tree().create_timer(0.24).timeout.connect(func() -> void:
+				if not is_inside_tree():
+					return
+				var hits := _damage_targets_in_range(hit_pos, maxf(skill.radius, 1.6), skill.damage, skill.accent_color)
 				if hits > 0:
 					skill_executed.emit(skill, "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage])
 			)
 		"multi_projectile":
-			var spawn_pos := origin + Vector3(0.0, 1.1, 0.0)
-			for ang in [-14.0, 0.0, 14.0]:
-				var dir := forward.rotated(Vector3.UP, deg_to_rad(ang))
-				var dist := _get_ray_hit_distance(origin, dir, skill.range_dist)
-				SkillVfxFactory.spawn_projectile(_world, spawn_pos + dir * 0.7, dir, skill.accent_color, skill.secondary_color, skill.speed, dist, is_arrow, func(hit_pos: Vector3) -> void:
-					_damage_targets_in_range(hit_pos - Vector3(0.0, 1.0, 0.0), 1.6, skill.damage, skill.accent_color)
-				)
+			var dist := _get_ray_hit_distance(origin, forward, skill.range_dist)
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * dist, false)
+			get_tree().create_timer(0.24).timeout.connect(func() -> void:
+				if not is_inside_tree():
+					return
+				for ang in [-14.0, 0.0, 14.0]:
+					var dir := forward.rotated(Vector3.UP, deg_to_rad(ang))
+					_damage_targets_in_range(origin + dir * dist, 1.6, skill.damage, skill.accent_color)
+			)
 		"dash":
 			var step_dir := -forward if skill.skill_id == "archer_evasive_step" else forward
 			_player.velocity += step_dir * 13.0
-			SkillVfxFactory.spawn_buff_aura(_world, origin, skill.accent_color, skill.secondary_color, 0.8, false)
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 2.2, false)
 			if skill.damage > 0:
 				var hits := _damage_targets_in_range(origin + forward * 2.0, skill.radius + 1.0, skill.damage, skill.accent_color)
 				if hits > 0:
@@ -131,7 +135,7 @@ func activate_skill(skill_id: String) -> bool:
 			var before := _hp
 			_hp = mini(_hp + skill.heal_amount, _max_hp)
 			player_hp_changed.emit(_hp, _max_hp)
-			SkillVfxFactory.spawn_buff_aura(_world, origin, skill.accent_color, skill.secondary_color, 1.4, false)
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin, false)
 			feedback = "%s restored +%d HP (%d/%d)" % [skill.skill_name, _hp - before, _hp, _max_hp]
 		"buff":
 			_buff_name = skill.skill_name
@@ -140,7 +144,7 @@ func activate_skill(skill_id: String) -> bool:
 			if skill.heal_amount > 0:
 				_hp = mini(_hp + skill.heal_amount, _max_hp)
 				player_hp_changed.emit(_hp, _max_hp)
-			SkillVfxFactory.spawn_buff_aura(_world, origin, skill.accent_color, skill.secondary_color, 1.6, skill.skill_id == "thief_smoke_veil")
+			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin, false)
 			feedback = "%s active for %.1fs" % [skill.skill_name, skill.buff_duration]
 
 	skill_executed.emit(skill, feedback)

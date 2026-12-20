@@ -275,24 +275,8 @@ func play_skill_showcase(skill: SkillData) -> void:
 	var origin := _effect_anchor.position
 	var yaw := _character_pivot.rotation.y if _character_pivot != null else IDLE_REST_YAW
 	var forward := Vector3(sin(yaw), 0.0, cos(yaw)).normalized()
-	var is_arrow := skill.class_id == "archer"
-
-	match skill.kind:
-		"melee", "aoe_melee":
-			SkillVfxFactory.spawn_slash_arc(_world, origin, forward, skill.accent_color, skill.radius)
-			SkillVfxFactory.spawn_ground_impact(_world, origin + forward * 0.9, skill.accent_color, skill.secondary_color, skill.radius * 0.75)
-		"nova", "target_aoe":
-			SkillVfxFactory.spawn_ground_impact(_world, origin, skill.accent_color, skill.secondary_color, minf(skill.radius, 2.4))
-		"projectile":
-			SkillVfxFactory.spawn_projectile(_world, origin + Vector3(0.0, 1.05, 0.0) + forward * 0.5, forward, skill.accent_color, skill.secondary_color, skill.speed, 3.8, is_arrow)
-		"multi_projectile":
-			for ang in [-16.0, 0.0, 16.0]:
-				var dir := forward.rotated(Vector3.UP, deg_to_rad(ang))
-				SkillVfxFactory.spawn_projectile(_world, origin + Vector3(0.0, 1.05, 0.0) + dir * 0.5, dir, skill.accent_color, skill.secondary_color, skill.speed, 3.8, is_arrow)
-		"buff", "heal", "dash":
-			SkillVfxFactory.spawn_buff_aura(_world, origin, skill.accent_color, skill.secondary_color, 1.2, skill.skill_id == "thief_smoke_veil")
-		_:
-			SkillVfxFactory.spawn_ground_impact(_world, origin, skill.accent_color, skill.secondary_color, 1.8)
+	var target_pos := origin + forward * 2.6
+	SeahillVfxBridge.play_skill_vfx(_world, skill, origin, target_pos, true)
 
 
 func _spawn_class_effect(class_id: String) -> void:
