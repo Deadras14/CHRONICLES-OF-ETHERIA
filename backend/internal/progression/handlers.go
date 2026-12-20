@@ -311,8 +311,8 @@ func (s *Service) updateProgress(w http.ResponseWriter, r *http.Request, account
 
 	newProgBytes, _ := json.Marshal(prog)
 	_, err = tx.ExecContext(r.Context(),
-		`UPDATE character_quests SET status = $1, objectives_progress = $2, completed_at = CASE WHEN $1 = 'completed' THEN COALESCE(completed_at, NOW()) ELSE NULL END WHERE character_id = $3 AND quest_id = $4`,
-		newStatus, newProgBytes, charID, questID,
+		`UPDATE character_quests SET status = $1::text, objectives_progress = $2::jsonb, completed_at = CASE WHEN $1::text = 'completed' THEN COALESCE(completed_at, NOW()) ELSE NULL END WHERE character_id = $3 AND quest_id = $4`,
+		newStatus, string(newProgBytes), charID, questID,
 	)
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "database error")
