@@ -559,6 +559,8 @@ func _die() -> void:
 			(c as CollisionShape3D).disabled = true
 	_play_anim("death", false)
 	_play_monster_sfx("death", false)
+	if get_parent() is Node3D:
+		MonsterVfxLibrary.play_death_vfx(get_parent() as Node3D, monster_type, global_position, _custom_tint)
 	died.emit(self)
 	if is_inside_tree():
 		get_tree().create_timer(1.4).timeout.connect(func() -> void:
@@ -623,6 +625,8 @@ func _execute_monster_skill(sk: Dictionary, dir: Vector3, dist: float) -> void:
 	_play_monster_sfx("skill", false)
 
 	var dmg := int(round(float(attack_damage) * float(sk.get("dmg_mult", 1.3))))
+	if kind in ["aoe", "dash", "ranged"] and get_parent() is Node3D:
+		MonsterVfxLibrary.play_telegraph_vfx(get_parent() as Node3D, global_position, col, float(sk.get("range", 3.5)), 0.24)
 	if kind == "buff":
 		_active_buff = str(sk.get("buff_name", sname))
 		_buff_timer = float(sk.get("buff_dur", 5.0))
@@ -691,6 +695,8 @@ func use_skill(skill_id: String) -> bool:
 
 func play_respawn_sfx() -> void:
 	_play_monster_sfx("respawn", false)
+	if get_parent() is Node3D:
+		MonsterVfxLibrary.play_respawn_vfx(get_parent() as Node3D, monster_type, global_position, _custom_tint)
 
 
 func _play_monster_sfx(event_name: String, is_ambient: bool) -> void:

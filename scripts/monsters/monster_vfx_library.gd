@@ -16,8 +16,65 @@ static func play_attack_vfx(parent: Node3D, monster_type: String, origin: Vector
 			_spawn_slash_arc(parent, origin + Vector3(0, 1.0, 0) + dir * 0.9, dir, col, 0.40)
 		"dragon":
 			_spawn_breath_cone(parent, origin + Vector3(0, 1.2, 0), dir, col, radius, 0.65)
+		"rat":
+			_spawn_slash_arc(parent, origin + Vector3(0, 0.45, 0) + dir * 0.7, dir, Color(0.95, 0.35, 0.25), 0.32)
+		"frog":
+			_spawn_splash(parent, origin + dir * 0.9, Color(0.45, 0.92, 0.38), radius * 0.75, 0.45)
+		"snake", "snake_angry":
+			_spawn_venom_burst(parent, origin + Vector3(0, 0.55, 0) + dir * 0.8, dir, Color(0.48, 0.96, 0.32), 0.45)
+		"spider":
+			_spawn_venom_burst(parent, origin + Vector3(0, 0.65, 0) + dir * 0.8, dir, Color(0.68, 0.32, 0.96), 0.48)
+		"wasp":
+			_spawn_sonic_arc(parent, origin + Vector3(0, 1.0, 0), dir, Color(1.0, 0.82, 0.22), 0.38)
 		_:
 			CombatVfxDirector._spawn_shockwave_ring(parent, origin + dir * (0.8 if not is_skill else 0.0), col, radius, 0.42, 0.0)
+
+
+static func play_telegraph_vfx(parent: Node3D, pos: Vector3, col: Color, radius: float = 2.5, duration: float = 0.5) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var ring := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = 0.03
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.28)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 1.1
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cm.material = mat
+	ring.mesh = cm
+	ring.position = Vector3(pos.x, 0.06, pos.z)
+	parent.add_child(ring)
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(mat, "albedo_color:a", 0.55, duration * 0.7)
+	tw.chain().tween_property(mat, "albedo_color:a", 0.0, duration * 0.3)
+	tw.chain().tween_callback(ring.queue_free)
+
+
+static func play_death_vfx(parent: Node3D, monster_type: String, pos: Vector3, col: Color) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var c := col
+	match monster_type.to_lower():
+		"slime": c = Color(0.35, 0.92, 0.55)
+		"skeleton": c = Color(0.72, 0.55, 0.95)
+		"bat": c = Color(0.85, 0.25, 0.35)
+		"dragon": c = Color(1.0, 0.45, 0.18)
+		"spider", "snake", "snake_angry": c = Color(0.55, 0.95, 0.32)
+	_spawn_splash(parent, pos, c, 1.8, 0.55)
+
+
+static func play_respawn_vfx(parent: Node3D, _monster_type: String, pos: Vector3, col: Color) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	CombatVfxDirector._spawn_rune_circle(parent, pos, col, Color.WHITE, 1.6, 0.75, 0.0)
+
+
+static func _spawn_venom_burst(parent: Node3D, pos: Vector3, dir: Vector3, col: Color, dur: float) -> void:
+	_spawn_breath_cone(parent, pos, dir, col, 1.6, dur)
 
 
 static func _spawn_splash(parent: Node3D, pos: Vector3, col: Color, rad: float, dur: float) -> void:

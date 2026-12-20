@@ -53,6 +53,14 @@ static func enhance_monster_model(model: Node3D, monster_type: String, classific
 			_add_skeleton_gear(model, cls)
 		"dragon":
 			_add_dragon_core(model, cls)
+		"rat":
+			_add_glowing_eyes(model, Vector3(0.0, 0.32, 0.42), 0.08, Color(1.0, 0.28, 0.22), 0.035, Vector3(0.0, 0.08, 0.16))
+		"snake", "snake_angry":
+			_add_glowing_eyes(model, Vector3(0.0, 0.44, 0.45), 0.09, Color(0.55, 0.98, 0.28), 0.04, Vector3(0.0, 0.08, 0.18))
+		"spider":
+			_add_glowing_eyes(model, Vector3(0.0, 0.42, 0.44), 0.10, Color(0.85, 0.28, 0.98), 0.045, Vector3(0.0, 0.08, 0.18))
+		"wasp":
+			_add_glowing_eyes(model, Vector3(0.0, 0.72, 0.32), 0.09, Color(1.0, 0.85, 0.22), 0.04, Vector3(0.0, 0.10, 0.16))
 
 	# Rarity ground aura ring (lightweight unshaded mesh, zero extra lights)
 	if cls in ["strong", "rare", "elite", "mini_boss", "boss"]:
