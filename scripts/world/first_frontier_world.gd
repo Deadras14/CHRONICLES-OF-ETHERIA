@@ -18,6 +18,7 @@ func _ready() -> void:
 	_build_frontier_landmarks()
 	_build_gathering_nodes()
 	_build_exploration_landmarks()
+	_build_zone_npcs()
 	_spawner = WorldMonsterSpawner.new()
 	_spawner.name = "WorldMonsterSpawner"
 	add_child(_spawner)
@@ -295,3 +296,22 @@ func _build_exploration_landmarks() -> void:
 
 func get_gathering_node(node_id: String) -> GatheringNode:
 	return _gathering_nodes.get(node_id, null) as GatheringNode
+
+
+func _build_zone_npcs() -> void:
+	var zone_npcs := [
+		# Beginner Meadow (Lv. 1-3)
+		{"name": "Meadow Caretaker Elwen", "pos": Vector3(-15.5, 0.0, 21.0), "yaw": deg_to_rad(-45.0)},
+		{"name": "Field Researcher Tomas", "pos": Vector3(-17.2, 0.0, 17.5), "yaw": deg_to_rad(-25.0)},
+		# Whispering Fields (Lv. 3-5)
+		{"name": "Farmer Bram", "pos": Vector3(19.5, 0.0, 12.0), "yaw": deg_to_rad(110.0)},
+		{"name": "Hunter Selene", "pos": Vector3(21.0, 0.0, 6.5), "yaw": deg_to_rad(85.0)},
+		# Forest Outskirts (Lv. 5-7)
+		{"name": "Ranger Kael", "pos": Vector3(-18.5, 0.0, -9.5), "yaw": deg_to_rad(-135.0)},
+		{"name": "Herbalist Mira", "pos": Vector3(-21.0, 0.0, -6.5), "yaw": deg_to_rad(-115.0)},
+		# Ancient Forest (Lv. 7-10)
+		{"name": "Forest Guardian Thalen", "pos": Vector3(-10.5, 0.0, -31.0), "yaw": deg_to_rad(15.0)},
+		{"name": "Ancient Scholar Erynd", "pos": Vector3(-7.0, 0.0, -33.0), "yaw": deg_to_rad(-20.0)},
+	]
+	for znpc in zone_npcs:
+		NpcVisualBuilder.build_npc(str(znpc["name"]), znpc["pos"], float(znpc["yaw"]), self)

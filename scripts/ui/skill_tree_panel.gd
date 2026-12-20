@@ -301,10 +301,32 @@ func _select_skill(sk: SkillData) -> void:
 	]
 	if not sk.is_passive:
 		lines.append("Mana Cost: %d  •  Cooldown: %.1fs" % [sk.mana_cost, sk.cooldown])
-		if sk.damage > 0: lines.append("Base Damage: %d" % sk.damage)
-		if sk.heal_amount > 0: lines.append("Base Heal: +%d HP" % sk.heal_amount)
+		if sk.damage > 0 and _stm != null:
+			var cur_r := maxi(rank, 1)
+			var cur_pct := _stm.get_rank_multiplier_pct(cur_r)
+			var cur_dmg := _stm.get_rank_scaled_damage(sk, cur_r)
+			if rank < sk.max_rank:
+				var nxt_r := rank + 1
+				var nxt_pct := _stm.get_rank_multiplier_pct(nxt_r)
+				var nxt_dmg := _stm.get_rank_scaled_damage(sk, nxt_r)
+				lines.append("Current Damage: %d%% (%d)  ->  Next Rank: %d%% (%d)" % [cur_pct, cur_dmg, nxt_pct, nxt_dmg])
+			else:
+				lines.append("Max Damage: %d%% (%d)" % [cur_pct, cur_dmg])
+		if sk.heal_amount > 0 and _stm != null:
+			var cur_h := _stm.get_rank_scaled_heal(sk, maxi(rank, 1))
+			if rank < sk.max_rank:
+				var nxt_h := _stm.get_rank_scaled_heal(sk, rank + 1)
+				lines.append("Current Heal: +%d HP  ->  Next Rank: +%d HP" % [cur_h, nxt_h])
+			else:
+				lines.append("Max Heal: +%d HP" % cur_h)
+		if sk.buff_duration > 0.0 and _stm != null:
+			var cur_d := _stm.get_rank_scaled_duration(sk, maxi(rank, 1))
+			if rank < sk.max_rank:
+				lines.append("Duration: %.1fs  ->  Next Rank: %.1fs" % [cur_d, _stm.get_rank_scaled_duration(sk, rank + 1)])
 	else:
-		lines.append("Passive Bonus: +%d %s / Rank" % [sk.passive_bonus_per_rank, sk.passive_stat.capitalize()])
+		var cur_b := rank * sk.passive_bonus_per_rank
+		var nxt_b := (rank + 1) * sk.passive_bonus_per_rank
+		lines.append("Passive Bonus: +%d %s  ->  Next Rank: +%d" % [cur_b, sk.passive_stat.capitalize(), nxt_b])
 	_det_meta.text = "\n".join(lines)
 	_det_desc.text = sk.description
 	if _stm != null:

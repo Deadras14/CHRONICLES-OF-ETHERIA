@@ -103,7 +103,7 @@ func (s *Service) skillTreeHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusBadRequest, "Second Job requires Level 40")
 			return
 		}
-		_, _ = tx.ExecContext(r.Context(), `INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2) ON CONFLICT (character_id) DO NOTHING`, body.CharacterID, lv)
+		_, _ = tx.ExecContext(r.Context(), `INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2) ON CONFLICT (character_id) DO NOTHING`, body.CharacterID, ComputeSkillPointsForLevel(lv))
 		var pts int
 		var allocText string
 		if err := tx.QueryRowContext(r.Context(), `SELECT unspent_points, allocations::text FROM character_skill_trees WHERE character_id = $1 FOR UPDATE`, body.CharacterID).Scan(&pts, &allocText); err != nil {
@@ -122,7 +122,11 @@ func (s *Service) skillTreeHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		maxR := body.MaxRank
 		if maxR <= 0 {
-			maxR = 5
+			if body.JobTier == "basic" {
+				maxR = 10
+			} else {
+				maxR = 5
+			}
 		}
 		if alloc[body.SkillID] >= maxR {
 			writeJSONError(w, http.StatusBadRequest, "skill already at max rank")

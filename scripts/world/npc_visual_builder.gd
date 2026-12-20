@@ -102,6 +102,66 @@ const NPC_DEFS := {
 		"anim": "Idle",
 		"archetype": "scout",
 	},
+	"Meadow Caretaker Elwen": {
+		"base_model": "mage", "scale": 0.88, "role": "Meadow Caretaker",
+		"role_color": Color(0.45, 0.92, 0.55), "quest_mark": "!",
+		"robe_color": Color(0.24, 0.56, 0.34), "trim_color": Color(0.92, 0.88, 0.72),
+		"anim": "Idle", "archetype": "healer",
+	},
+	"Field Researcher Tomas": {
+		"base_model": "rogue", "scale": 0.89, "role": "Field Researcher",
+		"role_color": Color(0.48, 0.82, 0.98), "quest_mark": "!",
+		"robe_color": Color(0.32, 0.44, 0.54), "trim_color": Color(0.84, 0.72, 0.42),
+		"anim": "Idle", "archetype": "scholar",
+	},
+	"Farmer Bram": {
+		"base_model": "barbarian", "scale": 0.94, "role": "Frontier Farmer",
+		"role_color": Color(0.94, 0.76, 0.42), "quest_mark": "!",
+		"robe_color": Color(0.48, 0.34, 0.22), "trim_color": Color(0.86, 0.78, 0.52),
+		"anim": "Idle", "archetype": "innkeeper",
+	},
+	"Hunter Selene": {
+		"base_model": "rogue_hooded", "scale": 0.88, "role": "Field Hunter",
+		"role_color": Color(0.45, 0.90, 0.52), "quest_mark": "!",
+		"robe_color": Color(0.18, 0.38, 0.24), "trim_color": Color(0.76, 0.64, 0.32),
+		"anim": "Idle", "archetype": "scout",
+	},
+	"Ranger Kael": {
+		"base_model": "rogue_hooded", "scale": 0.92, "role": "Forest Ranger",
+		"role_color": Color(0.42, 0.88, 0.62), "quest_mark": "!",
+		"robe_color": Color(0.16, 0.34, 0.28), "trim_color": Color(0.56, 0.42, 0.24),
+		"anim": "Idle", "archetype": "scout",
+	},
+	"Herbalist Mira": {
+		"base_model": "mage", "scale": 0.87, "role": "Forest Herbalist",
+		"role_color": Color(0.48, 0.95, 0.82), "quest_mark": "!",
+		"robe_color": Color(0.22, 0.48, 0.42), "trim_color": Color(0.86, 0.92, 0.76),
+		"anim": "Idle", "archetype": "healer",
+	},
+	"Forest Guardian Thalen": {
+		"base_model": "mage", "scale": 0.98, "role": "Forest Guardian",
+		"role_color": Color(0.98, 0.74, 0.32), "quest_mark": "!",
+		"robe_color": Color(0.22, 0.38, 0.22), "trim_color": Color(0.86, 0.68, 0.24),
+		"anim": "Idle", "archetype": "elder",
+	},
+	"Ancient Scholar Erynd": {
+		"base_model": "mage", "scale": 0.90, "role": "Ancient Scholar",
+		"role_color": Color(0.72, 0.58, 1.0), "quest_mark": "!",
+		"robe_color": Color(0.24, 0.22, 0.48), "trim_color": Color(0.82, 0.84, 0.94),
+		"anim": "Idle", "archetype": "scholar",
+	},
+	"Archaeologist Veyra": {
+		"base_model": "rogue", "scale": 0.89, "role": "Catacombs Archaeologist",
+		"role_color": Color(0.92, 0.78, 0.48), "quest_mark": "!",
+		"robe_color": Color(0.46, 0.38, 0.26), "trim_color": Color(0.78, 0.72, 0.56),
+		"anim": "Idle", "archetype": "scholar",
+	},
+	"Expedition Leader Garrick": {
+		"base_model": "knight", "scale": 0.96, "role": "Expedition Leader",
+		"role_color": Color(0.96, 0.52, 0.32), "quest_mark": "!",
+		"robe_color": Color(0.32, 0.26, 0.38), "trim_color": Color(0.88, 0.72, 0.34),
+		"anim": "Idle", "archetype": "guard",
+	},
 }
 
 

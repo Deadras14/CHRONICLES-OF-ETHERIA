@@ -24,12 +24,14 @@ static func get_tree_for_class(class_id: String) -> Array[SkillData]:
 			var ex: SkillData = by_id[sid]
 			ex.job_tier = str(d.get("job_tier", "basic"))
 			ex.prereq_skill_id = str(d.get("prereq_skill_id", ""))
-			ex.max_rank = int(d.get("max_rank", 5))
+			ex.max_rank = int(d.get("max_rank", 10 if ex.job_tier == "basic" else 5))
 			var unique_p := "res://assets/ui/skill_icons/%s/%s.png" % [cid, sid]
 			if ex.icon_path.is_empty() and ResourceLoader.exists(unique_p):
 				ex.icon_path = unique_p
 			out.append(ex)
 		else:
+			if not d.has("max_rank"):
+				d["max_rank"] = 10 if str(d.get("job_tier", "basic")) == "basic" else 5
 			var unique_path := "res://assets/ui/skill_icons/%s/%s.png" % [cid, sid]
 			if ResourceLoader.exists(unique_path):
 				d["icon_path"] = unique_path

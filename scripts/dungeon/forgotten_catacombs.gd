@@ -39,6 +39,7 @@ func _ready() -> void:
 	_build_atmosphere()
 	_build_architecture()
 	_build_traps_and_interactables()
+	_build_catacomb_npcs()
 	_spawn_encounters()
 
 
@@ -354,6 +355,11 @@ func _spawn_gltf(path: String, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: V
 	inst.scale = scl
 	parent.add_child(inst)
 	return inst
+
+
+func _build_catacomb_npcs() -> void:
+	NpcVisualBuilder.build_npc("Archaeologist Veyra", Vector3(-2.6, 0.0, 1.5), deg_to_rad(30.0), self)
+	NpcVisualBuilder.build_npc("Expedition Leader Garrick", Vector3(2.6, 0.0, 1.5), deg_to_rad(-30.0), self)
 
 
 func _add_box_collider(center: Vector3, box_size: Vector3) -> void:

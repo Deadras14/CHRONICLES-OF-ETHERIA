@@ -162,4 +162,65 @@ var QuestCatalog = map[string]QuestDef{
 		Objectives: []QuestObjectiveDef{{ID: "defeat_sovereign", Type: "defeat_boss", Target: "Veil Sovereign", Quantity: 1}},
 		XPReward: 750000, GoldReward: 30000, Implemented: false,
 	},
+	// MAP-SPECIFIC ZONE QUESTS (PHASE 25)
+	"meadow_01_slimes": {
+		ID: "meadow_01_slimes", Title: "Slime Census", Category: "repeatable", Bracket: "1-10",
+		MinLevel: 1, RecLevel: 1, Prereqs: []string{}, Repeatable: true,
+		Objectives: []QuestObjectiveDef{{ID: "kill_slimes", Type: "kill_monster", Target: "Tiny Slime", Quantity: 3}},
+		XPReward: 120, GoldReward: 35, Implemented: true,
+	},
+	"meadow_02_ecology": {
+		ID: "meadow_02_ecology", Title: "Meadow Specimens", Category: "side", Bracket: "1-10",
+		MinLevel: 1, RecLevel: 2, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{{ID: "kill_frogs", Type: "kill_monster", Target: "Meadow Toad", Quantity: 2}},
+		XPReward: 160, GoldReward: 45, Implemented: true,
+	},
+	"fields_01_livestock": {
+		ID: "fields_01_livestock", Title: "Serpents in the Clover", Category: "side", Bracket: "1-10",
+		MinLevel: 3, RecLevel: 3, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{{ID: "kill_serpents", Type: "kill_monster", Target: "Field Serpent", Quantity: 3}},
+		XPReward: 240, GoldReward: 60, Implemented: true,
+	},
+	"fields_02_daily_hunt": {
+		ID: "fields_02_daily_hunt", Title: "Daily Briar Sweep", Category: "daily", Bracket: "1-10",
+		MinLevel: 3, RecLevel: 4, Prereqs: []string{}, Repeatable: true, Daily: true,
+		Objectives: []QuestObjectiveDef{{ID: "kill_spiders", Type: "kill_monster", Target: "Briar Spider", Quantity: 3}},
+		XPReward: 360, GoldReward: 90, Implemented: true,
+	},
+	"outskirts_01_scouts": {
+		ID: "outskirts_01_scouts", Title: "Dusk Bat Menace", Category: "side", Bracket: "1-10",
+		MinLevel: 5, RecLevel: 5, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{{ID: "kill_bats", Type: "kill_monster", Target: "Dusk Bat", Quantity: 3}},
+		XPReward: 440, GoldReward: 110, Implemented: true,
+	},
+	"outskirts_02_herbs": {
+		ID: "outskirts_02_herbs", Title: "Sunleaf Remedies", Category: "side", Bracket: "1-10",
+		MinLevel: 5, RecLevel: 6, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{{ID: "gather_sunleaf", Type: "collect_item", Target: "Sunleaf Herb", Quantity: 2}},
+		XPReward: 480, GoldReward: 120, Implemented: true,
+	},
+	"ancient_01_wardens": {
+		ID: "ancient_01_wardens", Title: "Corrupted Wardens", Category: "elite", Bracket: "1-10",
+		MinLevel: 7, RecLevel: 9, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{{ID: "kill_warden", Type: "kill_monster", Target: "Void-Touched Warden", Quantity: 1}},
+		XPReward: 780, GoldReward: 200, Implemented: true,
+	},
+	"ancient_02_inscriptions": {
+		ID: "ancient_02_inscriptions", Title: "Sunken Shrine Runes", Category: "side", Bracket: "1-10",
+		MinLevel: 7, RecLevel: 9, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{{ID: "visit_shrine", Type: "discover_location", Target: "Sunken Bridge Shrine", Quantity: 1}},
+		XPReward: 820, GoldReward: 210, Implemented: true,
+	},
+	"catacombs_01_relics": {
+		ID: "catacombs_01_relics", Title: "Bones of the Crypt", Category: "dungeon", Bracket: "1-10",
+		MinLevel: 8, RecLevel: 8, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{{ID: "kill_skels", Type: "kill_monster", Target: "Skeleton Warrior", Quantity: 3}},
+		XPReward: 900, GoldReward: 240, Implemented: true,
+	},
+	"catacombs_02_expedition": {
+		ID: "catacombs_02_expedition", Title: "Daily Catacomb Purge", Category: "daily", Bracket: "1-10",
+		MinLevel: 8, RecLevel: 10, Prereqs: []string{}, Repeatable: true, Daily: true,
+		Objectives: []QuestObjectiveDef{{ID: "kill_crypt_guard", Type: "kill_monster", Target: "Crypt Guardian", Quantity: 1}},
+		XPReward: 1400, GoldReward: 380, Implemented: true,
+	},
 }

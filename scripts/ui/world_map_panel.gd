@@ -17,7 +17,11 @@ const WORLD_MARKERS: Array[Dictionary] = [
 	{"id": "npc_lyra", "label": "Alchemist Lyra (Healer)", "cat": "npc", "pos": Vector3(-6.2, 0, 4.2), "color": Color(0.96, 0.82, 0.36), "sym": "✚"},
 	{"id": "npc_mara", "label": "Innkeeper Mara (Inn)", "cat": "npc", "pos": Vector3(-9.2, 0, -3.2), "color": Color(0.96, 0.82, 0.36), "sym": "⌂"},
 	{"id": "npc_kaelen", "label": "Kaelen, the Veiled Wanderer", "cat": "npc", "pos": Vector3(-11.0, 0, 9.5), "color": Color(0.96, 0.82, 0.36), "sym": "★"},
-	{"id": "dung_catacombs", "label": "The Forgotten Catacombs (Lv. 5)", "cat": "activity", "pos": Vector3(-22.0, 0, -34.0), "color": Color(0.94, 0.32, 0.42), "sym": "☠"},
+	{"id": "npc_elwen", "label": "Meadow Caretaker Elwen (Beginner Meadow Lv.1-3)", "cat": "npc", "pos": Vector3(-15.5, 0, 21.0), "color": Color(0.45, 0.92, 0.55), "sym": "!"},
+	{"id": "npc_bram", "label": "Farmer Bram (Whispering Fields Lv.3-5)", "cat": "npc", "pos": Vector3(19.5, 0, 12.0), "color": Color(0.94, 0.76, 0.42), "sym": "!"},
+	{"id": "npc_kael", "label": "Ranger Kael (Forest Outskirts Lv.5-7)", "cat": "npc", "pos": Vector3(-18.5, 0, -9.5), "color": Color(0.42, 0.88, 0.62), "sym": "!"},
+	{"id": "npc_thalen", "label": "Forest Guardian Thalen (Ancient Forest Lv.7-10)", "cat": "npc", "pos": Vector3(-10.5, 0, -31.0), "color": Color(0.98, 0.74, 0.32), "sym": "!"},
+	{"id": "dung_catacombs", "label": "The Forgotten Catacombs (Lv. 8-10)", "cat": "activity", "pos": Vector3(-22.0, 0, -34.0), "color": Color(0.94, 0.32, 0.42), "sym": "☠"},
 	{"id": "lore_core", "label": "Ancient Core Inscription", "cat": "discovery", "pos": Vector3(-6.5, 0, -26.0), "color": Color(0.68, 0.48, 0.98), "sym": "❖"},
 	{"id": "elite_warden", "label": "[Elite] Void-Touched Warden", "cat": "activity", "pos": Vector3(-32.0, 0, -24.0), "color": Color(1.0, 0.58, 0.22), "sym": "⚔"},
 ]

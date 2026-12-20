@@ -112,15 +112,31 @@ func get_hotbar_page(page_idx: int) -> Array:
 	return _hotbar_pages[clampi(page_idx, 0, _hotbar_pages.size() - 1)]
 
 
+func get_rank_multiplier_pct(rank: int) -> int:
+	var r := maxi(rank, 1)
+	if r >= 10:
+		return 260
+	return 120 + (r - 1) * 15
+
+
 func get_rank_scaled_damage(skill: SkillData, rank_override: int = -1) -> int:
 	if skill == null or skill.damage <= 0:
 		return 0
 	var r := rank_override if rank_override >= 0 else maxi(get_rank(skill.skill_id), 1)
-	return int(round(float(skill.damage) * (1.0 + 0.15 * float(maxi(r - 1, 0)))))
+	var pct := float(get_rank_multiplier_pct(r)) / 100.0
+	return int(round(float(skill.damage) * pct))
 
 
 func get_rank_scaled_heal(skill: SkillData, rank_override: int = -1) -> int:
 	if skill == null or skill.heal_amount <= 0:
 		return 0
 	var r := rank_override if rank_override >= 0 else maxi(get_rank(skill.skill_id), 1)
-	return int(round(float(skill.heal_amount) * (1.0 + 0.15 * float(maxi(r - 1, 0)))))
+	var pct := float(get_rank_multiplier_pct(r)) / 100.0
+	return int(round(float(skill.heal_amount) * pct))
+
+
+func get_rank_scaled_duration(skill: SkillData, rank_override: int = -1) -> float:
+	if skill == null or skill.buff_duration <= 0.0:
+		return 0.0
+	var r := rank_override if rank_override >= 0 else maxi(get_rank(skill.skill_id), 1)
+	return skill.buff_duration + float(maxi(r - 1, 0)) * 0.8

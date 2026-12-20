@@ -60,6 +60,19 @@ func get_quest_status(quest_id: String) -> String:
 	return str(st.get("status", "available"))
 
 
+func reset_daily_quests() -> int:
+	var count := 0
+	for qid in _quest_states.keys().duplicate():
+		var q := QuestCatalog.get_quest(str(qid))
+		if q != null and q.daily and get_quest_status(str(qid)) == "claimed":
+			var cnt := int(_quest_states[qid].get("completion_count", 0))
+			_quest_states[qid] = {"status": "available", "progress": {}, "completion_count": cnt}
+			count += 1
+	if count > 0:
+		quests_updated.emit()
+	return count
+
+
 func get_objective_progress(quest_id: String, objective_id: String) -> int:
 	var st: Dictionary = _quest_states.get(quest_id, {})
 	var prog: Dictionary = st.get("progress", {})
