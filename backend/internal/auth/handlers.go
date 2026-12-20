@@ -324,20 +324,30 @@ func (s *Service) meHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	ident, ok := AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, ident)
+}
+
+// AuthenticateRequest validates the Bearer token against PostgreSQL and returns
+// the authenticated account identity. It never trusts client-supplied account IDs.
+func AuthenticateRequest(ctx context.Context, db *sql.DB, r *http.Request) (MeResponse, bool) {
 	token, ok := extractBearerToken(r)
 	if !ok {
-		writeJSONError(w, http.StatusUnauthorized, "missing or invalid authorization header")
-		return
+		return MeResponse{}, false
 	}
 	tokenHash := HashSessionToken(token)
 
-	ctx := r.Context()
 	var accountID int
 	var username, email, accountStatus string
 	var revokedAt sql.NullTime
 	var expiresAt time.Time
 
-	err := s.DB.QueryRowContext(ctx,
+	err := db.QueryRowContext(ctx,
 		`SELECT a.id, a.username, a.email, a.account_status, s.revoked_at, s.expires_at
 		 FROM sessions s
 		 JOIN accounts a ON a.id = s.account_id
@@ -345,18 +355,16 @@ func (s *Service) meHandler(w http.ResponseWriter, r *http.Request) {
 		tokenHash,
 	).Scan(&accountID, &username, &email, &accountStatus, &revokedAt, &expiresAt)
 	if err != nil || revokedAt.Valid || time.Now().UTC().After(expiresAt) || accountStatus != "active" {
-		writeJSONError(w, http.StatusUnauthorized, "invalid or expired session")
-		return
+		return MeResponse{}, false
 	}
 
-	_, _ = s.DB.ExecContext(ctx, `UPDATE sessions SET last_used_at = NOW() WHERE token_hash = $1`, tokenHash)
-
-	writeJSON(w, http.StatusOK, MeResponse{
+	_, _ = db.ExecContext(ctx, `UPDATE sessions SET last_used_at = NOW() WHERE token_hash = $1`, tokenHash)
+	return MeResponse{
 		AccountID: accountID,
 		Username:  username,
 		Email:     email,
 		Status:    accountStatus,
-	})
+	}, true
 }
 
 func (s *Service) logSecurityEvent(ctx context.Context, accountID *int, eventType, ip, metadata string) {

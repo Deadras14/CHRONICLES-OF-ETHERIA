@@ -1,0 +1,403 @@
+package characters
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"chronicles-backend/backend/internal/auth"
+	"github.com/lib/pq"
+)
+
+const MaxJSONBodyBytes = 16 * 1024
+
+type CharacterRecord struct {
+	ID            int            `json:"id"`
+	AccountID     int            `json:"account_id"`
+	Name          string         `json:"name"`
+	ClassID       string         `json:"class_id"`
+	ClassName     string         `json:"class_name"`
+	Role          string         `json:"role"`
+	Level         int            `json:"level"`
+	Experience    int64          `json:"experience"`
+	BaseStats     map[string]int `json:"base_stats"`
+	Appearance    Appearance     `json:"appearance"`
+	CurrentRegion string         `json:"current_region"`
+	CreatedAt     string         `json:"created_at"`
+	LastPlayedAt  *string        `json:"last_played_at"`
+}
+
+type CreateCharacterRequest struct {
+	Name          string      `json:"name"`
+	ClassID       string      `json:"class_id"`
+	Appearance    *Appearance `json:"appearance"`
+	CurrentRegion string      `json:"current_region"`
+}
+
+type Service struct {
+	DB *sql.DB
+}
+
+func NewService(db *sql.DB) *Service {
+	return &Service{DB: db}
+}
+
+func (s *Service) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/api/characters", s.collectionHandler)
+	mux.HandleFunc("/api/characters/", s.itemHandler)
+}
+
+func (s *Service) collectionHandler(w http.ResponseWriter, r *http.Request) {
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		s.listCharacters(w, r, ident.AccountID)
+	case http.MethodPost:
+		s.createCharacter(w, r, ident.AccountID)
+	default:
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Service) itemHandler(w http.ResponseWriter, r *http.Request) {
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	rest := strings.TrimPrefix(r.URL.Path, "/api/characters/")
+	parts := strings.Split(strings.Trim(rest, "/"), "/")
+	if len(parts) == 0 || parts[0] == "" {
+		writeJSONError(w, http.StatusNotFound, "character not found")
+		return
+	}
+	charID, err := strconv.Atoi(parts[0])
+	if err != nil || charID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "invalid character id")
+		return
+	}
+
+	if len(parts) == 2 && parts[1] == "enter" {
+		if r.Method != http.MethodPost {
+			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		s.enterWorld(w, r, ident.AccountID, charID)
+		return
+	}
+	if len(parts) != 1 {
+		writeJSONError(w, http.StatusNotFound, "not found")
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		s.getCharacter(w, r, ident.AccountID, charID)
+	case http.MethodDelete:
+		s.deleteCharacter(w, r, ident.AccountID, charID)
+	default:
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Service) listCharacters(w http.ResponseWriter, r *http.Request, accountID int) {
+	rows, err := s.DB.QueryContext(r.Context(),
+		`SELECT id, account_id, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
+		 FROM characters
+		 WHERE account_id = $1
+		 ORDER BY created_at ASC, id ASC`,
+		accountID,
+	)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not load characters")
+		return
+	}
+	defer rows.Close()
+
+	list := make([]CharacterRecord, 0)
+	for rows.Next() {
+		rec, err := scanCharacter(rows)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "could not load characters")
+			return
+		}
+		list = append(list, rec)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"characters": list,
+		"max_slots":  MaxCharactersPerAcct,
+	})
+}
+
+func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accountID int) {
+	var req CreateCharacterRequest
+	if err := decodeJSONBody(w, r, &req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	name, normName, err := ValidateCharacterName(req.Name)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	classID := strings.TrimSpace(strings.ToLower(req.ClassID))
+	if !IsValidClass(classID) {
+		writeJSONError(w, http.StatusBadRequest, "invalid class_id")
+		return
+	}
+	app, err := ValidateAppearance(classID, req.Appearance)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	region, err := ValidateRegion(req.CurrentRegion)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	appJSON, err := json.Marshal(app)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not create character")
+		return
+	}
+
+	ctx := r.Context()
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not create character")
+		return
+	}
+	defer tx.Rollback()
+
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM characters WHERE account_id = $1`, accountID).Scan(&count); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not create character")
+		return
+	}
+	if count >= MaxCharactersPerAcct {
+		writeJSONError(w, http.StatusConflict, "maximum character slots reached")
+		return
+	}
+
+	var charID int
+	var level int
+	var exp int64
+	var createdAt time.Time
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO characters (account_id, name, normalized_name, class_id, appearance, current_region)
+		 VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+		 RETURNING id, level, experience, created_at`,
+		accountID, name, normName, classID, string(appJSON), region,
+	).Scan(&charID, &level, &exp, &createdAt)
+	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+			writeJSONError(w, http.StatusConflict, "character name already exists")
+			return
+		}
+		writeJSONError(w, http.StatusInternalServerError, "could not create character")
+		return
+	}
+
+	_, _ = tx.ExecContext(ctx,
+		`INSERT INTO account_security_events (account_id, event_type, ip_address, metadata)
+		 VALUES ($1, 'character_created', $2, $3)`,
+		accountID, nullIP(clientIP(r)), `{"character_id":`+strconv.Itoa(charID)+`}`,
+	)
+
+	if err := tx.Commit(); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not create character")
+		return
+	}
+
+	cdef, _ := GetClass(classID)
+	rec := CharacterRecord{
+		ID:            charID,
+		AccountID:     accountID,
+		Name:          name,
+		ClassID:       classID,
+		ClassName:     cdef.Name,
+		Role:          cdef.Role,
+		Level:         level,
+		Experience:    exp,
+		BaseStats:     cdef.BaseStats,
+		Appearance:    app,
+		CurrentRegion: region,
+		CreatedAt:     createdAt.UTC().Format(time.RFC3339),
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"character": rec,
+		"message":   "Character created successfully",
+	})
+}
+
+func (s *Service) getCharacter(w http.ResponseWriter, r *http.Request, accountID, charID int) {
+	row := s.DB.QueryRowContext(r.Context(),
+		`SELECT id, account_id, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
+		 FROM characters
+		 WHERE id = $1 AND account_id = $2`,
+		charID, accountID,
+	)
+	rec, err := scanCharacter(row)
+	if err == sql.ErrNoRows {
+		writeJSONError(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not load character")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"character": rec})
+}
+
+func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accountID, charID int) {
+	ctx := r.Context()
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not delete character")
+		return
+	}
+	defer tx.Rollback()
+
+	var deletedID int
+	err = tx.QueryRowContext(ctx,
+		`DELETE FROM characters WHERE id = $1 AND account_id = $2 RETURNING id`,
+		charID, accountID,
+	).Scan(&deletedID)
+	if err == sql.ErrNoRows {
+		writeJSONError(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not delete character")
+		return
+	}
+
+	_, _ = tx.ExecContext(ctx,
+		`INSERT INTO account_security_events (account_id, event_type, ip_address, metadata)
+		 VALUES ($1, 'character_deleted', $2, $3)`,
+		accountID, nullIP(clientIP(r)), `{"character_id":`+strconv.Itoa(deletedID)+`}`,
+	)
+
+	if err := tx.Commit(); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not delete character")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"deleted_id": deletedID,
+		"message":    "Character deleted",
+	})
+}
+
+func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, charID int) {
+	ctx := r.Context()
+	var name, classID, region string
+	var level int
+	err := s.DB.QueryRowContext(ctx,
+		`UPDATE characters
+		 SET last_played_at = NOW()
+		 WHERE id = $1 AND account_id = $2
+		 RETURNING name, class_id, level, current_region`,
+		charID, accountID,
+	).Scan(&name, &classID, &level, &region)
+	if err == sql.ErrNoRows {
+		writeJSONError(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not prepare world entry")
+		return
+	}
+
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO account_security_events (account_id, event_type, ip_address, metadata)
+		 VALUES ($1, 'character_enter_world', $2, $3)`,
+		accountID, nullIP(clientIP(r)), `{"character_id":`+strconv.Itoa(charID)+`}`,
+	)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"authorized":     true,
+		"character_id":   charID,
+		"name":           name,
+		"class_id":       classID,
+		"level":          level,
+		"current_region": region,
+		"handoff_status": "ticket_pending",
+		"note":           "Character ownership verified. Signed game-server ticket exchange is pending future ticket phase.",
+	})
+}
+
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+func scanCharacter(s scanner) (CharacterRecord, error) {
+	var rec CharacterRecord
+	var appBytes []byte
+	var createdAt time.Time
+	var lastPlayed sql.NullTime
+	if err := s.Scan(
+		&rec.ID, &rec.AccountID, &rec.Name, &rec.ClassID,
+		&rec.Level, &rec.Experience, &appBytes, &rec.CurrentRegion,
+		&createdAt, &lastPlayed,
+	); err != nil {
+		return rec, err
+	}
+	_ = json.Unmarshal(appBytes, &rec.Appearance)
+	if cdef, ok := GetClass(rec.ClassID); ok {
+		rec.ClassName = cdef.Name
+		rec.Role = cdef.Role
+		rec.BaseStats = cdef.BaseStats
+	}
+	rec.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+	if lastPlayed.Valid {
+		lp := lastPlayed.Time.UTC().Format(time.RFC3339)
+		rec.LastPlayedAt = &lp
+	}
+	return rec, nil
+}
+
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxJSONBodyBytes)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	return dec.Decode(dst)
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeJSONError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
+	}
+	return strings.TrimSpace(r.RemoteAddr)
+}
+
+func nullIP(ip string) any {
+	ip = strings.TrimSpace(ip)
+	if ip == "" {
+		return nil
+	}
+	return ip
+}

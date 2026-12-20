@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"chronicles-backend/backend/internal/auth"
+	"chronicles-backend/backend/internal/characters"
 	_ "github.com/lib/pq"
 )
 
@@ -40,8 +41,10 @@ func main() {
 	defer db.Close()
 
 	svc := auth.NewService(db)
+	charSvc := characters.NewService(db)
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
+	charSvc.RegisterRoutes(mux)
 
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))

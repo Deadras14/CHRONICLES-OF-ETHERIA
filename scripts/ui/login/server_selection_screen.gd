@@ -5,6 +5,7 @@ const AuthWorldBackdrop := preload("res://scripts/ui/login/auth_world_backdrop.g
 const RegionCatalog := preload("res://scripts/ui/login/region_catalog.gd")
 
 const LOGIN_SCENE_PATH := "res://scenes/ui/login/login_screen.tscn"
+const CHARACTER_SELECT_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 const GAME_VERSION := "v0.1.0-alpha"
 
@@ -424,16 +425,12 @@ func _on_enter_pressed() -> void:
 		return
 	_busy = true
 	_enter_button.disabled = true
-	_enter_button.text = "CONNECTING..."
+	_enter_button.text = "LOADING REALM..."
 	realm_selected.emit(sel)
-	# Pass selected host/port via environment for main.tscn auto-connect (never passes password/session token)
-	OS.set_environment("ETHERIA_SERVER_ADDRESS", str(sel["ip"]))
-	OS.set_environment("ETHERIA_SERVER_PORT", str(sel["port"]))
 	var gw := get_node_or_null("/root/AuthGateway")
-	if gw != null and not str(gw.get("username")).is_empty():
-		OS.set_environment("ETHERIA_PLAYER_NAME", str(gw.get("username")))
-	OS.set_environment("ETHERIA_CONNECT", "1")
-	_transition_to(MAIN_SCENE_PATH)
+	if gw != null:
+		gw.set("selected_region", sel)
+	_transition_to(CHARACTER_SELECT_SCENE_PATH)
 
 
 func _on_sign_out_pressed() -> void:

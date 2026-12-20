@@ -9,6 +9,11 @@ signal register_completed(success: bool, data: Dictionary, error_message: String
 signal login_completed(success: bool, data: Dictionary, error_message: String)
 signal logout_completed(success: bool, error_message: String)
 signal me_completed(success: bool, data: Dictionary, error_message: String)
+signal characters_listed(success: bool, characters: Array, max_slots: int, error_message: String)
+signal character_created(success: bool, character: Dictionary, error_message: String)
+signal character_fetched(success: bool, character: Dictionary, error_message: String)
+signal character_deleted(success: bool, deleted_id: int, error_message: String)
+signal world_entry_verified(success: bool, handoff_data: Dictionary, error_message: String)
 
 const DEFAULT_HTTP_URL := "http://127.0.0.1:8080"
 const DEFAULT_HTTPS_URL := "https://127.0.0.1:8443"
@@ -19,6 +24,8 @@ var base_url: String = DEFAULT_HTTP_URL
 var session_token: String = ""
 var account_id: int = 0
 var username: String = ""
+var selected_region: Dictionary = {}
+var selected_character: Dictionary = {}
 var _tls_options: TLSOptions
 var _auto_detect: bool = true
 
@@ -69,6 +76,7 @@ func clear_session() -> void:
 	session_token = ""
 	account_id = 0
 	username = ""
+	selected_character = {}
 
 
 func check_health() -> void:
@@ -254,3 +262,153 @@ func _on_me_completed(result: int, response_code: int, _headers: PackedStringArr
 	if response_code == 401:
 		clear_session()
 	me_completed.emit(false, data, str(data.get("error", "Session validation failed (Code: %d)" % response_code)))
+
+
+func list_characters() -> Error:
+	if session_token.is_empty():
+		characters_listed.emit(false, [], 6, "Not authenticated.")
+		return ERR_UNAUTHORIZED
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_list_characters_completed.bind(http))
+	var headers := PackedStringArray(["Authorization: Bearer " + session_token])
+	var err := http.request(base_url + "/api/characters", headers, HTTPClient.METHOD_GET)
+	if err != OK:
+		http.queue_free()
+		characters_listed.emit(false, [], 6, "Could not start character list request.")
+	return err
+
+
+func create_character(char_name: String, class_id: String, appearance: Dictionary, region_id: String = "ph-mnl") -> Error:
+	if session_token.is_empty():
+		character_created.emit(false, {}, "Not authenticated.")
+		return ERR_UNAUTHORIZED
+	var payload := JSON.stringify({
+		"name": char_name.strip_edges(),
+		"class_id": class_id,
+		"appearance": appearance,
+		"current_region": region_id,
+	})
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_create_character_completed.bind(http))
+	var headers := PackedStringArray([
+		"Content-Type: application/json",
+		"Authorization: Bearer " + session_token,
+	])
+	var err := http.request(base_url + "/api/characters", headers, HTTPClient.METHOD_POST, payload)
+	if err != OK:
+		http.queue_free()
+		character_created.emit(false, {}, "Could not start character creation request.")
+	return err
+
+
+func get_character(char_id: int) -> Error:
+	if session_token.is_empty():
+		character_fetched.emit(false, {}, "Not authenticated.")
+		return ERR_UNAUTHORIZED
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_get_character_completed.bind(http))
+	var headers := PackedStringArray(["Authorization: Bearer " + session_token])
+	var err := http.request("%s/api/characters/%d" % [base_url, char_id], headers, HTTPClient.METHOD_GET)
+	if err != OK:
+		http.queue_free()
+		character_fetched.emit(false, {}, "Could not start character request.")
+	return err
+
+
+func delete_character(char_id: int) -> Error:
+	if session_token.is_empty():
+		character_deleted.emit(false, 0, "Not authenticated.")
+		return ERR_UNAUTHORIZED
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_delete_character_completed.bind(http))
+	var headers := PackedStringArray(["Authorization: Bearer " + session_token])
+	var err := http.request("%s/api/characters/%d" % [base_url, char_id], headers, HTTPClient.METHOD_DELETE)
+	if err != OK:
+		http.queue_free()
+		character_deleted.emit(false, 0, "Could not start character deletion request.")
+	return err
+
+
+func enter_world(char_id: int) -> Error:
+	if session_token.is_empty():
+		world_entry_verified.emit(false, {}, "Not authenticated.")
+		return ERR_UNAUTHORIZED
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(_on_enter_world_completed.bind(http))
+	var headers := PackedStringArray(["Authorization: Bearer " + session_token])
+	var err := http.request("%s/api/characters/%d/enter" % [base_url, char_id], headers, HTTPClient.METHOD_POST, "")
+	if err != OK:
+		http.queue_free()
+		world_entry_verified.emit(false, {}, "Could not start world entry request.")
+	return err
+
+
+func _on_list_characters_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		characters_listed.emit(false, [], 6, "Could not reach the authentication server.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and data.has("characters"):
+		var chars: Array = data["characters"] if data["characters"] is Array else []
+		characters_listed.emit(true, chars, int(data.get("max_slots", 6)), "")
+		return
+	if response_code == 401:
+		clear_session()
+	characters_listed.emit(false, [], 6, str(data.get("error", "Failed to load characters (Code: %d)" % response_code)))
+
+
+func _on_create_character_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		character_created.emit(false, {}, "Could not reach the authentication server.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and data.has("character"):
+		var ch: Dictionary = data["character"] if data["character"] is Dictionary else {}
+		character_created.emit(true, ch, "")
+		return
+	if response_code == 401:
+		clear_session()
+	character_created.emit(false, {}, str(data.get("error", "Character creation failed (Code: %d)" % response_code)))
+
+
+func _on_get_character_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		character_fetched.emit(false, {}, "Could not reach the authentication server.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and data.has("character"):
+		var ch: Dictionary = data["character"] if data["character"] is Dictionary else {}
+		character_fetched.emit(true, ch, "")
+		return
+	character_fetched.emit(false, {}, str(data.get("error", "Failed to fetch character (Code: %d)" % response_code)))
+
+
+func _on_delete_character_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		character_deleted.emit(false, 0, "Could not reach the authentication server.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300:
+		character_deleted.emit(true, int(data.get("deleted_id", 0)), "")
+		return
+	if response_code == 401:
+		clear_session()
+	character_deleted.emit(false, 0, str(data.get("error", "Character deletion failed (Code: %d)" % response_code)))
+
+
+func _on_enter_world_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+	http.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		world_entry_verified.emit(false, {}, "Could not reach the authentication server.")
+		return
+	var data := _parse_json_dict(body)
+	if response_code >= 200 and response_code < 300 and bool(data.get("authorized", false)):
+		world_entry_verified.emit(true, data, "")
+		return
+	if response_code == 401:
+		clear_session()
+	world_entry_verified.emit(false, data, str(data.get("error", "World entry authorization failed (Code: %d)" % response_code)))
