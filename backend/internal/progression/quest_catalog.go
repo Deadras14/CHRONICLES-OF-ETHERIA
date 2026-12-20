@@ -71,6 +71,15 @@ var QuestCatalog = map[string]QuestDef{
 		},
 		XPReward: 1850, GoldReward: 250, Implemented: true,
 	},
+	"ast_07_echo_of_the_core": {
+		ID: "ast_07_echo_of_the_core", Title: "The Shattered Echo", Category: "main_story", Bracket: "1-10",
+		MinLevel: 6, RecLevel: 10, Prereqs: []string{"ast_05_seal_of_asteria"},
+		Objectives: []QuestObjectiveDef{
+			{ID: "decide_shard", Type: "story_choice", Target: "ch1_core_shard_fate", Quantity: 1},
+			{ID: "report_elder", Type: "talk_npc", Target: "Grand Elder Aurelion", Quantity: 1},
+		},
+		XPReward: 2400, GoldReward: 350, Implemented: true,
+	},
 	"ast_side_pip_supplies": {
 		ID: "ast_side_pip_supplies", Title: "Orchard Harvest", Category: "side", Bracket: "1-10",
 		MinLevel: 1, RecLevel: 2, Prereqs: []string{},

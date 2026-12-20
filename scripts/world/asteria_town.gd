@@ -226,6 +226,9 @@ func _build_npc_placeholders() -> void:
 		{"name": "Blacksmith Doran", "model": "knight", "pos": Vector3(8.0, 0.0, 9.8), "yaw": deg_to_rad(-120.0)},
 		{"name": "Alchemist Lyra", "model": "mage", "pos": Vector3(-6.2, 0.0, 4.2), "yaw": deg_to_rad(45.0)},
 		{"name": "Guard Captain Rhea", "model": "knight", "pos": Vector3(-2.6, 0.0, 14.5), "yaw": deg_to_rad(15.0)},
+		{"name": "Grand Elder Aurelion", "model": "mage", "pos": Vector3(0.0, 0.0, -6.5), "yaw": deg_to_rad(0.0)},
+		{"name": "Scholar Eldrin", "model": "mage", "pos": Vector3(4.2, 0.0, -4.8), "yaw": deg_to_rad(-35.0)},
+		{"name": "Kaelen, the Veiled Wanderer", "model": "rogue_hooded", "pos": Vector3(-11.0, 0.0, 9.5), "yaw": deg_to_rad(60.0)},
 	]
 	for npc in npcs:
 		var model_path := ClassCatalog.get_model_path(str(npc["model"]))

@@ -22,6 +22,7 @@ func NewService(db *sql.DB) *Service {
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/progression/quests", s.routeHandler)
 	mux.HandleFunc("/api/progression/survival", s.survivalHandler)
+	mux.HandleFunc("/api/progression/narrative", s.narrativeHandler)
 }
 
 func (s *Service) routeHandler(w http.ResponseWriter, r *http.Request) {

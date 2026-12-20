@@ -5,6 +5,7 @@ extends Node
 ## XP awards (capped at Level 100), and level-up notifications.
 
 signal quests_updated()
+signal story_updated()
 signal progression_updated(level: int, xp: int, xp_to_next: int, gold: int, is_max_level: bool)
 signal leveled_up(new_level: int, is_max_level: bool)
 signal quest_feedback(message: String)
@@ -14,6 +15,10 @@ var _level: int = 1
 var _xp: int = 0
 var _gold: int = 0
 var _quest_states: Dictionary = {} # quest_id -> {status, progress: Dictionary, completion_count: int}
+var _story_choices: Dictionary = {} # choice_id -> option_id
+var _discovered_lore: Array[String] = []
+var _faction_rep: Dictionary = {"dawn_concord": 0, "veiled_watch": 0}
+var _unlocked_titles: Array[String] = []
 var _gateway: Node
 var _inventory: InventoryManager
 
@@ -158,12 +163,70 @@ func claim_quest(quest_id: String) -> bool:
 		ch["experience"] = _xp
 		ch["gold"] = _gold
 
+	if not q.lore_reward_id.is_empty():
+		unlock_lore(q.lore_reward_id)
+	if not q.title_reward.is_empty() and not _unlocked_titles.has(q.title_reward):
+		_unlocked_titles.append(q.title_reward)
+
 	_emit_progression()
 	quests_updated.emit()
 	quest_feedback.emit("Completed '%s' (+%d XP, +%d Gold)" % [q.title, q.xp_reward, q.gold_reward])
 	if gained > 0:
 		leveled_up.emit(_level, is_max_level())
 	return true
+
+
+func record_story_choice(choice_id: String, option_id: String) -> Dictionary:
+	if _story_choices.has(choice_id):
+		return {"ok": false, "message": "Choice already recorded."}
+	var def: Dictionary = StoryCatalog.STORY_CHOICES.get(choice_id, {})
+	var chosen_opt: Dictionary = {}
+	for opt in def.get("options", []):
+		if str(opt.get("id", "")) == option_id:
+			chosen_opt = opt
+			break
+	if chosen_opt.is_empty():
+		return {"ok": false, "message": "Invalid story option."}
+	_story_choices[choice_id] = option_id
+	var fac := str(chosen_opt.get("faction", ""))
+	var rep := int(chosen_opt.get("rep", 0))
+	if not fac.is_empty():
+		_faction_rep[fac] = int(_faction_rep.get(fac, 0)) + rep
+	var trew := str(chosen_opt.get("title_reward", ""))
+	if not trew.is_empty() and not _unlocked_titles.has(trew):
+		_unlocked_titles.append(trew)
+	record_objective_event("story_choice", choice_id, 1)
+	story_updated.emit()
+	quest_feedback.emit("Story Choice Recorded: %s" % str(chosen_opt.get("label", option_id)))
+	return {"ok": true, "option_id": option_id, "faction": fac, "rep": rep, "title": trew}
+
+
+func get_story_choice(choice_id: String) -> String:
+	return str(_story_choices.get(choice_id, ""))
+
+
+func unlock_lore(lore_id: String) -> bool:
+	if lore_id.is_empty() or _discovered_lore.has(lore_id):
+		return false
+	_discovered_lore.append(lore_id)
+	story_updated.emit()
+	return true
+
+
+func is_lore_unlocked(lore_id: String) -> bool:
+	return _discovered_lore.has(lore_id)
+
+
+func get_discovered_lore() -> Array[String]:
+	return _discovered_lore.duplicate()
+
+
+func get_faction_reputation() -> Dictionary:
+	return _faction_rep.duplicate()
+
+
+func get_unlocked_titles() -> Array[String]:
+	return _unlocked_titles.duplicate()
 
 
 func grant_rewards(xp_amount: int, gold_amount: int) -> void:

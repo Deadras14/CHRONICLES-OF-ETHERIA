@@ -46,6 +46,7 @@ var _enhancement_panel: EnhancementPanel
 var _legendary_modal: LegendaryAcquisitionModal
 var _profession_panel: ProfessionPanel
 var _death_modal: DeathRespawnModal
+var _dialogue_modal: NpcDialogueModal
 var _crafting_panel: CraftingPanel
 var _profession_manager: ProfessionManager
 var _gather_box: PanelContainer
@@ -664,6 +665,17 @@ func _build_ui() -> void:
 
 	_death_modal = DeathRespawnModal.new()
 	root.add_child(_death_modal)
+
+	_dialogue_modal = NpcDialogueModal.new()
+	root.add_child(_dialogue_modal)
+
+
+func get_dialogue_modal() -> NpcDialogueModal:
+	return _dialogue_modal
+
+
+func get_quest_journal() -> QuestJournalPanel:
+	return _quest_journal
 
 
 func get_death_modal() -> DeathRespawnModal:

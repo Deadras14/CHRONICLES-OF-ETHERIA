@@ -27,6 +27,8 @@ static func _build_catalog() -> void:
 		{
 			"quest_id": "ast_01_awakening",
 			"title": "The First Calling",
+			"chapter": 1, "next_quest_id": "ast_02_steel_and_ember", "lore_reward_id": "lore_asteria_fountain",
+			"story_context": "When you approach the Asteria Fountain, a crystalline hum answers your presence—an Echo of the shattered Ethereal Core.",
 			"description": "Report to Guard Captain Rhea at Asteria's South Gate and inspect the ancient Etheria Fountain in the town square.",
 			"category": "main_story", "bracket": "1-10", "region_name": "Town of Asteria",
 			"min_level": 1, "recommended_level": 1, "quest_giver": "Guard Captain Rhea",
@@ -79,6 +81,8 @@ static func _build_catalog() -> void:
 		{
 			"quest_id": "ast_05_seal_of_asteria",
 			"title": "Seal of the First Frontier",
+			"chapter": 1, "next_quest_id": "ast_06_forgotten_catacombs", "lore_reward_id": "lore_ashen_oath_seal",
+			"story_context": "Near the Northern Bridge, Void-tainted beasts and an obsidian Ashen Oath seal reveal that someone is hiding Etheria's history.",
 			"description": "Deliver the frontier survey ledger to Merchant Pip and attune yourself to the Asteria Fountain before venturing further.",
 			"category": "main_story", "bracket": "1-10", "region_name": "Town of Asteria",
 			"min_level": 5, "recommended_level": 9, "quest_giver": "Merchant Pip",
@@ -131,6 +135,8 @@ static func _build_catalog() -> void:
 		{
 			"quest_id": "ast_06_forgotten_catacombs",
 			"title": "Into the Forgotten Catacombs",
+			"chapter": 1, "next_quest_id": "ast_07_echo_of_the_core", "lore_reward_id": "lore_ignis_memory",
+			"story_context": "Scholar Eldrin discovered that the Forgotten Catacombs seal a fallen Core shard guarded by Ignis, a drake twisted by centuries of Void seepage.",
 			"description": "Enter the Forgotten Catacombs beneath the First Frontier, defeat the Elite Skeleton Warden, and slay Ignis, the Catacomb Wyrm.",
 			"category": "dungeon", "bracket": "1-10", "region_name": "The Forgotten Catacombs",
 			"min_level": 1, "recommended_level": 5, "quest_giver": "Guard Captain Rhea",
@@ -141,6 +147,21 @@ static func _build_catalog() -> void:
 				{"id": "kill_boss", "type": "kill_dungeon_boss", "target": "ignis_wyrm", "quantity": 1, "label": "Slay Ignis, the Catacomb Wyrm"},
 			],
 			"xp_reward": 500, "gold_reward": 200, "implemented": true,
+		},
+		{
+			"quest_id": "ast_07_echo_of_the_core",
+			"title": "The Shattered Echo",
+			"chapter": 1, "next_quest_id": "ww_01_lost_caravan", "lore_reward_id": "lore_ethereal_core",
+			"story_context": "Ignis's dying memory spoke of a Fifth Guardian who shattered the Core. Decide who to trust with the Catacomb Core Shard and report to Grand Elder Aurelion.",
+			"description": "Decide the fate of Ignis's Core Shard and speak with Grand Elder Aurelion in Asteria.",
+			"category": "main_story", "bracket": "1-10", "region_name": "Town of Asteria",
+			"min_level": 5, "recommended_level": 10, "quest_giver": "Grand Elder Aurelion",
+			"prerequisites": ["ast_06_forgotten_catacombs"],
+			"objectives": [
+				{"id": "decide_shard", "type": "story_choice", "target": "ch1_core_shard_fate", "quantity": 1, "label": "Decide the fate of the Catacomb Core Shard"},
+				{"id": "report_elder", "type": "talk_npc", "target": "Grand Elder Aurelion", "quantity": 1, "label": "Speak with Grand Elder Aurelion"},
+			],
+			"xp_reward": 2400, "gold_reward": 350, "implemented": true,
 		},
 
 		# --- LEVEL 11-100: FUTURE REGION CAMPAIGN DEFINITIONS ---

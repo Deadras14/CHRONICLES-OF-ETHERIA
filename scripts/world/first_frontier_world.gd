@@ -173,6 +173,30 @@ func _build_gathering_nodes() -> void:
 		add_child(gn)
 		_gathering_nodes[str(nd["node_id"])] = gn
 
+	# Ancient Core Inscription Lore Monument
+	var lore_stone := Interactable.new()
+	lore_stone.interaction_prompt = "Inspect Ancient Core Inscription"
+	lore_stone.position = Vector3(-6.5, 0.0, -26.0)
+	var lcol := CollisionShape3D.new()
+	var lbox := BoxShape3D.new()
+	lbox.size = Vector3(2.2, 2.2, 2.2)
+	lcol.shape = lbox
+	lcol.position = Vector3(0.0, 1.0, 0.0)
+	lore_stone.add_child(lcol)
+	var lmesh := MeshInstance3D.new()
+	var pillar := BoxMesh.new()
+	pillar.size = Vector3(0.9, 2.2, 0.5)
+	lmesh.mesh = pillar
+	lmesh.position = Vector3(0.0, 1.1, 0.0)
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.24, 0.28, 0.36)
+	lmat.emission_enabled = true
+	lmat.emission = Color(0.32, 0.72, 1.0)
+	lmat.emission_energy_multiplier = 0.8
+	lmesh.material_override = lmat
+	lore_stone.add_child(lmesh)
+	add_child(lore_stone)
+
 	# Dungeon Entrance Portal: The Forgotten Catacombs
 	var portal := Interactable.new()
 	portal.interaction_prompt = "Enter The Forgotten Catacombs (Lv. 5)"

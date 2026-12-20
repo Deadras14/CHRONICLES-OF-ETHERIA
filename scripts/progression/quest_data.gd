@@ -4,6 +4,11 @@ extends Resource
 @export var quest_id: String = ""
 @export var title: String = ""
 @export var description: String = ""
+@export var story_context: String = ""
+@export var chapter: int = 1
+@export var next_quest_id: String = ""
+@export var lore_reward_id: String = ""
+@export var title_reward: String = ""
 @export var category: String = "main_story" # main_story, side, daily, repeatable, elite, dungeon, boss
 @export var bracket: String = "1-10"
 @export var region_name: String = "Town of Asteria"
@@ -25,6 +30,11 @@ static func from_dict(d: Dictionary) -> QuestData:
 	q.quest_id = str(d.get("quest_id", ""))
 	q.title = str(d.get("title", ""))
 	q.description = str(d.get("description", ""))
+	q.story_context = str(d.get("story_context", ""))
+	q.chapter = int(d.get("chapter", 1))
+	q.next_quest_id = str(d.get("next_quest_id", ""))
+	q.lore_reward_id = str(d.get("lore_reward_id", ""))
+	q.title_reward = str(d.get("title_reward", ""))
 	q.category = str(d.get("category", "side"))
 	q.bracket = str(d.get("bracket", "1-10"))
 	q.region_name = str(d.get("region_name", "Town of Asteria"))

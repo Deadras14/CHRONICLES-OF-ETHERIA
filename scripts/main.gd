@@ -27,6 +27,8 @@ var _network: Variant
 var _online_mode: bool = false
 var _network_status_detail: String = ""
 var _is_showing_auth = true
+var _cinematic_director: CinematicDirector
+var _played_ch1_intro: bool = false
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -330,6 +332,15 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.get_death_modal().respawn_requested.connect(_on_respawn_requested)
 	if _quest_manager != null and not _quest_manager.leveled_up.is_connected(_on_player_leveled_up_stats):
 		_quest_manager.leveled_up.connect(_on_player_leveled_up_stats)
+	if _world_hud != null and _world_hud.get_dialogue_modal() != null and not _world_hud.get_dialogue_modal().choice_selected.is_connected(_on_story_choice_selected):
+		_world_hud.get_dialogue_modal().choice_selected.connect(_on_story_choice_selected)
+	if _cinematic_director == null:
+		_cinematic_director = CinematicDirector.new()
+		_cinematic_director.name = "CinematicDirector"
+		add_child(_cinematic_director)
+	if not _played_ch1_intro:
+		_played_ch1_intro = true
+		_cinematic_director.play_sequence("ch1_intro", "CHAPTER 1: THE FORGOTTEN CALLING", "Asteria — The Echoes of Etheria", 3.2)
 
 
 func _on_player_interacted(target: Interactable) -> void:
@@ -354,6 +365,14 @@ func _on_player_interacted(target: Interactable) -> void:
 		_player.set_save_point("catacombs_checkpoint", "Forgotten Catacombs", sp_pos)
 		_quest_manager.quest_feedback.emit("Save Point set: Forgotten Catacombs Checkpoint.")
 		return
+	if prompt == "Inspect Ancient Core Inscription":
+		_quest_manager.unlock_lore("lore_ashen_oath_seal")
+		_quest_manager.unlock_lore("lore_catacombs_history")
+		_quest_manager.record_objective_event("discover_location", "Northern Stone Bridge", 1)
+		_quest_manager.quest_feedback.emit("Lore Discovered: Ancient Core Inscription & Ashen Oath Seal.")
+		if _cinematic_director != null:
+			_cinematic_director.play_sequence("lore_inscription", "MEMORY ECHO DISCOVERED", "An Ashen Oath seal lies beside the fractured Core runes.", 3.0)
+		return
 	if prompt == "Open Ancient Treasure Chest" and _dungeon_mgr != null and not _active_instance_id.is_empty():
 		var cid := int(_selected_character().get("id", 1))
 		_dungeon_mgr.claim_reward(_active_instance_id, cid, "treasure", _inventory_manager, _quest_manager)
@@ -368,11 +387,19 @@ func _on_player_interacted(target: Interactable) -> void:
 		var npc_name := prompt.trim_prefix("Talk to ")
 		_quest_manager.record_objective_event("talk_npc", npc_name, 1)
 		_quest_manager.record_objective_event("return_npc", npc_name, 1)
+		_quest_manager.record_objective_event("deliver_item", npc_name, 1)
+		if _world_hud != null and _world_hud.get_dialogue_modal() != null:
+			var cls := str(_selected_character().get("class_id", "warrior"))
+			var dlg := StoryCatalog.get_npc_dialogue(npc_name, cls, _quest_manager)
+			var show_choice := npc_name in ["Grand Elder Aurelion", "Scholar Eldrin", "Kaelen, the Veiled Wanderer"] and _quest_manager.get_story_choice("ch1_core_shard_fate").is_empty() and _quest_manager.get_quest_status("ast_06_forgotten_catacombs") == "claimed"
+			if show_choice:
+				_world_hud.get_dialogue_modal().show_dialogue(dlg, "ch1_core_shard_fate", StoryCatalog.STORY_CHOICES["ch1_core_shard_fate"])
+			else:
+				_world_hud.get_dialogue_modal().show_dialogue(dlg)
 		if npc_name == "Blacksmith Doran" and _world_hud != null:
 			_world_hud.toggle_enhancement()
 		elif npc_name == "Alchemist Lyra" and _world_hud != null:
 			_world_hud.open_crafting_station("alchemy")
-		_quest_manager.record_objective_event("deliver_item", npc_name, 1)
 	else:
 		_quest_manager.record_objective_event("interact_object", prompt, 1)
 		_quest_manager.record_objective_event("discover_location", prompt, 1)
@@ -457,6 +484,8 @@ func enter_dungeon(dungeon_id: String) -> void:
 		_skill_ctrl.set("_world", _active_dungeon)
 	if _quest_manager != null:
 		_quest_manager.record_objective_event("enter_dungeon", dungeon_id, 1)
+	if _cinematic_director != null:
+		_cinematic_director.play_sequence("boss_ignis_intro", "THE FORGOTTEN CATACOMBS", "Ignis, the Catacomb Wyrm stirs in the depths below.", 3.2)
 	if _world_hud != null and _world_hud.get_dungeon_hud() != null:
 		_world_hud.get_dungeon_hud().update_instance_state(_dungeon_mgr.get_instance(_active_instance_id))
 
@@ -537,6 +566,15 @@ func _on_respawn_requested() -> void:
 	_player.respawn_at(sp.get("pos", Vector3(0.0, 0.2, 6.0)), 0.75, 0.60)
 	if _network != null and _online_mode and _network.has_method("broadcast_player_death_respawn"):
 		_network.broadcast_player_death_respawn(_player.get_network_id(), false, _player.global_position)
+
+
+func _on_story_choice_selected(choice_id: String, option_id: String) -> void:
+	if _quest_manager != null:
+		_quest_manager.record_story_choice(choice_id, option_id)
+
+
+func get_cinematic_director() -> CinematicDirector:
+	return _cinematic_director
 
 
 func _on_player_leveled_up_stats(_new_level: int, _is_max: bool) -> void:

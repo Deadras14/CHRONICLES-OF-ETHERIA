@@ -11,9 +11,11 @@ const CATEGORIES := [
 	{"id": "main_story", "label": "Main Story"},
 	{"id": "side", "label": "Side"},
 	{"id": "daily", "label": "Daily"},
-	{"id": "repeatable", "label": "Repeatable"},
 	{"id": "dungeon", "label": "Dungeon"},
 	{"id": "boss", "label": "Boss"},
+	{"id": "chapters", "label": "Chapters"},
+	{"id": "characters", "label": "Characters"},
+	{"id": "lore", "label": "Lore"},
 ]
 
 var _qm: QuestManager
@@ -24,8 +26,16 @@ var _cat_buttons: Dictionary = {}
 
 func bind_manager(qm: QuestManager) -> void:
 	_qm = qm
-	if _qm != null and not _qm.quests_updated.is_connected(refresh):
-		_qm.quests_updated.connect(refresh)
+	if _qm != null:
+		if not _qm.quests_updated.is_connected(refresh):
+			_qm.quests_updated.connect(refresh)
+		if not _qm.story_updated.is_connected(refresh):
+			_qm.story_updated.connect(refresh)
+	refresh()
+
+
+func select_tab(tab_id: String) -> void:
+	_active_cat = tab_id
 	refresh()
 
 
@@ -114,6 +124,18 @@ func refresh() -> void:
 	var f_title := EtheriaAuthTheme.font_title()
 	var f_body := EtheriaAuthTheme.font_body()
 
+	for btn in _cat_buttons.values():
+		pass
+	if _active_cat == "chapters":
+		_render_chapters(f_title, f_body)
+		return
+	if _active_cat == "characters":
+		_render_characters(f_title, f_body)
+		return
+	if _active_cat == "lore":
+		_render_lore(f_title, f_body)
+		return
+
 	for q in QuestCatalog.get_all_quests():
 		if _active_cat != "all" and q.category != _active_cat:
 			continue
@@ -145,8 +167,9 @@ func refresh() -> void:
 		info.add_child(qtitle)
 
 		var qdesc := Label.new()
-		qdesc.text = "%s\nGiver: %s  •  Region: %s  •  Reward: %d XP, %d Gold" % [
-			q.description, q.quest_giver, q.region_name, q.xp_reward, q.gold_reward
+		var ctx_line := ("\n\"%s\"" % q.story_context) if not q.story_context.is_empty() else ""
+		qdesc.text = "%s%s\nGiver: %s  •  Region: %s  •  Reward: %d XP, %d Gold" % [
+			q.description, ctx_line, q.quest_giver, q.region_name, q.xp_reward, q.gold_reward
 		]
 		qdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if f_body != null:
@@ -197,3 +220,69 @@ func refresh() -> void:
 					action_btn.text = str(chk.get("reason", "LOCKED"))
 					action_btn.disabled = true
 			row.add_child(action_btn)
+
+
+func _add_info_card(title_text: String, body_text: String, f_title: Font, f_body: Font, highlight: bool) -> void:
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.09, 0.16, 0.90) if highlight else Color(0.05, 0.06, 0.10, 0.70)
+	sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM if highlight else Color(0.3, 0.35, 0.45, 0.45)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(10)
+	card.add_theme_stylebox_override("panel", sb)
+	_list_vbox.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	card.add_child(v)
+
+	var tl := Label.new()
+	tl.text = title_text
+	if f_title != null:
+		tl.add_theme_font_override("font", f_title)
+	tl.add_theme_font_size_override("font_size", 14)
+	tl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD if highlight else EtheriaAuthTheme.COL_TEXT_MUTED)
+	v.add_child(tl)
+
+	var bl := Label.new()
+	bl.text = body_text
+	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if f_body != null:
+		bl.add_theme_font_override("font", f_body)
+	bl.add_theme_font_size_override("font_size", 12)
+	bl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
+	v.add_child(bl)
+
+
+func _render_chapters(f_title: Font, f_body: Font) -> void:
+	var rep := _qm.get_faction_reputation() if _qm != null else {"dawn_concord": 0, "veiled_watch": 0}
+	var titles := _qm.get_unlocked_titles() if _qm != null else []
+	_add_info_card(
+		"CAMPAIGN: THE ECHOES OF ETHERIA",
+		"Dawn Concord Rep: %d  •  Veiled Watch Rep: %d  •  Titles: %s" % [
+			int(rep.get("dawn_concord", 0)), int(rep.get("veiled_watch", 0)), ", ".join(titles) if not titles.is_empty() else "None yet"
+		], f_title, f_body, true
+	)
+	for ch in StoryCatalog.CHAPTERS:
+		var impl := bool(ch.get("implemented", false))
+		var tag := "PLAYABLE" if impl else "FUTURE CHAPTER"
+		_add_info_card(
+			"Chapter %d: %s  [Lv. %s • %s]" % [int(ch["chapter"]), str(ch["title"]), str(ch["bracket"]), tag],
+			"Region: %s\n%s" % [str(ch["region"]), str(ch["summary"])],
+			f_title, f_body, impl
+		)
+
+
+func _render_characters(f_title: Font, f_body: Font) -> void:
+	for p in StoryCatalog.CHARACTER_PROFILES:
+		_add_info_card("%s — %s" % [str(p["name"]), str(p["role"])], str(p["bio"]), f_title, f_body, true)
+
+
+func _render_lore(f_title: Font, f_body: Font) -> void:
+	for l in StoryCatalog.LORE_ENTRIES:
+		var lid := str(l["id"])
+		var unlocked := _qm != null and _qm.is_lore_unlocked(lid)
+		var t := "[%s] %s" % [str(l["category"]), str(l["title"])] if unlocked else "[UNDISCOVERED] ???"
+		var b := str(l["text"]) if unlocked else "Explore Asteria, the First Frontier, and the Forgotten Catacombs to uncover this memory."
+		_add_info_card(t, b, f_title, f_body, unlocked)
