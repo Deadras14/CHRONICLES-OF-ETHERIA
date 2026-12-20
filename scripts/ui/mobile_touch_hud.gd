@@ -18,6 +18,9 @@ var _selected_target: Node3D
 var _touch_move_vec: Vector2 = Vector2.ZERO
 var _joy_active: bool = false
 var _joy_center: Vector2 = Vector2.ZERO
+var joystick_sensitivity: float = 1.0
+var _control_scale: float = 1.0
+var _right_box: VBoxContainer
 
 var _joy_bg: Panel
 var _joy_knob: Panel
@@ -103,6 +106,7 @@ func _build_ui() -> void:
 
 	# Bottom-right Action & Skill Cluster
 	var right_box := VBoxContainer.new()
+	_right_box = right_box
 	right_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	right_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	right_box.offset_right = -24
@@ -193,6 +197,19 @@ func _build_ui() -> void:
 	)
 	act_row.add_child(dodge_btn)
 
+	var pot_btn := Button.new()
+	pot_btn.text = "POTION"
+	pot_btn.custom_minimum_size = Vector2(72, 48)
+	EtheriaAuthTheme.style_secondary_button(pot_btn)
+	pot_btn.pressed.connect(func() -> void:
+		if _player != null and is_instance_valid(_player):
+			var hp := _player.get_hit_points()
+			var mhp := _player.get_max_hit_points()
+			if hp < mhp:
+				_player.set_vitals(mini(hp + 35, mhp), mhp, _player.get_skill_points(), _player.get_max_skill_points())
+	)
+	act_row.add_child(pot_btn)
+
 	var inter_btn := Button.new()
 	inter_btn.text = "USE (E)"
 	inter_btn.custom_minimum_size = Vector2(72, 48)
@@ -236,7 +253,15 @@ func _on_joy_input(event: InputEvent) -> void:
 		if off.length() > max_r:
 			off = off.normalized() * max_r
 		_joy_knob.position = _joy_center + off - _joy_knob.size * 0.5
-		_touch_move_vec = off / max_r
+		_touch_move_vec = (off / max_r) * clampf(joystick_sensitivity, 0.5, 2.0)
+
+
+func set_control_scale(s: float) -> void:
+	_control_scale = clampf(s, 0.75, 1.45)
+	if _joy_bg != null:
+		_joy_bg.scale = Vector2(_control_scale, _control_scale)
+	if _right_box != null:
+		_right_box.scale = Vector2(_control_scale, _control_scale)
 
 
 func get_touch_move_vector() -> Vector2:

@@ -77,7 +77,7 @@ func _build_ui() -> void:
 	hdr.add_child(title)
 
 	_pts_lbl = Label.new()
-	_pts_lbl.text = "Available Skill Points: 1"
+	_pts_lbl.text = "Class: Warrior • Lv. 1 • Available Skill Points: 0"
 	if f_title != null:
 		_pts_lbl.add_theme_font_override("font", f_title)
 	_pts_lbl.add_theme_font_size_override("font_size", 14)
@@ -223,7 +223,9 @@ func refresh() -> void:
 	for c in _grid.get_children():
 		c.queue_free()
 	if _stm != null and _pts_lbl != null:
-		_pts_lbl.text = "Class: %s  •  Skill Points: %d" % [_class_id.capitalize(), _stm.get_unspent_points()]
+		var cdef := ClassCatalog.get_class_def(_class_id)
+		var cname := str(cdef.get("display_name", _class_id.capitalize()))
+		_pts_lbl.text = "[%s]  •  Lv. %d  •  Skill Points: %d" % [cname.to_upper(), _stm.get_level(), _stm.get_unspent_points()]
 
 	var first_in_tier: SkillData = null
 	for sk in SkillTreeCatalog.get_tree_for_class(_class_id):
@@ -295,8 +297,11 @@ func _select_skill(sk: SkillData) -> void:
 		_det_icon.texture = load(sk.icon_path) as Texture2D
 	var rank := _stm.get_rank(sk.skill_id) if _stm != null else 0
 	_det_name.text = "%s (Rank %d/%d)" % [sk.skill_name, rank, sk.max_rank]
+	var req_lv := 40 if sk.job_tier == "second" else (10 if sk.job_tier == "first" else 1)
+	var pre_txt := sk.prereq_skill_id.replace("_", " ").capitalize() if not sk.prereq_skill_id.is_empty() else "None"
 	var lines: Array[String] = [
-		"Job Tier: %s Job" % sk.job_tier.capitalize(),
+		"Job Tier: %s Job (Req. Lv.%d)" % [sk.job_tier.capitalize(), req_lv],
+		"Prerequisite: %s" % pre_txt,
 		"Type: %s" % ("Passive" if sk.is_passive else sk.kind.capitalize()),
 	]
 	if not sk.is_passive:
