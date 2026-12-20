@@ -15,6 +15,7 @@ import (
 	"chronicles-backend/backend/internal/inventory"
 	"chronicles-backend/backend/internal/professions"
 	"chronicles-backend/backend/internal/progression"
+	"chronicles-backend/backend/internal/social"
 	_ "github.com/lib/pq"
 )
 
@@ -50,6 +51,7 @@ func main() {
 	invSvc := inventory.NewService(db)
 	profSvc := professions.NewService(db)
 	dungSvc := dungeon.NewService(db)
+	socSvc := social.NewService(db)
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
 	charSvc.RegisterRoutes(mux)
@@ -57,6 +59,7 @@ func main() {
 	invSvc.RegisterRoutes(mux)
 	profSvc.RegisterRoutes(mux)
 	dungSvc.RegisterRoutes(mux)
+	socSvc.RegisterRoutes(mux)
 
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))

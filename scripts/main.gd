@@ -16,6 +16,7 @@ var _skill_ctrl: SkillController
 var _inventory_manager: InventoryManager
 var _profession_manager: ProfessionManager
 var _dungeon_mgr: DungeonInstanceManager
+var _social_manager: SocialManager
 var _active_dungeon: ForgottenCatacombs
 var _active_instance_id: String = ""
 var _saved_world_pos: Vector3 = Vector3(0.0, 0.2, 11.0)
@@ -269,6 +270,14 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			_network.gathering_node_synced.connect(_on_network_node_synced)
 	if _skill_ctrl != null:
 		_world_hud.bind_skill_controller(_skill_ctrl)
+	if _social_manager == null:
+		_social_manager = SocialManager.new()
+		_social_manager.name = "SocialManager"
+		add_child(_social_manager)
+		_social_manager.setup(char_data)
+		if _network != null and _network.has_signal("chat_message_synced") and not _network.chat_message_synced.is_connected(_social_manager.deliver_chat_message):
+			_network.chat_message_synced.connect(_social_manager.deliver_chat_message)
+	_world_hud.bind_social_manager(_social_manager)
 	if _dungeon_mgr == null:
 		_dungeon_mgr = DungeonInstanceManager.new()
 		_dungeon_mgr.name = "DungeonInstanceManager"
@@ -379,7 +388,8 @@ func enter_dungeon(dungeon_id: String) -> void:
 	if _dungeon_mgr == null or _player == null or _active_dungeon != null:
 		return
 	var cid := int(AuthGateway.selected_character.get("id", 1)) if AuthGateway.selected_character is Dictionary else 1
-	var res := _dungeon_mgr.create_instance(dungeon_id, cid)
+	var party_members: Array[int] = _social_manager.get_party_dungeon_members() if _social_manager != null else []
+	var res := _dungeon_mgr.create_instance(dungeon_id, cid, party_members)
 	if not bool(res.get("ok", false)):
 		return
 	_active_instance_id = str(res["instance_id"])

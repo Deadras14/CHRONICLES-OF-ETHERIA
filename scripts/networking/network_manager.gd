@@ -17,6 +17,8 @@ signal snapshot_received(tick: int)
 signal client_players_changed()
 signal gathering_node_synced(node_id: String, available: bool, locked_by_char_id: int)
 signal skill_vfx_synced(network_id: int, skill_id: String, origin: Vector3, target_pos: Vector3)
+signal chat_message_synced(msg: Dictionary)
+signal party_dungeon_entry_synced(party_id: String, dungeon_id: String, instance_id: String, member_ids: Array)
 
 enum Mode {
 	NONE,
@@ -597,3 +599,45 @@ func _rpc_server_skill_vfx(network_id: int, skill_id: String, origin: Vector3, t
 @rpc("authority", "call_remote", "unreliable", 0)
 func _rpc_client_skill_vfx(network_id: int, skill_id: String, origin: Vector3, target_pos: Vector3) -> void:
 	skill_vfx_synced.emit(network_id, skill_id, origin, target_pos)
+
+
+func broadcast_chat_message(channel: String, sender_id: int, sender_name: String, target_id: int, party_id: String, content: String, msg_id: String) -> void:
+	var payload := {"channel": channel, "sender_id": sender_id, "sender_name": sender_name, "target_id": target_id, "party_id": party_id, "content": content, "msg_id": msg_id, "timestamp": Time.get_time_string_from_system().substr(0, 5)}
+	if mode == Mode.SERVER:
+		_rpc_client_chat_message.rpc(payload)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_chat_message.rpc_id(1, payload)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_chat_message(payload: Variant) -> void:
+	if mode != Mode.SERVER or not (payload is Dictionary):
+		return
+	chat_message_synced.emit(payload as Dictionary)
+	_rpc_client_chat_message.rpc(payload)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_chat_message(payload: Variant) -> void:
+	if payload is Dictionary:
+		chat_message_synced.emit(payload as Dictionary)
+
+
+func broadcast_party_dungeon_entry(party_id: String, dungeon_id: String, instance_id: String, member_ids: Array) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_party_dungeon.rpc(party_id, dungeon_id, instance_id, member_ids)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_party_dungeon.rpc_id(1, party_id, dungeon_id, instance_id, member_ids)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_party_dungeon(party_id: String, dungeon_id: String, instance_id: String, member_ids: Array) -> void:
+	if mode != Mode.SERVER:
+		return
+	party_dungeon_entry_synced.emit(party_id, dungeon_id, instance_id, member_ids)
+	_rpc_client_party_dungeon.rpc(party_id, dungeon_id, instance_id, member_ids)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_party_dungeon(party_id: String, dungeon_id: String, instance_id: String, member_ids: Array) -> void:
+	party_dungeon_entry_synced.emit(party_id, dungeon_id, instance_id, member_ids)

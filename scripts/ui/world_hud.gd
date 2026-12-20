@@ -49,6 +49,10 @@ var _gather_box: PanelContainer
 var _gather_lbl: Label
 var _gather_bar: ProgressBar
 var _dungeon_hud: DungeonHud
+var _social_panel: SocialPanel
+var _chat_panel: ChatPanel
+var _party_hud: PartyHud
+var _social_manager: SocialManager
 
 
 func _ready() -> void:
@@ -198,6 +202,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif kc == KEY_P:
 			toggle_professions()
 			get_viewport().set_input_as_handled()
+		elif kc == KEY_O:
+			toggle_social()
+			get_viewport().set_input_as_handled()
+
+
+func bind_social_manager(sm: SocialManager) -> void:
+	_social_manager = sm
+	if _social_panel != null:
+		_social_panel.bind_manager(sm)
+	if _chat_panel != null:
+		_chat_panel.bind_manager(sm)
+	if _party_hud != null:
+		_party_hud.bind_manager(sm)
+
+
+func toggle_social() -> void:
+	if _social_panel != null:
+		_social_panel.visible = not _social_panel.visible
+		if _social_panel.visible:
+			_social_panel.refresh()
 
 
 func bind_profession_manager(pm: ProfessionManager) -> void:
@@ -501,6 +525,13 @@ func _build_ui() -> void:
 	prof_btn.pressed.connect(toggle_professions)
 	tr_vbox.add_child(prof_btn)
 
+	var soc_btn := Button.new()
+	soc_btn.text = "SOCIAL / PARTY (O)"
+	EtheriaAuthTheme.style_secondary_button(soc_btn)
+	soc_btn.custom_minimum_size = Vector2(220, 36)
+	soc_btn.pressed.connect(toggle_social)
+	tr_vbox.add_child(soc_btn)
+
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
 	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -594,6 +625,15 @@ func _build_ui() -> void:
 
 	_dungeon_hud = DungeonHud.new()
 	root.add_child(_dungeon_hud)
+
+	_party_hud = PartyHud.new()
+	root.add_child(_party_hud)
+
+	_chat_panel = ChatPanel.new()
+	root.add_child(_chat_panel)
+
+	_social_panel = SocialPanel.new()
+	root.add_child(_social_panel)
 
 
 func get_dungeon_hud() -> DungeonHud:

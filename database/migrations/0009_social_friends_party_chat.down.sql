@@ -1,0 +1,10 @@
+DROP INDEX IF EXISTS idx_party_invites_target;
+DROP INDEX IF EXISTS idx_chat_messages_channel_time;
+DROP TABLE IF EXISTS chat_messages;
+DROP TABLE IF EXISTS party_invitations;
+DROP TABLE IF EXISTS party_members;
+DROP TABLE IF EXISTS parties;
+DROP TABLE IF EXISTS player_blocks;
+DROP TABLE IF EXISTS friendships;
+DROP INDEX IF EXISTS idx_friend_req_pending_pair;
+DROP TABLE IF EXISTS friend_requests;
