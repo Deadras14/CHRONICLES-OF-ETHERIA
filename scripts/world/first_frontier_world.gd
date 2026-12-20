@@ -8,12 +8,14 @@ extends Node3D
 const WORLD_HALF_EXTENT := 62.0
 
 var _particles: GPUParticles3D
+var _gathering_nodes: Dictionary = {} # node_id -> GatheringNode
 
 
 func _ready() -> void:
 	_build_atmosphere()
 	_build_terrain_and_bounds()
 	_build_frontier_landmarks()
+	_build_gathering_nodes()
 	_build_ambient_particles()
 
 
@@ -161,3 +163,16 @@ func _build_ambient_particles() -> void:
 	sphere.material = smat
 	_particles.draw_pass_1 = sphere
 	add_child(_particles)
+
+
+func _build_gathering_nodes() -> void:
+	for nd in ProfessionCatalog.GATHERING_NODES:
+		var gn := GatheringNode.new()
+		gn.name = "GatheringNode_" + str(nd["node_id"])
+		gn.setup_node(nd)
+		add_child(gn)
+		_gathering_nodes[str(nd["node_id"])] = gn
+
+
+func get_gathering_node(node_id: String) -> GatheringNode:
+	return _gathering_nodes.get(node_id, null) as GatheringNode

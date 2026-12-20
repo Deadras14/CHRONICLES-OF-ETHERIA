@@ -15,6 +15,7 @@ signal remote_player_left(peer_id: int, network_id: int)
 signal snapshot_broadcast(snapshot: Dictionary)
 signal snapshot_received(tick: int)
 signal client_players_changed()
+signal gathering_node_synced(node_id: String, available: bool, locked_by_char_id: int)
 
 enum Mode {
 	NONE,
@@ -555,3 +556,23 @@ func _rpc_client_server_shutdown(reason: Variant) -> void:
 		return
 	NetworkLog.info("CLIENT", "Server announced shutdown reason=%s" % str(reason))
 	client.handle_server_disconnected(str(reason))
+
+
+func broadcast_gathering_node_state(node_id: String, available: bool, locked_by_char_id: int) -> void:
+	if mode == Mode.SERVER:
+		_rpc_client_gathering_node_state.rpc(node_id, available, locked_by_char_id)
+	elif mode == Mode.CLIENT and multiplayer.has_multiplayer_peer():
+		_rpc_server_gathering_node_state.rpc_id(1, node_id, available, locked_by_char_id)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_server_gathering_node_state(node_id: String, available: bool, locked_by_char_id: int) -> void:
+	if mode != Mode.SERVER:
+		return
+	gathering_node_synced.emit(node_id, available, locked_by_char_id)
+	_rpc_client_gathering_node_state.rpc(node_id, available, locked_by_char_id)
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_client_gathering_node_state(node_id: String, available: bool, locked_by_char_id: int) -> void:
+	gathering_node_synced.emit(node_id, available, locked_by_char_id)

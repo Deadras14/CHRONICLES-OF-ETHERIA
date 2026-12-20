@@ -109,6 +109,34 @@ var ItemCatalog = map[string]ItemDef{
 		ID: "mat_iron_ore", Name: "Highland Iron Ore", Category: "material", Rarity: "common",
 		MinLevel: 1, MaxStack: 50,
 	},
+	"mat_copper_ore": {
+		ID: "mat_copper_ore", Name: "Frontier Copper Ore", Category: "material", Rarity: "common",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"mat_copper_ingot": {
+		ID: "mat_copper_ingot", Name: "Refined Copper Ingot", Category: "material", Rarity: "common",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"mat_silver_ore": {
+		ID: "mat_silver_ore", Name: "Moonlight Silver Ore", Category: "material", Rarity: "uncommon",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"mat_gold_ore": {
+		ID: "mat_gold_ore", Name: "Sunfire Gold Ore", Category: "material", Rarity: "rare",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"mat_healing_herb": {
+		ID: "mat_healing_herb", Name: "Asteria Healing Herb", Category: "material", Rarity: "common",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"mat_medicinal_plant": {
+		ID: "mat_medicinal_plant", Name: "Sunleaf Medicinal Plant", Category: "material", Rarity: "uncommon",
+		MinLevel: 1, MaxStack: 50,
+	},
+	"mat_magical_herb": {
+		ID: "mat_magical_herb", Name: "Veilbloom Magical Herb", Category: "material", Rarity: "rare",
+		MinLevel: 1, MaxStack: 50,
+	},
 	"mat_enhance_stone": {
 		ID: "mat_enhance_stone", Name: "Etheria Enhancement Stone", Category: "material", Rarity: "uncommon",
 		MinLevel: 1, MaxStack: 99,

@@ -14,6 +14,7 @@ var _world_hud: WorldHud
 var _quest_manager: QuestManager
 var _skill_ctrl: SkillController
 var _inventory_manager: InventoryManager
+var _profession_manager: ProfessionManager
 var _debug_overlay: PlayerDebugOverlay
 var _connect_panel: MultiplayerConnectPanel
 var _spawned_players: Dictionary = {}
@@ -234,6 +235,13 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		add_child(_inventory_manager)
 		_inventory_manager.setup(char_data, _player)
 		_quest_manager.set_inventory_manager(_inventory_manager)
+	if _profession_manager == null and _inventory_manager != null:
+		_profession_manager = ProfessionManager.new()
+		_profession_manager.name = "ProfessionManager"
+		add_child(_profession_manager)
+		_profession_manager.setup(char_data, _inventory_manager, _player)
+		_profession_manager.node_state_changed.connect(_on_gathering_node_state_changed)
+		_profession_manager.gathering_finished.connect(_on_gathering_finished_world)
 	var world_node := get_node_or_null("World") as Node3D
 	if _skill_ctrl == null and _player != null and world_node != null:
 		_skill_ctrl = SkillController.new()
@@ -251,6 +259,10 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.bind_inventory_manager(_inventory_manager)
 		if world_node != null and not _inventory_manager.legendary_acquired.is_connected(_on_world_legendary_drop):
 			_inventory_manager.legendary_acquired.connect(_on_world_legendary_drop)
+	if _profession_manager != null:
+		_world_hud.bind_profession_manager(_profession_manager)
+		if _network != null and _network.has_signal("gathering_node_synced") and not _network.gathering_node_synced.is_connected(_on_network_node_synced):
+			_network.gathering_node_synced.connect(_on_network_node_synced)
 	if _skill_ctrl != null:
 		_world_hud.bind_skill_controller(_skill_ctrl)
 	if _player != null and not _player.interaction_triggered.is_connected(_on_player_interacted):
@@ -260,13 +272,24 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 func _on_player_interacted(target: Interactable) -> void:
 	if _quest_manager == null or target == null:
 		return
+	if target is GatheringNode and _profession_manager != null:
+		_profession_manager.start_gathering((target as GatheringNode).node_id)
+		return
 	var prompt := target.get_interaction_prompt()
+	if prompt == "Craft at Blacksmith Forge" and _world_hud != null:
+		_world_hud.open_crafting_station("blacksmith")
+		return
+	if prompt == "Brew at Alchemy Table" and _world_hud != null:
+		_world_hud.open_crafting_station("alchemy")
+		return
 	if prompt.begins_with("Talk to "):
 		var npc_name := prompt.trim_prefix("Talk to ")
 		_quest_manager.record_objective_event("talk_npc", npc_name, 1)
 		_quest_manager.record_objective_event("return_npc", npc_name, 1)
 		if npc_name == "Blacksmith Doran" and _world_hud != null:
 			_world_hud.toggle_enhancement()
+		elif npc_name == "Alchemist Lyra" and _world_hud != null:
+			_world_hud.open_crafting_station("alchemy")
 		_quest_manager.record_objective_event("deliver_item", npc_name, 1)
 	else:
 		_quest_manager.record_objective_event("interact_object", prompt, 1)
@@ -274,6 +297,8 @@ func _on_player_interacted(target: Interactable) -> void:
 
 
 func _on_return_to_character_selection() -> void:
+	if _profession_manager != null:
+		_profession_manager.cancel_gathering("Disconnected / returned to lobby.")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _network != null and _online_mode:
 		_network.stop_client("return_to_character_select")
@@ -288,6 +313,32 @@ func _on_world_legendary_drop(item: ItemData, _enh: int) -> void:
 	var world_node := get_node_or_null("World") as Node3D
 	if world_node != null and _player != null and is_instance_valid(_player) and item != null:
 		LootDropVfx.spawn_world_loot_drop(world_node, _player.global_position + Vector3(0.0, 0.15, 0.0), item.rarity, true, 5.0)
+
+
+func _on_gathering_node_state_changed(node_id: String, available: bool, locked_by: int) -> void:
+	var world_node := get_node_or_null("World") as FirstFrontierWorld
+	if world_node != null:
+		var gn := world_node.get_gathering_node(node_id)
+		if gn != null:
+			gn.set_available(available)
+	if _network != null and _online_mode and _network.has_method("broadcast_gathering_node_state"):
+		_network.broadcast_gathering_node_state(node_id, available, locked_by)
+
+
+func _on_gathering_finished_world(succeeded: bool, node_id: String, _msg: String) -> void:
+	if not succeeded:
+		return
+	var world_node := get_node_or_null("World") as FirstFrontierWorld
+	if world_node != null:
+		var gn := world_node.get_gathering_node(node_id)
+		if gn != null:
+			gn.play_gather_burst()
+
+
+func _on_network_node_synced(node_id: String, available: bool, locked_by: int) -> void:
+	if _profession_manager != null:
+		var nd := ProfessionCatalog.get_node_def(node_id)
+		_profession_manager.set_node_state(node_id, available, locked_by, float(nd.get("respawn_sec", 15.0)))
 
 func get_spawned_player_count() -> int:
 	return _spawned_players.size()

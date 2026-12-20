@@ -42,6 +42,12 @@ var _inventory_panel: InventoryPanel
 var _inventory_manager: InventoryManager
 var _enhancement_panel: EnhancementPanel
 var _legendary_modal: LegendaryAcquisitionModal
+var _profession_panel: ProfessionPanel
+var _crafting_panel: CraftingPanel
+var _profession_manager: ProfessionManager
+var _gather_box: PanelContainer
+var _gather_lbl: Label
+var _gather_bar: ProgressBar
 
 
 func _ready() -> void:
@@ -184,9 +190,74 @@ func _on_legendary_acquired(item: ItemData, enh: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if (event as InputEventKey).keycode == KEY_K:
+		var kc := (event as InputEventKey).keycode
+		if kc == KEY_K:
 			toggle_enhancement()
 			get_viewport().set_input_as_handled()
+		elif kc == KEY_P:
+			toggle_professions()
+			get_viewport().set_input_as_handled()
+
+
+func bind_profession_manager(pm: ProfessionManager) -> void:
+	_profession_manager = pm
+	if _profession_panel != null:
+		_profession_panel.bind_manager(pm)
+	if _crafting_panel != null:
+		_crafting_panel.bind_managers(pm, _inventory_manager)
+	if pm != null:
+		if not pm.gathering_started.is_connected(_on_gathering_started):
+			pm.gathering_started.connect(_on_gathering_started)
+		if not pm.gathering_progress.is_connected(_on_gathering_progress):
+			pm.gathering_progress.connect(_on_gathering_progress)
+		if not pm.gathering_finished.is_connected(_on_gathering_finished):
+			pm.gathering_finished.connect(_on_gathering_finished)
+		if not pm.profession_ranked_up.is_connected(_on_profession_ranked_up):
+			pm.profession_ranked_up.connect(_on_profession_ranked_up)
+
+
+func toggle_professions() -> void:
+	if _profession_panel != null:
+		_profession_panel.visible = not _profession_panel.visible
+		if _profession_panel.visible:
+			_profession_panel.refresh()
+
+
+func open_crafting_station(station_id: String) -> void:
+	if _crafting_panel != null:
+		_crafting_panel.open_station(station_id)
+
+
+func _on_gathering_started(_nid: String, res_name: String, _dur: float) -> void:
+	if _gather_box != null:
+		_gather_box.visible = true
+	if _gather_lbl != null:
+		_gather_lbl.text = "Gathering %s..." % res_name
+	if _gather_bar != null:
+		_gather_bar.value = 0.0
+
+
+func _on_gathering_progress(_nid: String, pct: float) -> void:
+	if _gather_bar != null:
+		_gather_bar.value = pct * 100.0
+
+
+func _on_gathering_finished(ok: bool, _nid: String, msg: String) -> void:
+	if _gather_box != null:
+		_gather_box.visible = false
+	if _quest_toast_label != null:
+		_quest_toast_label.text = msg
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.play_sfx("create" if ok else "click")
+
+
+func _on_profession_ranked_up(pid: String, _idx: int, rname: String) -> void:
+	if _quest_toast_label != null:
+		_quest_toast_label.text = "%s Rank Up! Now %s!" % [pid.capitalize(), rname]
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.play_sfx("create")
 
 
 func toggle_inventory() -> void:
@@ -422,6 +493,13 @@ func _build_ui() -> void:
 	enh_btn.pressed.connect(func() -> void: toggle_enhancement())
 	tr_vbox.add_child(enh_btn)
 
+	var prof_btn := Button.new()
+	prof_btn.text = "PROFESSIONS (P)"
+	EtheriaAuthTheme.style_secondary_button(prof_btn)
+	prof_btn.custom_minimum_size = Vector2(220, 36)
+	prof_btn.pressed.connect(toggle_professions)
+	tr_vbox.add_child(prof_btn)
+
 	_quest_toast_label = Label.new()
 	_quest_toast_label.text = "Press J for Quest Journal • E to Interact"
 	_quest_toast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -478,6 +556,40 @@ func _build_ui() -> void:
 
 	_legendary_modal = LegendaryAcquisitionModal.new()
 	root.add_child(_legendary_modal)
+
+	_profession_panel = ProfessionPanel.new()
+	root.add_child(_profession_panel)
+
+	_crafting_panel = CraftingPanel.new()
+	root.add_child(_crafting_panel)
+
+	_gather_box = PanelContainer.new()
+	_gather_box.visible = false
+	_gather_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_gather_box.offset_left = -170
+	_gather_box.offset_right = 170
+	_gather_box.offset_top = -175
+	_gather_box.offset_bottom = -120
+	_gather_box.add_theme_stylebox_override("panel", _panel_style())
+	root.add_child(_gather_box)
+
+	var gvbox := VBoxContainer.new()
+	gvbox.add_theme_constant_override("separation", 4)
+	_gather_box.add_child(gvbox)
+
+	_gather_lbl = Label.new()
+	_gather_lbl.text = "Gathering..."
+	_gather_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_body != null:
+		_gather_lbl.add_theme_font_override("font", f_body)
+	_gather_lbl.add_theme_font_size_override("font_size", 13)
+	_gather_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+	gvbox.add_child(_gather_lbl)
+
+	_gather_bar = ProgressBar.new()
+	_gather_bar.show_percentage = false
+	_gather_bar.custom_minimum_size = Vector2(0, 12)
+	gvbox.add_child(_gather_bar)
 
 
 func _panel_style() -> StyleBoxFlat:

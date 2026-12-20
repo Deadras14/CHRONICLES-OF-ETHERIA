@@ -202,6 +202,48 @@ static func _build_catalog() -> void:
 			"icon_path": ICON_SWORD,
 		},
 		{
+			"item_id": "mat_copper_ore", "item_name": "Frontier Copper Ore",
+			"description": "Common copper ore mined from rocky frontier veins.",
+			"category": "material", "rarity": "common", "min_level": 1, "max_stack": 50,
+			"icon_path": ICON_SWORD,
+		},
+		{
+			"item_id": "mat_copper_ingot", "item_name": "Refined Copper Ingot",
+			"description": "Smelted copper bar used in novice blacksmithing.",
+			"category": "material", "rarity": "common", "min_level": 1, "max_stack": 50,
+			"icon_path": ICON_SHIELD,
+		},
+		{
+			"item_id": "mat_silver_ore", "item_name": "Moonlight Silver Ore",
+			"description": "Lustrous silver ore mined by Journeyman prospectors.",
+			"category": "material", "rarity": "uncommon", "min_level": 1, "max_stack": 50,
+			"icon_path": ICON_GEM,
+		},
+		{
+			"item_id": "mat_gold_ore", "item_name": "Sunfire Gold Ore",
+			"description": "Rare gold ore prized by Expert smiths and alchemists.",
+			"category": "material", "rarity": "rare", "min_level": 1, "max_stack": 50,
+			"icon_path": ICON_RING,
+		},
+		{
+			"item_id": "mat_healing_herb", "item_name": "Asteria Healing Herb",
+			"description": "Fragrant green herb used in novice alchemy.",
+			"category": "material", "rarity": "common", "min_level": 1, "max_stack": 50,
+			"icon_path": ICON_POTION,
+		},
+		{
+			"item_id": "mat_medicinal_plant", "item_name": "Sunleaf Medicinal Plant",
+			"description": "Potent restorative leaf harvested by Apprentice herbalists.",
+			"category": "material", "rarity": "uncommon", "min_level": 1, "max_stack": 50,
+			"icon_path": "res://assets/ui/skill_icons/cleric/heal.png",
+		},
+		{
+			"item_id": "mat_magical_herb", "item_name": "Veilbloom Magical Herb",
+			"description": "Luminescent arcane flora infused with Etheria's veil.",
+			"category": "material", "rarity": "rare", "min_level": 1, "max_stack": 50,
+			"icon_path": "res://assets/ui/skill_icons/mage/arcane_burst.png",
+		},
+		{
 			"item_id": "mat_enhance_stone", "item_name": "Etheria Enhancement Stone",
 			"description": "Refines weapons and armor from +1 up to +10 at Blacksmith Doran's forge.",
 			"category": "material", "rarity": "uncommon", "min_level": 1, "max_stack": 99,

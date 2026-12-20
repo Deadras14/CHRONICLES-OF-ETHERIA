@@ -26,6 +26,9 @@ const WALL_ARCH := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/wall_
 const CHEST := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/chest_closed.glb"
 const SWORD_PROP := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/sword.glb"
 const SHIELD_PROP := "res://extracted_assets/StylizedFantasy_FreeSampler/GLB/shield.glb"
+const BOTTLE_A := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/bottle_A_green.gltf"
+const BOTTLE_B := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/bottle_B_green.gltf"
+const BOTTLE_C := "res://extracted_assets/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/bottle_C_green.gltf"
 
 var _scene_cache: Dictionary = {}
 var _crystal: MeshInstance3D
@@ -163,6 +166,32 @@ func _build_buildings_and_districts() -> void:
 	_spawn_asset(SWORD_PROP, Vector3(8.5, 1.0, 10.6), Vector3(0.0, 0.0, deg_to_rad(30.0)))
 	_spawn_asset(SHIELD_PROP, Vector3(8.2, 0.9, 11.2))
 
+	# Blacksmith Forge Anvil Station
+	var forge_inter := Interactable.new()
+	forge_inter.interaction_prompt = "Craft at Blacksmith Forge"
+	forge_inter.position = Vector3(8.6, 0.9, 10.8)
+	var fcol := CollisionShape3D.new()
+	var fsph := SphereShape3D.new()
+	fsph.radius = 1.6
+	fcol.shape = fsph
+	forge_inter.add_child(fcol)
+	add_child(forge_inter)
+
+	# ALCHEMY STATION (South-West near Inn)
+	_spawn_asset(BARREL, Vector3(-6.8, 0.0, 3.2))
+	_spawn_asset(BOTTLE_A, Vector3(-6.6, 1.0, 3.1))
+	_spawn_asset(BOTTLE_B, Vector3(-7.0, 1.0, 3.3))
+	_spawn_asset(BOTTLE_C, Vector3(-6.8, 1.0, 3.0))
+	var alch_inter := Interactable.new()
+	alch_inter.interaction_prompt = "Brew at Alchemy Table"
+	alch_inter.position = Vector3(-6.8, 0.9, 3.2)
+	var acol := CollisionShape3D.new()
+	var asph := SphereShape3D.new()
+	asph.radius = 1.6
+	acol.shape = asph
+	alch_inter.add_child(acol)
+	add_child(alch_inter)
+
 
 func _build_vegetation() -> void:
 	var tree_positions := [
@@ -184,6 +213,7 @@ func _build_npc_placeholders() -> void:
 		{"name": "Innkeeper Mara", "model": "mage", "pos": Vector3(-8.5, 0.0, -2.5), "yaw": deg_to_rad(75.0)},
 		{"name": "Merchant Pip", "model": "rogue_hooded", "pos": Vector3(6.8, 0.0, 1.2), "yaw": deg_to_rad(-100.0)},
 		{"name": "Blacksmith Doran", "model": "knight", "pos": Vector3(8.0, 0.0, 9.8), "yaw": deg_to_rad(-120.0)},
+		{"name": "Alchemist Lyra", "model": "mage", "pos": Vector3(-6.2, 0.0, 4.2), "yaw": deg_to_rad(45.0)},
 		{"name": "Guard Captain Rhea", "model": "knight", "pos": Vector3(-2.6, 0.0, 14.5), "yaw": deg_to_rad(15.0)},
 	]
 	for npc in npcs:
