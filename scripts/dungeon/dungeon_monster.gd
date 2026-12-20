@@ -76,6 +76,12 @@ var _player_ref: Node3D
 var _atk_timer: float = 0.0
 var _patrol_phase: float = 0.0
 var _mp_regen_accum: float = 0.0
+var _hp_regen_accum: float = 0.0
+var _stun_timer: float = 0.0
+var _detect_timer: float = 0.0
+var _patrol_target: Vector3 = Vector3.ZERO
+var _patrol_wait: float = 1.5
+var _ai_throttle_accum: float = 0.0
 var _skill_ids: Array = []
 var _skill_cooldowns: Dictionary = {}
 var _active_buff: String = ""
@@ -144,6 +150,23 @@ func set_player_target(p: Node3D) -> void:
 
 func is_alive() -> bool:
 	return _alive
+
+
+func apply_stun(duration: float) -> void:
+	if not _alive or duration <= 0.0:
+		return
+	_stun_timer = maxf(_stun_timer, duration)
+	ai_state = "STUN"
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+
+func mark_respawned() -> void:
+	ai_state = "RESPAWN"
+	current_hp = max_hp
+	current_mp = max_mp
+	_update_3d_bars()
+	play_respawn_sfx()
 
 
 func _build_collision_and_visuals() -> void:
@@ -294,6 +317,12 @@ func _physics_process(delta: float) -> void:
 			_update_3d_bars()
 			mp_changed.emit(current_mp, max_mp)
 
+	if _stun_timer > 0.0:
+		_stun_timer = maxf(_stun_timer - delta, 0.0)
+		ai_state = "STUN"
+		velocity = Vector3.ZERO
+		return
+
 	if (monster_type == "bat" or monster_type == "wasp") and _model != null:
 		_patrol_phase += delta * 2.5
 		_model.position.y = (1.45 if monster_type == "bat" else 1.15) + sin(_patrol_phase) * 0.22
@@ -307,16 +336,30 @@ func _physics_process(delta: float) -> void:
 	var dist := to_player.length()
 	var home_dist := Vector2(global_position.x - _spawn_pos.x, global_position.z - _spawn_pos.z).length()
 
+	# Performance: throttle distant monsters (> 28m) to 4 Hz AI updates
+	if dist > 28.0:
+		_ai_throttle_accum += delta
+		if _ai_throttle_accum < 0.25:
+			return
+		_ai_throttle_accum = 0.0
+
 	if dist <= aggro_range and home_dist <= aggro_range * 2.1 and not _telegraph_active:
 		if not _detect_sfx_played:
 			_detect_sfx_played = true
+			_detect_timer = 0.30
+			ai_state = "DETECT"
 			_play_monster_sfx("detect", false)
+			return
+		if _detect_timer > 0.0:
+			_detect_timer = maxf(_detect_timer - delta, 0.0)
+			ai_state = "DETECT"
+			return
 		if dist > 0.1:
 			var dir := to_player / dist
 			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), clampf(delta * 7.0, 0.0, 1.0))
 			var chosen := _choose_tactical_skill(dist) if _atk_timer <= 0.0 else {}
 			if not chosen.is_empty():
-				ai_state = "DEFENSIVE" if str(chosen.get("kind", "")) == "buff" else "COMBAT"
+				ai_state = "DEFEND" if str(chosen.get("kind", "")) == "buff" else "CAST_SKILL"
 				velocity.x = 0.0
 				velocity.z = 0.0
 				_execute_monster_skill(chosen, dir, dist)
@@ -337,10 +380,20 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 	else:
 		_detect_sfx_played = false
+		# Out-of-combat HP regeneration
+		if current_hp < max_hp:
+			_hp_regen_accum += delta * maxf(float(max_hp) * 0.04, 2.0)
+			if _hp_regen_accum >= 1.0:
+				var hgain := int(_hp_regen_accum)
+				_hp_regen_accum -= float(hgain)
+				current_hp = mini(current_hp + hgain, max_hp)
+				_update_3d_bars()
+				hp_changed.emit(current_hp, max_hp)
+
 		# Return toward designated spawn area if far away
 		var to_home := _spawn_pos - global_position
 		to_home.y = 0.0
-		if not _telegraph_active and to_home.length() > 1.8:
+		if not _telegraph_active and to_home.length() > 3.2:
 			ai_state = "RETURN"
 			var hdir := to_home.normalized()
 			rotation.y = lerp_angle(rotation.y, atan2(hdir.x, hdir.z), clampf(delta * 5.0, 0.0, 1.0))
@@ -349,8 +402,25 @@ func _physics_process(delta: float) -> void:
 			_play_anim("move", true)
 			move_and_slide()
 		else:
-			ai_state = "IDLE"
-			velocity = Vector3.ZERO
+			# Gentle local PATROL around spawn point
+			_patrol_wait -= delta
+			if _patrol_wait <= 0.0:
+				_patrol_wait = randf_range(2.2, 4.5)
+				var ang := randf() * TAU
+				_patrol_target = _spawn_pos + Vector3(cos(ang) * 2.2, 0.0, sin(ang) * 2.2)
+			var to_patrol := _patrol_target - global_position
+			to_patrol.y = 0.0
+			if _patrol_target != Vector3.ZERO and to_patrol.length() > 0.35:
+				ai_state = "PATROL"
+				var pdir := to_patrol.normalized()
+				rotation.y = lerp_angle(rotation.y, atan2(pdir.x, pdir.z), clampf(delta * 4.0, 0.0, 1.0))
+				velocity.x = pdir.x * (move_speed * 0.45)
+				velocity.z = pdir.z * (move_speed * 0.45)
+				_play_anim("move", true)
+				move_and_slide()
+			else:
+				ai_state = "IDLE"
+				velocity = Vector3.ZERO
 			if not _telegraph_active:
 				_play_anim("idle", true)
 				if _idle_sfx_cd <= 0.0:
@@ -465,6 +535,7 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
 	if current_hp <= 0:
 		_die()
 	else:
+		ai_state = "STAGGER"
 		_play_monster_sfx("damage", false)
 		if ANIM_MAP.get(monster_type, {}).has("hit"):
 			_play_anim("hit", false)

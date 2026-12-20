@@ -58,6 +58,17 @@ const NPC_DEFS := {
 		"anim": "Idle",
 		"archetype": "guard",
 	},
+	"Training Instructor": {
+		"base_model": "barbarian",
+		"scale": 0.98,
+		"role": "Combat Instructor",
+		"role_color": Color(1.0, 0.42, 0.32),
+		"quest_mark": "",
+		"robe_color": Color(0.55, 0.22, 0.18),
+		"trim_color": Color(0.88, 0.72, 0.30),
+		"anim": "Idle",
+		"archetype": "guard",
+	},
 	"Merchant Pip": {
 		"base_model": "rogue",
 		"scale": 0.86,
