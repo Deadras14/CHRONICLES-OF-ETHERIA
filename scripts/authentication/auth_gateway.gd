@@ -14,6 +14,8 @@ signal character_created(success: bool, character: Dictionary, error_message: St
 signal character_fetched(success: bool, character: Dictionary, error_message: String)
 signal character_deleted(success: bool, deleted_id: int, error_message: String)
 signal world_entry_verified(success: bool, handoff_data: Dictionary, error_message: String)
+signal location_saved(success: bool, data: Dictionary)
+signal travel_authorized(success: bool, data: Dictionary, error_message: String)
 signal servers_loaded(success: bool, data: Dictionary, error_message: String)
 signal server_selected_result(success: bool, data: Dictionary, error_message: String)
 
@@ -370,6 +372,50 @@ func enter_world(char_id: int) -> Error:
 		http.queue_free()
 		world_entry_verified.emit(false, {}, "Could not start world entry request.")
 	return err
+
+
+func save_character_location(char_id: int, map_id: String, pos: Vector3, yaw: float, instance_id: String = "") -> void:
+	if session_token.is_empty() or char_id <= 0:
+		return
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		http.queue_free()
+		var data := _parse_json_dict(body)
+		location_saved.emit(result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300, data)
+	)
+	var headers := PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + session_token])
+	var payload := JSON.stringify({
+		"map_id": map_id,
+		"x": pos.x,
+		"y": pos.y,
+		"z": pos.z,
+		"yaw": yaw,
+		"instance_id": instance_id,
+	})
+	var err := http.request("%s/api/characters/%d/location" % [base_url, char_id], headers, HTTPClient.METHOD_POST, payload)
+	if err != OK:
+		http.queue_free()
+
+
+func request_travel(char_id: int, dest_map_id: String) -> void:
+	if session_token.is_empty() or char_id <= 0:
+		travel_authorized.emit(false, {}, "Not authenticated.")
+		return
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		http.queue_free()
+		var data := _parse_json_dict(body)
+		if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
+			travel_authorized.emit(true, data, "")
+		else:
+			travel_authorized.emit(false, data, str(data.get("error", "Travel denied (Code: %d)" % code)))
+	)
+	var headers := PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + session_token])
+	var payload := JSON.stringify({"dest_map_id": dest_map_id})
+	var err := http.request("%s/api/characters/%d/travel" % [base_url, char_id], headers, HTTPClient.METHOD_POST, payload)
+	if err != OK:
+		http.queue_free()
+		travel_authorized.emit(false, {}, "Could not start travel request.")
 
 
 func _on_list_characters_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:

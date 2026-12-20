@@ -37,6 +37,9 @@ var _admin_mgr: AdminToolsManager
 var _current_map_id: String = "asteria"
 var _discovered_maps: Dictionary = {"asteria": true, "beginner_meadow": true}
 var _autosave_timer: float = 0.0
+var _last_saved_pos: Vector3 = Vector3.INF
+var _last_saved_map: String = ""
+var _travel_in_flight: bool = false
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -558,13 +561,22 @@ func get_current_map_id() -> String:
 	return _current_map_id
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
+		_save_last_location(true)
+
+
 func travel_to_map(dest_map_id: String) -> bool:
+	if _travel_in_flight:
+		return false
 	var lv := _quest_manager.get_level() if _quest_manager != null else 1
 	var chk := WorldRegionRegistry.can_travel_to(dest_map_id, lv)
 	if not bool(chk.get("ok", false)):
 		if _quest_manager != null:
 			_quest_manager.quest_feedback.emit("Travel blocked: %s" % str(chk.get("reason", "Locked")))
 		return false
+	_travel_in_flight = true
+	_save_last_location(true)
 	if dest_map_id == "forgotten_catacombs":
 		if _quest_nav != null:
 			_quest_nav.notify_loading_started()
@@ -573,9 +585,9 @@ func travel_to_map(dest_map_id: String) -> bool:
 		if _quest_nav != null:
 			_quest_nav.set_current_map_id(_current_map_id)
 		_discovered_maps[_current_map_id] = true
-		_save_last_location()
+		_save_last_location(true)
+		_travel_in_flight = false
 		return true
-	_save_last_location()
 	var m: Dictionary = chk["map"]
 	_current_map_id = str(m["map_id"])
 	if _quest_nav != null:
@@ -589,13 +601,23 @@ func travel_to_map(dest_map_id: String) -> bool:
 		_world_hud.set_location_text("Etheria: The First Frontier\n%s" % str(m["name"]))
 	if _quest_manager != null:
 		_quest_manager.quest_feedback.emit("Arrived in %s (%s)" % [str(m["name"]), str(m["rec_level"])])
-	_save_last_location()
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw != null and gw.get("selected_character") is Dictionary and gw.has_method("request_travel"):
+		var cid := int((gw.get("selected_character") as Dictionary).get("id", 0))
+		if cid > 0 and not str(gw.get("session_token")).is_empty():
+			gw.request_travel(cid, _current_map_id)
+	_save_last_location(true)
+	_travel_in_flight = false
 	return true
 
 
-func _save_last_location() -> void:
-	if _player == null or not is_instance_valid(_player):
+func _save_last_location(force: bool = false) -> void:
+	if _player == null or not is_instance_valid(_player) or _player.is_dead():
 		return
+	if not force and _last_saved_map == _current_map_id and _last_saved_pos.is_finite() and _player.global_position.distance_to(_last_saved_pos) < 1.5:
+		return
+	_last_saved_pos = _player.global_position
+	_last_saved_map = _current_map_id
 	var gw := get_node_or_null("/root/AuthGateway")
 	if gw != null and gw.get("selected_character") is Dictionary:
 		var ch: Dictionary = gw.get("selected_character")
@@ -605,6 +627,9 @@ func _save_last_location() -> void:
 		ch["world_z"] = _player.global_position.z
 		ch["world_yaw"] = _player.rotation.y
 		gw.set("selected_character", ch)
+		var cid := int(ch.get("id", 0))
+		if cid > 0 and gw.has_method("save_character_location") and not str(gw.get("session_token")).is_empty():
+			gw.save_character_location(cid, _current_map_id, _player.global_position, _player.rotation.y)
 
 
 func _on_world_legendary_drop(item: ItemData, _enh: int) -> void:

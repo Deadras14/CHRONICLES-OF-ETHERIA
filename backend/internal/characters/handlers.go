@@ -211,8 +211,8 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	var exp int64
 	var createdAt time.Time
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO characters (account_id, name, normalized_name, class_id, appearance, current_region)
-		 VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+		`INSERT INTO characters (account_id, name, normalized_name, class_id, appearance, current_region, level, experience, last_map_id, world_x, world_y, world_z, world_yaw)
+		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, 1, 0, 'asteria', 0.0, 0.25, 11.0, 0.0)
 		 RETURNING id, level, experience, created_at`,
 		accountID, name, normName, classID, string(appJSON), region,
 	).Scan(&charID, &level, &exp, &createdAt)
