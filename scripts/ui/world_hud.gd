@@ -84,6 +84,8 @@ var _nav_btn: Button
 var _nav_cancel_btn: Button
 var _quest_nav: QuestAutoNavigator
 var _teleport_modal: TeleportModal
+var _admin_panel: AdminPanel
+var _admin_mgr: AdminToolsManager
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -285,6 +287,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif kc == KEY_T:
 			toggle_skill_tree()
+			get_viewport().set_input_as_handled()
+		elif kc == KEY_F9:
+			if _admin_panel != null:
+				if _admin_panel.visible:
+					_admin_panel.visible = false
+				else:
+					_admin_panel.open_panel()
 			get_viewport().set_input_as_handled()
 
 
@@ -1047,6 +1056,9 @@ func _build_ui() -> void:
 	_teleport_modal = TeleportModal.new()
 	root.add_child(_teleport_modal)
 
+	_admin_panel = AdminPanel.new()
+	root.add_child(_admin_panel)
+
 	# Top-center Monster Target Frame (HP, MP, Level, Classification, State)
 	_monster_target_box = PanelContainer.new()
 	_monster_target_box.visible = false
@@ -1157,6 +1169,16 @@ func open_teleport_modal(char_level: int, discovered: Dictionary = {}) -> void:
 func set_location_text(txt: String) -> void:
 	if _location_label != null:
 		_location_label.text = txt
+
+
+func bind_admin_manager(adm: AdminToolsManager, stm: SkillTreeManager) -> void:
+	_admin_mgr = adm
+	if _admin_panel != null:
+		_admin_panel.bind_context(adm, _inventory_manager, stm, _quest_manager, _player)
+
+
+func get_admin_panel() -> AdminPanel:
+	return _admin_panel
 
 
 func bind_quest_navigator(nav: QuestAutoNavigator) -> void:

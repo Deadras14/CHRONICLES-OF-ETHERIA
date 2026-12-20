@@ -69,7 +69,7 @@ func TestLiveOpsEndpointsAndLoad(t *testing.T) {
 
 	// 1. Healthz
 	recH := httptest.NewRecorder()
-	mux.ServeHTTP(recH, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	mux.ServeHTTP(recH, httptest.NewRequest(http.MethodGet, "/api/liveops/healthz", nil))
 	if recH.Code != http.StatusOK {
 		t.Fatalf("healthz failed: %d", recH.Code)
 	}
@@ -111,7 +111,7 @@ func TestLiveOpsEndpointsAndLoad(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			url := srv.URL + "/healthz"
+			url := srv.URL + "/api/liveops/healthz"
 			if idx%2 == 1 {
 				url = srv.URL + "/api/liveops/regions"
 			}

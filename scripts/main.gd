@@ -33,6 +33,7 @@ var _public_event_mgr: PublicEventManager
 var _boutique_mgr: BoutiqueManager
 var _skill_tree_mgr: SkillTreeManager
 var _quest_nav: QuestAutoNavigator
+var _admin_mgr: AdminToolsManager
 var _current_map_id: String = "asteria"
 var _discovered_maps: Dictionary = {"asteria": true, "beginner_meadow": true}
 var _autosave_timer: float = 0.0
@@ -366,6 +367,12 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			_world_hud.get_mobile_hud().bind_navigator(_quest_nav)
 	if _world_hud.get_teleport_modal() != null and not _world_hud.get_teleport_modal().travel_confirmed.is_connected(travel_to_map):
 		_world_hud.get_teleport_modal().travel_confirmed.connect(travel_to_map)
+	if _admin_mgr == null:
+		_admin_mgr = AdminToolsManager.new()
+		_admin_mgr.name = "AdminToolsManager"
+		add_child(_admin_mgr)
+		_admin_mgr.setup(str(char_data.get("account_role", "player")))
+	_world_hud.bind_admin_manager(_admin_mgr, _skill_tree_mgr)
 	if _social_manager == null:
 		_social_manager = SocialManager.new()
 		_social_manager.name = "SocialManager"

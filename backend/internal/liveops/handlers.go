@@ -40,13 +40,17 @@ func NewService(db *sql.DB) *Service {
 }
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("/healthz", s.healthHandler)
+	mux.HandleFunc("/api/liveops/healthz", s.healthHandler)
 	mux.HandleFunc("/api/liveops/version", s.versionHandler)
 	mux.HandleFunc("/api/liveops/regions", s.regionsHandler)
 	mux.HandleFunc("/api/liveops/report", s.reportHandler)
 	mux.HandleFunc("/api/liveops/admin/status", s.adminStatusHandler)
 	mux.HandleFunc("/api/liveops/admin/maintenance", s.adminMaintenanceHandler)
 	mux.HandleFunc("/api/liveops/admin/security", s.adminSecurityHandler)
+	mux.HandleFunc("/api/liveops/rbac/me", s.rbacMeHandler)
+	mux.HandleFunc("/api/liveops/rbac/assign_role", s.rbacAssignRoleHandler)
+	mux.HandleFunc("/api/liveops/rbac/test_character", s.rbacTestCharacterHandler)
+	mux.HandleFunc("/api/liveops/rbac/audit", s.rbacAuditHandler)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
