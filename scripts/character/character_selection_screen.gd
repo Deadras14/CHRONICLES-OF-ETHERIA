@@ -54,6 +54,7 @@ var _characters: Array[Dictionary] = []
 var _slot_map: Dictionary = {} # slot_index (1.._max_slots) -> character Dictionary
 var _max_slots: int = 6
 var _selected_index: int = -1
+var _selected_slot: int = -1
 var _busy: bool = false
 var _gateway: Node
 var _audio: Node
@@ -625,9 +626,9 @@ func _on_characters_listed(success: bool, chars: Array, max_slots: int, err: Str
 			_characters.append(ch_d)
 	_render_roster()
 	if _characters.is_empty():
-		_select_character(-1)
+		select_slot(1, true)
 		_reveal_lobby_ui()
-		EtheriaAuthTheme.set_status_banner(_status_banner, "No characters yet. Click CREATE CHARACTER to forge your first hero.", "info")
+		EtheriaAuthTheme.set_status_banner(_status_banner, "No characters yet. Click CREATE CHARACTER to forge your first hero in Slot 1.", "info")
 	else:
 		if _characters.size() >= _max_slots:
 			EtheriaAuthTheme.set_status_banner(_status_banner, "All character slots are occupied. Delete a character to free a slot.", "warn")
@@ -684,7 +685,7 @@ func _render_roster() -> void:
 				if ev is InputEventMouseButton:
 					var mb := ev as InputEventMouseButton
 					if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-						_on_create_pressed(slot_num)
+						select_slot(slot_num)
 			)
 		_roster_vbox.add_child(panel)
 		_slot_buttons.append(panel)
@@ -750,13 +751,26 @@ func _render_roster() -> void:
 			hbox.add_child(empty_lbl)
 
 
+func select_slot(slot_num: int, silent: bool = false) -> void:
+	if slot_num < 1 or slot_num > _max_slots:
+		_select_character(-1, silent)
+		return
+	_selected_slot = slot_num
+	if _slot_map.has(slot_num):
+		var idx := _characters.find(_slot_map[slot_num])
+		_select_character(idx, silent)
+	else:
+		_select_character(-1, silent)
+
+
 func _select_character(idx: int, silent: bool = false) -> void:
 	if not silent and idx >= 0 and idx != _selected_index:
 		_play_sfx("select")
 	_selected_index = idx
-	var sel_slot := int(_characters[_selected_index].get("slot_index", -1)) if (_selected_index >= 0 and _selected_index < _characters.size()) else -1
+	if _selected_index >= 0 and _selected_index < _characters.size():
+		_selected_slot = int(_characters[_selected_index].get("slot_index", _selected_slot))
 	for i in _slot_buttons.size():
-		var is_sel := (i + 1) == sel_slot
+		var is_sel := (i + 1) == _selected_slot
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.09, 0.14, 0.26, 0.94) if is_sel else Color(0.032, 0.045, 0.095, 0.78)
 		sb.border_color = EtheriaAuthTheme.COL_GOLD if is_sel else Color(0.36, 0.44, 0.62, 0.30)
@@ -772,14 +786,24 @@ func _select_character(idx: int, silent: bool = false) -> void:
 		c.queue_free()
 
 	if _selected_index < 0 or _selected_index >= _characters.size():
-		_char_name_label.text = "No Character Selected"
-		_char_meta_label.text = "Create an adventurer to enter Etheria"
-		_equip_label.text = "None"
+		if _selected_slot >= 1 and not _slot_map.has(_selected_slot):
+			_char_name_label.text = "Empty Slot %d" % _selected_slot
+			_char_meta_label.text = "Available Slot — Ready for Character Creation"
+			_equip_label.text = "Click CREATE CHARACTER below to forge a new hero in Slot %d." % _selected_slot
+		else:
+			_char_name_label.text = "No Character Selected"
+			_char_meta_label.text = "Select an empty slot to create an adventurer"
+			_equip_label.text = "None"
 		_dates_label.text = ""
 		_preview.clear_character()
+		if _skill_vbox != null:
+			for child in _skill_vbox.get_children():
+				child.queue_free()
 		_enter_button.disabled = true
 		_try_class_button.disabled = true
 		_delete_button.disabled = true
+		var can_create_empty := _selected_slot >= 1 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
+		_create_button.disabled = not can_create_empty
 		return
 
 	var ch := _characters[_selected_index]
@@ -839,7 +863,8 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	_enter_button.disabled = false
 	_try_class_button.disabled = false
 	_delete_button.disabled = false
-	_create_button.disabled = _characters.size() >= _max_slots
+	# Occupied slot selected -> CREATE CHARACTER MUST be disabled!
+	_create_button.disabled = true
 
 
 func _populate_skill_showcase(class_id: String) -> void:
@@ -923,9 +948,12 @@ func _on_create_pressed(requested_slot: int = 0) -> void:
 	if _busy:
 		return
 	_play_sfx("click")
-	var target_slot := requested_slot if requested_slot > 0 else _find_first_empty_slot()
-	if target_slot <= 0 or _slot_map.has(target_slot):
+	if _characters.size() >= _max_slots:
 		EtheriaAuthTheme.set_status_banner(_status_banner, "All character slots are occupied.", "warn")
+		return
+	var target_slot := requested_slot if requested_slot > 0 else _selected_slot
+	if target_slot <= 0 or _slot_map.has(target_slot):
+		EtheriaAuthTheme.set_status_banner(_status_banner, "Select an Empty Slot before creating a character.", "warn")
 		return
 	if _gateway != null:
 		_gateway.set_meta("pending_create_slot", target_slot)
@@ -1067,7 +1095,7 @@ func _set_busy(busy: bool) -> void:
 	if _delete_button != null:
 		_delete_button.disabled = busy or _selected_index < 0
 	if _create_button != null:
-		_create_button.disabled = busy or _characters.size() >= _max_slots
+		_create_button.disabled = busy or _selected_slot <= 0 or _slot_map.has(_selected_slot) or _characters.size() >= _max_slots
 
 
 func _fade_in() -> void:
