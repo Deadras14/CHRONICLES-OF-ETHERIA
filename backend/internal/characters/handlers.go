@@ -129,7 +129,7 @@ func (s *Service) listCharacters(w http.ResponseWriter, r *http.Request, account
 	rows, err := s.DB.QueryContext(r.Context(),
 		`SELECT id, account_id, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
 		 FROM characters
-		 WHERE account_id = $1
+		 WHERE account_id = $1 AND deleted_at IS NULL
 		 ORDER BY created_at ASC, id ASC`,
 		accountID,
 	)
@@ -197,7 +197,7 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	defer tx.Rollback()
 
 	var count int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM characters WHERE account_id = $1`, accountID).Scan(&count); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM characters WHERE account_id = $1 AND deleted_at IS NULL`, accountID).Scan(&count); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "could not create character")
 		return
 	}
@@ -262,7 +262,7 @@ func (s *Service) getCharacter(w http.ResponseWriter, r *http.Request, accountID
 	row := s.DB.QueryRowContext(r.Context(),
 		`SELECT id, account_id, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
 		 FROM characters
-		 WHERE id = $1 AND account_id = $2`,
+		 WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL`,
 		charID, accountID,
 	)
 	rec, err := scanCharacter(row)
@@ -287,10 +287,11 @@ func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accoun
 	defer tx.Rollback()
 
 	var deletedID int
+	var deletedName string
 	err = tx.QueryRowContext(ctx,
-		`DELETE FROM characters WHERE id = $1 AND account_id = $2 RETURNING id`,
+		`SELECT id, name FROM characters WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL FOR UPDATE`,
 		charID, accountID,
-	).Scan(&deletedID)
+	).Scan(&deletedID, &deletedName)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "character not found")
 		return
@@ -300,10 +301,32 @@ func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accoun
 		return
 	}
 
+	// Safely terminate any active game server session for this character before deletion
+	var activeSid string
+	_ = tx.QueryRowContext(ctx,
+		`DELETE FROM server_active_sessions WHERE character_id = $1 RETURNING server_id`,
+		deletedID,
+	).Scan(&activeSid)
+	if activeSid != "" {
+		_, _ = tx.ExecContext(ctx,
+			`UPDATE game_servers SET online_players = GREATEST(online_players - 1, 0), updated_at = NOW() WHERE server_id = $1`,
+			activeSid,
+		)
+	}
+
+	// Reversible soft-deletion (preserves FKs and allows 30-day recovery window)
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE characters SET deleted_at = NOW() WHERE id = $1 AND account_id = $2`,
+		deletedID, accountID,
+	); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not delete character")
+		return
+	}
+
 	_, _ = tx.ExecContext(ctx,
 		`INSERT INTO account_security_events (account_id, event_type, ip_address, metadata)
 		 VALUES ($1, 'character_deleted', $2, $3)`,
-		accountID, nullIP(clientIP(r)), `{"character_id":`+strconv.Itoa(deletedID)+`}`,
+		accountID, nullIP(clientIP(r)), `{"character_id":`+strconv.Itoa(deletedID)+`,"soft_delete":true}`,
 	)
 
 	if err := tx.Commit(); err != nil {
@@ -312,8 +335,9 @@ func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accoun
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"deleted_id": deletedID,
-		"message":    "Character deleted",
+		"deleted_id":   deletedID,
+		"soft_deleted": true,
+		"message":      "Character deleted (recoverable for 30 days)",
 	})
 }
 
@@ -325,7 +349,7 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 	err := s.DB.QueryRowContext(ctx,
 		`UPDATE characters
 		 SET last_played_at = NOW()
-		 WHERE id = $1 AND account_id = $2
+		 WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL
 		 RETURNING name, class_id, level, current_region, last_map_id, world_x, world_y, world_z, world_yaw`,
 		charID, accountID,
 	).Scan(&name, &classID, &level, &region, &lastMap, &wx, &wy, &wz, &wyaw)
@@ -336,6 +360,11 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "could not prepare world entry")
 		return
+	}
+	var acctRole string
+	_ = s.DB.QueryRowContext(ctx, `SELECT role FROM accounts WHERE id = $1`, accountID).Scan(&acctRole)
+	if acctRole == "" {
+		acctRole = "player"
 	}
 	validMap, vx, vy, vz, vyaw, locValid := ValidateSavedLocation(lastMap, wx, wy, wz, wyaw)
 
@@ -351,6 +380,7 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		"name":           name,
 		"class_id":       classID,
 		"level":          level,
+		"role":           acctRole,
 		"current_region": region,
 		"last_map_id":    validMap,
 		"world_x":        vx,

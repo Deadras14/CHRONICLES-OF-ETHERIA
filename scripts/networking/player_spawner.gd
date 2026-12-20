@@ -27,6 +27,7 @@ func spawn_player(parent: Node, identity: PlayerIdentity, authority_mode: int, s
 	player.global_position = spawn_transform.origin
 	player.global_rotation = spawn_transform.basis.get_euler()
 	player.set_character_identity(identity.display_name, 1, player.get_character_class())
+	player.set_account_role(identity.account_role)
 	if authority_mode == PlayerController.AuthorityMode.LOCAL_PREDICTION:
 		player.acquire_local_authority()
 	else:

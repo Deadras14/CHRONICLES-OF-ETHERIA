@@ -35,6 +35,7 @@ var _rate_limiters: Dictionary = {}
 var _pending_peers: Dictionary = {}
 var _spawn_transforms: Dictionary = {}
 var _stats: Dictionary = {}
+var _verified_session_roles: Dictionary = {}
 var _heartbeat_accum: float = 0.0
 const HEARTBEAT_INTERVAL_SEC: float = 10.0
 
@@ -206,6 +207,12 @@ func handle_peer_disconnected(peer_id: int) -> void:
 	player_left.emit(identity)
 
 
+func register_verified_session_role(session_token: String, role: String) -> void:
+	var tok := session_token.strip_edges()
+	if not tok.is_empty():
+		_verified_session_roles[tok] = PlayerIdentity.sanitize_role(role)
+
+
 func handle_hello(peer_id: int, payload: Variant) -> void:
 	if not _running or _stopping:
 		return
@@ -220,8 +227,13 @@ func handle_hello(peer_id: int, payload: Variant) -> void:
 	if protocol_version != PROTOCOL_VERSION:
 		_reject_client(peer_id, "protocol_version_mismatch")
 		return
+	# Never trust any client-supplied role; resolve strictly from server-verified session cache
+	var sess_tok := str(data.get("session_token", "")).strip_edges()
+	var auth_role := "player"
+	if not sess_tok.is_empty() and _verified_session_roles.has(sess_tok):
+		auth_role = str(_verified_session_roles[sess_tok])
 	var network_id := allocator.allocate()
-	var identity := PlayerIdentity.create(peer_id, network_id, data.get("display_name", ""))
+	var identity := PlayerIdentity.create(peer_id, network_id, data.get("display_name", ""), auth_role)
 	if not registry.add(identity):
 		_reject_client(peer_id, "identity_conflict")
 		return
@@ -361,6 +373,7 @@ func build_player_state(identity: PlayerIdentity) -> Dictionary:
 	var state := player.get_replication_state().to_dictionary()
 	state["peer_id"] = identity.peer_id
 	state["display_name"] = identity.display_name
+	state["account_role"] = identity.account_role
 	return state
 
 

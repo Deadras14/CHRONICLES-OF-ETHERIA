@@ -194,7 +194,8 @@ func handle_hello_response(payload: Variant) -> void:
 	if own_record.is_empty():
 		_fail_handshake("missing_own_player_state")
 		return
-	var own_identity := PlayerIdentity.new(local_peer_id, local_network_id, local_display_name)
+	var own_role := PlayerIdentity.sanitize_role(own_record.get("account_role", "player"))
+	var own_identity := PlayerIdentity.new(local_peer_id, local_network_id, local_display_name, own_role)
 	if not _spawn_own_player(own_identity, own_record):
 		_fail_handshake("own_player_spawn_failed")
 		return
@@ -279,9 +280,14 @@ func handle_snapshot(payload: Variant) -> void:
 
 
 func build_hello_payload() -> Dictionary:
+	var tok := ""
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw != null and gw.is_authenticated():
+		tok = str(gw.get("session_token"))
 	return {
 		"protocol_version": PROTOCOL_VERSION,
 		"display_name": config.display_name,
+		"session_token": tok,
 		"client_version": str(Engine.get_version_info().get("string", "unknown")),
 	}
 
@@ -347,7 +353,8 @@ func _apply_spawn_record(record: Dictionary, initial: bool) -> bool:
 			existing.apply_replication_state(state)
 		return true
 	var display_name := PlayerIdentity.sanitize_display_name(record.get("display_name", ""), peer_id)
-	var identity := PlayerIdentity.new(peer_id, state.network_id, display_name)
+	var remote_role := PlayerIdentity.sanitize_role(record.get("account_role", "player"))
+	var identity := PlayerIdentity.new(peer_id, state.network_id, display_name, remote_role)
 	var spawn_xform := Transform3D(Basis.IDENTITY, state.position)
 	var remote_player := spawner.spawn_player(remote_players_root, identity, PlayerController.AuthorityMode.REMOTE_PRESENTATION, spawn_xform)
 	if remote_player == null:

@@ -64,6 +64,10 @@ var _tick: int = 0
 var _display_name: String = "Wanderer"
 var _character_level: int = 1
 var _character_class: String = "Swordsman"
+var _account_role: String = "player"
+var _nameplate_root: Node3D
+var _gm_badge_label: Label3D
+var _nameplate_label: Label3D
 var _is_dead: bool = false
 var _save_point: Dictionary = {"id": "asteria_town", "name": "Asteria Town Square", "pos": Vector3(0.0, 0.25, 11.0)}
 var _hit_points: int = 100
@@ -441,7 +445,69 @@ func set_character_identity(new_display_name: String, new_character_level: int, 
 	_display_name = new_display_name
 	_character_level = maxi(new_character_level, 1)
 	_character_class = new_character_class
+	_refresh_overhead_nameplate()
 	identity_changed.emit(_display_name, _character_level, _character_class)
+
+
+func set_account_role(new_role: String) -> void:
+	_account_role = PlayerIdentity.sanitize_role(new_role)
+	_refresh_overhead_nameplate()
+
+
+func get_account_role() -> String:
+	return _account_role
+
+
+func is_gm() -> bool:
+	return _account_role == "gm" or _account_role == "game_master"
+
+
+func _ensure_overhead_nameplate() -> void:
+	if _nameplate_root != null and is_instance_valid(_nameplate_root):
+		return
+	_nameplate_root = Node3D.new()
+	_nameplate_root.name = "OverheadNameplate"
+	_nameplate_root.position = Vector3(0.0, 2.35, 0.0)
+	add_child(_nameplate_root)
+
+	_gm_badge_label = Label3D.new()
+	_gm_badge_label.name = "GMBadgeLabel"
+	_gm_badge_label.text = "[GM]"
+	_gm_badge_label.position = Vector3(0.0, 0.28, 0.0)
+	_gm_badge_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_gm_badge_label.font_size = 28
+	_gm_badge_label.outline_size = 8
+	_gm_badge_label.modulate = Color(1.0, 0.84, 0.24)
+	_gm_badge_label.outline_modulate = Color(0.32, 0.06, 0.08, 0.95)
+	_gm_badge_label.visible = false
+	_nameplate_root.add_child(_gm_badge_label)
+
+	_nameplate_label = Label3D.new()
+	_nameplate_label.name = "CharacterNameLabel"
+	_nameplate_label.position = Vector3(0.0, 0.0, 0.0)
+	_nameplate_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_nameplate_label.font_size = 26
+	_nameplate_label.outline_size = 6
+	_nameplate_label.modulate = Color(0.96, 0.96, 0.98)
+	_nameplate_label.outline_modulate = Color(0.06, 0.08, 0.14, 0.92)
+	_nameplate_root.add_child(_nameplate_label)
+
+
+func _refresh_overhead_nameplate() -> void:
+	if not is_inside_tree():
+		call_deferred("_refresh_overhead_nameplate")
+		return
+	_ensure_overhead_nameplate()
+	if _nameplate_label != null:
+		_nameplate_label.text = _display_name
+		if is_gm():
+			_nameplate_label.modulate = Color(1.0, 0.92, 0.55)
+			_nameplate_label.outline_modulate = Color(0.28, 0.10, 0.04, 0.95)
+		else:
+			_nameplate_label.modulate = Color(0.96, 0.96, 0.98)
+			_nameplate_label.outline_modulate = Color(0.06, 0.08, 0.14, 0.92)
+	if _gm_badge_label != null:
+		_gm_badge_label.visible = is_gm()
 
 
 func _emit_all_player_state() -> void:

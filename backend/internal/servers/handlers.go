@@ -457,7 +457,7 @@ func (s *Service) selectServerHandler(w http.ResponseWriter, r *http.Request) {
 			var charOwner int
 			var charServer string
 			if err := tx.QueryRowContext(ctx,
-				`SELECT account_id, assigned_server_id FROM characters WHERE id = $1`,
+				`SELECT account_id, assigned_server_id FROM characters WHERE id = $1 AND deleted_at IS NULL`,
 				req.CharacterID,
 			).Scan(&charOwner, &charServer); err != nil || charOwner != ident.AccountID {
 				writeJSONError(w, http.StatusForbidden, "character does not belong to account")
@@ -645,11 +645,12 @@ func (s *Service) adminConfigHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Audit log
+	beforeBytes, _ := json.Marshal(map[string]string{"server_id": sid})
 	details, _ := json.Marshal(req)
 	_, _ = s.DB.ExecContext(ctx,
-		`INSERT INTO admin_audit_logs (actor_account_id, actor_role, action, target_type, target_id, details)
-		 VALUES ($1, 'developer', 'server_config_update', 'game_server', $2, $3::jsonb)`,
-		ident.AccountID, sid, string(details),
+		`INSERT INTO admin_audit_logs (admin_account_id, admin_role, action, target_account_id, before_state, after_state, result)
+		 VALUES ($1, 'developer', 'server_config_update', $1, $2::jsonb, $3::jsonb, 'success')`,
+		ident.AccountID, string(beforeBytes), string(details),
 	)
 
 	writeJSON(w, http.StatusOK, map[string]any{

@@ -55,16 +55,28 @@ var RolePermissions = map[string]map[string]bool{
 	},
 }
 
-func IsValidRole(r string) bool {
+func NormalizeRole(r string) string {
 	switch strings.ToLower(strings.TrimSpace(r)) {
-	case RolePlayer, RoleGM, RoleDeveloper, RoleAdmin:
-		return true
+	case RoleGM, "game_master":
+		return RoleGM
+	case RoleDeveloper:
+		return RoleDeveloper
+	case RoleAdmin:
+		return RoleAdmin
+	case RolePlayer:
+		return RolePlayer
+	default:
+		return ""
 	}
-	return false
+}
+
+func IsValidRole(r string) bool {
+	return NormalizeRole(r) != ""
 }
 
 func HasPermission(role, perm string) bool {
-	perms, ok := RolePermissions[strings.ToLower(strings.TrimSpace(role))]
+	norm := NormalizeRole(role)
+	perms, ok := RolePermissions[norm]
 	if !ok {
 		return false
 	}
@@ -74,10 +86,14 @@ func HasPermission(role, perm string) bool {
 func (s *Service) getAccountRole(r *http.Request, accountID int) string {
 	var role string
 	err := s.DB.QueryRowContext(r.Context(), `SELECT role FROM accounts WHERE id = $1`, accountID).Scan(&role)
-	if err != nil || !IsValidRole(role) {
+	if err != nil {
 		return RolePlayer
 	}
-	return strings.ToLower(role)
+	norm := NormalizeRole(role)
+	if norm == "" {
+		return RolePlayer
+	}
+	return norm
 }
 
 func (s *Service) writeAuditLog(r *http.Request, adminID int, adminRole, action string, targetAcct, targetChar *int, beforeObj, afterObj any, result string) {

@@ -36,6 +36,9 @@ var _create_button: Button
 var _delete_button: Button
 var _delete_modal: Control
 var _delete_prompt_label: Label
+var _delete_name_input: LineEdit
+var _delete_confirm_button: Button
+var _delete_target_name: String = ""
 var _credits_modal: EtheriaCreditsModal
 var _audio_drawer: PanelContainer
 var _music_slider: HSlider
@@ -363,7 +366,7 @@ func _build_ui() -> void:
 
 	_delete_button = Button.new()
 	_delete_button.text = "DELETE CHARACTER"
-	EtheriaAuthTheme.style_secondary_button(_delete_button)
+	_style_crimson_button(_delete_button)
 	_delete_button.custom_minimum_size = Vector2(185, 48)
 	_delete_button.pressed.connect(_on_delete_pressed)
 	bot_row.add_child(_delete_button)
@@ -501,7 +504,7 @@ func _build_delete_modal() -> void:
 	var f_body := EtheriaAuthTheme.font_body()
 
 	var t := Label.new()
-	t.text = "DELETE CHARACTER"
+	t.text = "DELETE CHARACTER?"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if f_title != null:
 		t.add_theme_font_override("font", f_title)
@@ -510,14 +513,26 @@ func _build_delete_modal() -> void:
 	box.add_child(t)
 
 	_delete_prompt_label = Label.new()
-	_delete_prompt_label.text = "Are you sure you want to permanently delete this character?"
+	_delete_prompt_label.text = "Are you sure you want to delete this character?"
 	_delete_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_delete_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if f_body != null:
 		_delete_prompt_label.add_theme_font_override("font", f_body)
-	_delete_prompt_label.add_theme_font_size_override("font_size", 15)
+	_delete_prompt_label.add_theme_font_size_override("font_size", 14)
 	_delete_prompt_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
 	box.add_child(_delete_prompt_label)
+
+	_delete_name_input = LineEdit.new()
+	_delete_name_input.placeholder_text = "Enter character name to confirm"
+	_delete_name_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_body != null:
+		_delete_name_input.add_theme_font_override("font", f_body)
+	_delete_name_input.add_theme_font_size_override("font_size", 14)
+	_delete_name_input.text_changed.connect(func(new_text: String) -> void:
+		if _delete_confirm_button != null:
+			_delete_confirm_button.disabled = (new_text != _delete_target_name)
+	)
+	box.add_child(_delete_name_input)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -533,12 +548,13 @@ func _build_delete_modal() -> void:
 	)
 	row.add_child(cancel_btn)
 
-	var confirm_btn := Button.new()
-	confirm_btn.text = "DELETE"
-	EtheriaAuthTheme.style_primary_button(confirm_btn)
-	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	confirm_btn.pressed.connect(_confirm_delete)
-	row.add_child(confirm_btn)
+	_delete_confirm_button = Button.new()
+	_delete_confirm_button.text = "DELETE CHARACTER"
+	_style_crimson_button(_delete_confirm_button)
+	_delete_confirm_button.disabled = true
+	_delete_confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_delete_confirm_button.pressed.connect(_confirm_delete)
+	row.add_child(_delete_confirm_button)
 
 
 func _panel_style() -> StyleBoxFlat:
@@ -885,25 +901,63 @@ func _on_create_pressed() -> void:
 	_transition_to(CREATION_SCENE_PATH)
 
 
+func _style_crimson_button(btn: Button) -> void:
+	var f_title := EtheriaAuthTheme.font_title()
+	if f_title != null:
+		btn.add_theme_font_override("font", f_title)
+	btn.add_theme_font_size_override("font_size", 13)
+	btn.add_theme_color_override("font_color", Color(1.0, 0.92, 0.92))
+	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.45, 0.48, 0.65))
+	for state_name: String in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		if state_name == "hover":
+			sb.bg_color = Color(0.52, 0.12, 0.15, 0.96)
+			sb.border_color = Color(0.95, 0.36, 0.34, 0.95)
+		elif state_name == "pressed":
+			sb.bg_color = Color(0.32, 0.06, 0.08, 0.98)
+			sb.border_color = Color(0.85, 0.28, 0.26, 0.95)
+		elif state_name == "disabled":
+			sb.bg_color = Color(0.18, 0.08, 0.10, 0.65)
+			sb.border_color = Color(0.42, 0.20, 0.22, 0.45)
+		else:
+			sb.bg_color = Color(0.40, 0.09, 0.12, 0.94)
+			sb.border_color = Color(0.84, 0.26, 0.28, 0.85)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(6)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		btn.add_theme_stylebox_override(state_name, sb)
+
+
 func _on_delete_pressed() -> void:
 	if _busy or _selected_index < 0 or _selected_index >= _characters.size():
 		return
 	_play_sfx("click")
 	var ch := _characters[_selected_index]
-	_delete_prompt_label.text = "Permanently delete '%s' (Lv. %d %s)? This cannot be undone." % [
-		str(ch.get("name", "")),
+	_delete_target_name = str(ch.get("name", ""))
+	_delete_prompt_label.text = "Are you sure you want to delete:\n%s (Lv. %d %s)\n\nThis action will delete the selected character and its associated game progression.\nEnter the character name to confirm." % [
+		_delete_target_name,
 		int(ch.get("level", 1)),
 		str(ch.get("class_name", "")),
 	]
+	if _delete_name_input != null:
+		_delete_name_input.text = ""
+	if _delete_confirm_button != null:
+		_delete_confirm_button.disabled = true
 	_delete_modal.visible = true
 
 
 func _confirm_delete() -> void:
-	_delete_modal.visible = false
 	if _selected_index < 0 or _selected_index >= _characters.size() or _gateway == null:
 		return
+	var ch := _characters[_selected_index]
+	if _delete_name_input != null and _delete_name_input.text != str(ch.get("name", "")):
+		return
+	_delete_modal.visible = false
 	_play_sfx("delete")
-	var char_id := int(_characters[_selected_index].get("id", 0))
+	var char_id := int(ch.get("id", 0))
 	_set_busy(true)
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Deleting character...", "info")
 	_gateway.delete_character(char_id)
