@@ -23,9 +23,13 @@ var _brand: Dictionary = {}
 var _status_banner: Dictionary = {}
 var _footer: Dictionary = {}
 var _right_margin: MarginContainer
+var _req_user_label: Label
 var _req_len_label: Label
 var _req_match_label: Label
 var _req_email_label: Label
+var _strength_bar: ProgressBar
+var _strength_label: Label
+var _strength_fill: StyleBoxFlat
 var _busy: bool = false
 var _auth_gateway: Variant
 
@@ -204,8 +208,9 @@ func _build_ui() -> void:
 	form_vbox.add_child(user_group)
 	user_group.add_child(EtheriaAuthTheme.make_field_label("USERNAME"))
 	username_input = LineEdit.new()
-	EtheriaAuthTheme.style_line_edit(username_input, "Choose a hero name", false)
+	EtheriaAuthTheme.style_line_edit(username_input, "Choose a hero name (3-32 chars, A-Z, 0-9, _)", false)
 	username_input.custom_minimum_size = Vector2(0, 38)
+	username_input.text_changed.connect(func(_t: String) -> void: _update_requirements())
 	username_input.text_submitted.connect(func(_t: String) -> void: email_input.grab_focus())
 	user_group.add_child(username_input)
 
@@ -256,7 +261,34 @@ func _build_ui() -> void:
 	confirm_input.text_submitted.connect(func(_t: String) -> void: _on_register_pressed())
 	conf_group.add_child(confirm_input)
 
-	# Live Password Requirements compact strip
+	# Password strength bar + compact checklist
+	var strength_row := HBoxContainer.new()
+	strength_row.add_theme_constant_override("separation", 8)
+	form_vbox.add_child(strength_row)
+
+	_strength_bar = ProgressBar.new()
+	_strength_bar.max_value = 100.0
+	_strength_bar.value = 0.0
+	_strength_bar.show_percentage = false
+	_strength_bar.custom_minimum_size = Vector2(0, 7)
+	_strength_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_strength_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var s_bg := StyleBoxFlat.new()
+	s_bg.bg_color = Color(0.06, 0.08, 0.14, 1.0)
+	s_bg.set_corner_radius_all(3)
+	_strength_fill = StyleBoxFlat.new()
+	_strength_fill.bg_color = EtheriaAuthTheme.COL_STATUS_ERR
+	_strength_fill.set_corner_radius_all(3)
+	_strength_bar.add_theme_stylebox_override("background", s_bg)
+	_strength_bar.add_theme_stylebox_override("fill", _strength_fill)
+	strength_row.add_child(_strength_bar)
+
+	_strength_label = _make_req_label(f_body)
+	_strength_label.text = "Strength: -"
+	_strength_label.custom_minimum_size = Vector2(105, 0)
+	_strength_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	strength_row.add_child(_strength_label)
+
 	var req_panel := PanelContainer.new()
 	var req_sb := StyleBoxFlat.new()
 	req_sb.bg_color = Color(0.03, 0.042, 0.088, 0.78)
@@ -282,12 +314,14 @@ func _build_ui() -> void:
 	req_grid.add_theme_constant_override("v_separation", 2)
 	req_panel.add_child(req_grid)
 
+	_req_user_label = _make_req_label(f_body)
 	_req_len_label = _make_req_label(f_body)
 	_req_match_label = _make_req_label(f_body)
 	_req_email_label = _make_req_label(f_body)
+	req_grid.add_child(_req_user_label)
 	req_grid.add_child(_req_email_label)
-	req_grid.add_child(_req_match_label)
 	req_grid.add_child(_req_len_label)
+	req_grid.add_child(_req_match_label)
 
 	# Terms acceptance
 	terms_check = CheckBox.new()
@@ -334,17 +368,82 @@ func _make_req_label(font: Font) -> Label:
 	return lbl
 
 
+func _is_valid_username(uname: String) -> bool:
+	if uname.length() < 3 or uname.length() > 32:
+		return false
+	for i in uname.length():
+		var c := uname.unicode_at(i)
+		var is_alpha := (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+		var is_num := c >= 48 and c <= 57
+		if not is_alpha and not is_num and c != 95:
+			return false
+	return true
+
+
 func _update_requirements() -> void:
-	if email_input == null or password_input == null or confirm_input == null:
+	if username_input == null or email_input == null or password_input == null or confirm_input == null:
 		return
+	var uname := username_input.text.strip_edges()
+	var user_ok := _is_valid_username(uname)
 	var email := email_input.text.strip_edges()
 	var email_ok := email.contains("@") and email.contains(".") and email.length() >= 5
-	var len_ok := password_input.text.length() >= 8
-	var match_ok := not password_input.text.is_empty() and password_input.text == confirm_input.text
+	var pw := password_input.text
+	var len_ok := pw.length() >= 8
+	var match_ok := not pw.is_empty() and pw == confirm_input.text
 
+	_set_req(_req_user_label, user_ok, "Valid username (3-32)")
 	_set_req(_req_email_label, email_ok, "Valid email address")
-	_set_req(_req_len_label, len_ok, "Password at least 8 characters")
+	_set_req(_req_len_label, len_ok, "Min 8 characters")
 	_set_req(_req_match_label, match_ok, "Passwords match")
+	_update_password_strength(pw)
+
+
+func _update_password_strength(pw: String) -> void:
+	if _strength_bar == null or _strength_label == null or _strength_fill == null:
+		return
+	if pw.is_empty():
+		_strength_bar.value = 0.0
+		_strength_label.text = "Strength: -"
+		_strength_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_MUTED)
+		return
+	var score := 0
+	if pw.length() >= 8:
+		score += 30
+	if pw.length() >= 12:
+		score += 20
+	var has_upper := false
+	var has_lower := false
+	var has_digit := false
+	var has_sym := false
+	for i in pw.length():
+		var c := pw.unicode_at(i)
+		if c >= 65 and c <= 90:
+			has_upper = true
+		elif c >= 97 and c <= 122:
+			has_lower = true
+		elif c >= 48 and c <= 57:
+			has_digit = true
+		else:
+			has_sym = true
+	if has_upper and has_lower:
+		score += 20
+	if has_digit:
+		score += 15
+	if has_sym:
+		score += 15
+	_strength_bar.value = float(clampi(score, 15, 100))
+	if score < 45:
+		_strength_label.text = "Strength: Weak"
+		_strength_fill.bg_color = EtheriaAuthTheme.COL_STATUS_ERR
+		_strength_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_STATUS_ERR)
+	elif score < 75:
+		_strength_label.text = "Strength: Fair"
+		_strength_fill.bg_color = EtheriaAuthTheme.COL_STATUS_WARN
+		_strength_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_STATUS_WARN)
+	else:
+		_strength_label.text = "Strength: Strong"
+		_strength_fill.bg_color = EtheriaAuthTheme.COL_STATUS_OK
+		_strength_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_STATUS_OK)
 
 
 func _set_req(lbl: Label, ok: bool, text: String) -> void:
@@ -424,6 +523,10 @@ func _on_register_pressed() -> void:
 
 	if user.is_empty() or email.is_empty() or passw.is_empty() or conf.is_empty():
 		_show_error("All fields are required.")
+		return
+	if not _is_valid_username(user):
+		_show_error("Username must be 3-32 characters (letters, numbers, underscores).")
+		username_input.grab_focus()
 		return
 	if not email.contains("@") or not email.contains("."):
 		_show_error("Please enter a valid email address.")

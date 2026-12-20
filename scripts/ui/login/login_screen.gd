@@ -6,6 +6,7 @@ const AuthWorldBackdrop := preload("res://scripts/ui/login/auth_world_backdrop.g
 signal logged_in(account_id: int, username: String, token: String)
 
 const REGISTER_SCENE_PATH := "res://scenes/ui/login/register_screen.tscn"
+const SERVER_SELECT_SCENE_PATH := "res://scenes/ui/login/server_selection_screen.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 const PREFS_PATH := "user://auth_prefs.cfg"
 const GAME_VERSION := "v0.1.0-alpha"
@@ -345,8 +346,9 @@ func _build_forgot_overlay(parent: Control) -> void:
 
 	box.add_child(EtheriaAuthTheme.make_gold_divider())
 
+	# Forgot Password modal (clearly marked Pending Backend Integration)
 	var desc := Label.new()
-	desc.text = "Password reset is not yet enabled on the alpha server. Please contact your Realm administrator or create a new adventurer account."
+	desc.text = "Enter your account email to request a password reset link."
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var f_body := EtheriaAuthTheme.font_body()
@@ -356,9 +358,41 @@ func _build_forgot_overlay(parent: Control) -> void:
 	desc.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
 	box.add_child(desc)
 
+	var email_edit := LineEdit.new()
+	email_edit.name = "RecoveryEmailField"
+	EtheriaAuthTheme.style_line_edit(email_edit, "you@realm.com", false)
+	box.add_child(email_edit)
+
+	var pending_badge := Label.new()
+	pending_badge.text = "PENDING BACKEND INTEGRATION — /api/auth/forgot-password is not yet implemented in Phase 3."
+	pending_badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pending_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if f_body != null:
+		pending_badge.add_theme_font_override("font", f_body)
+	pending_badge.add_theme_font_size_override("font_size", 13)
+	pending_badge.add_theme_color_override("font_color", EtheriaAuthTheme.COL_STATUS_WARN)
+	box.add_child(pending_badge)
+
+	var rec_status := EtheriaAuthTheme.make_status_banner()
+	box.add_child(rec_status["panel"] as PanelContainer)
+
+	var rec_btn := Button.new()
+	rec_btn.text = "REQUEST RECOVERY"
+	EtheriaAuthTheme.style_primary_button(rec_btn)
+	rec_btn.custom_minimum_size = Vector2(0, 44)
+	rec_btn.pressed.connect(func() -> void:
+		var mail := email_edit.text.strip_edges()
+		if mail.is_empty() or not mail.contains("@") or not mail.contains("."):
+			EtheriaAuthTheme.set_status_banner(rec_status, "Please enter a valid email address.", "error")
+			return
+		EtheriaAuthTheme.set_status_banner(rec_status, "Recovery endpoint not yet available on server. Contact your Realm administrator.", "warn")
+	)
+	box.add_child(rec_btn)
+
 	var close_btn := Button.new()
 	close_btn.text = "CLOSE"
 	EtheriaAuthTheme.style_secondary_button(close_btn)
+	close_btn.custom_minimum_size = Vector2(0, 42)
 	close_btn.pressed.connect(func() -> void: _forgot_overlay.visible = false)
 	box.add_child(close_btn)
 
@@ -474,13 +508,13 @@ func _on_gateway_login(success: bool, data: Dictionary, error_message: String) -
 	if success:
 		_save_remembered_account(_pending_user if not _pending_user.is_empty() else login_username_field.text.strip_edges())
 		EtheriaAuthTheme.set_server_status(_footer, true, "HTTPS" if _auth_gateway.get_base_url().begins_with("https://") else "Local")
-		EtheriaAuthTheme.set_status_banner(_status_banner, "Login successful! Entering Etheria...", "success")
+		EtheriaAuthTheme.set_status_banner(_status_banner, "Login successful! Selecting realm...", "success")
 		logged_in.emit(int(data.get("account_id", 0)), str(data.get("username", "")), str(data.get("token", "")))
 		await get_tree().create_timer(0.65).timeout
 		if not is_inside_tree():
 			return
 		_busy = false
-		_transition_to(MAIN_SCENE_PATH)
+		_transition_to(SERVER_SELECT_SCENE_PATH)
 		return
 	_set_busy(false)
 	if error_message.contains("Could not reach"):
