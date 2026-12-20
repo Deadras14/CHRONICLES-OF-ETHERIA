@@ -499,15 +499,16 @@ func _refresh_overhead_nameplate() -> void:
 		return
 	_ensure_overhead_nameplate()
 	if _nameplate_label != null:
-		_nameplate_label.text = _display_name
 		if is_gm():
-			_nameplate_label.modulate = Color(1.0, 0.92, 0.55)
-			_nameplate_label.outline_modulate = Color(0.28, 0.10, 0.04, 0.95)
+			_nameplate_label.text = "[GM] %s" % _display_name
+			_nameplate_label.modulate = Color(1.0, 0.86, 0.28)
+			_nameplate_label.outline_modulate = Color(0.32, 0.06, 0.08, 0.95)
 		else:
+			_nameplate_label.text = _display_name
 			_nameplate_label.modulate = Color(0.96, 0.96, 0.98)
 			_nameplate_label.outline_modulate = Color(0.06, 0.08, 0.14, 0.92)
 	if _gm_badge_label != null:
-		_gm_badge_label.visible = is_gm()
+		_gm_badge_label.visible = false
 
 
 func _emit_all_player_state() -> void:

@@ -19,6 +19,8 @@ var _audit_entries: Array[Dictionary] = []
 
 func setup(account_role: String) -> void:
 	var r := account_role.to_lower().strip_edges()
+	if r == "game_master":
+		r = "gm"
 	_role = r if r in ["player", "gm", "developer", "admin"] else "player"
 
 

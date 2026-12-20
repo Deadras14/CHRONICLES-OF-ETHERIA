@@ -148,6 +148,11 @@ func (s *Service) rbacAssignRoleHandler(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusBadRequest, "invalid request")
 		return
 	}
+	if body.TargetAccountID == ident.AccountID {
+		s.writeAuditLog(r, ident.AccountID, adminRole, "assign_role", &body.TargetAccountID, nil, nil, map[string]any{"attempted_role": body.NewRole}, "denied_self_change")
+		writeErr(w, http.StatusForbidden, "cannot change own role")
+		return
+	}
 	newRole := strings.ToLower(strings.TrimSpace(body.NewRole))
 	var oldRole string
 	err := s.DB.QueryRowContext(r.Context(), `SELECT role FROM accounts WHERE id = $1`, body.TargetAccountID).Scan(&oldRole)
@@ -205,8 +210,8 @@ func (s *Service) rbacTestCharacterHandler(w http.ResponseWriter, r *http.Reques
 	}
 	var charID int
 	err := s.DB.QueryRowContext(r.Context(),
-		`INSERT INTO characters (account_id, name, normalized_name, class_id, level, experience, last_map_id, is_test_character)
-		 VALUES ($1, $2, $3, $4, 100, 0, 'asteria', TRUE) RETURNING id`,
+		`INSERT INTO characters (account_id, name, normalized_name, class_id, level, experience, last_map_id, world_x, world_y, world_z, world_yaw, is_test_character)
+		 VALUES ($1, $2, $3, $4, 100, 0, 'asteria', 0.0, 0.25, 11.0, 0.0, TRUE) RETURNING id`,
 		ident.AccountID, name, strings.ToLower(name), cls,
 	).Scan(&charID)
 	if err != nil {
