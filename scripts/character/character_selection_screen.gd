@@ -373,7 +373,7 @@ func _build_ui() -> void:
 	bot_row.add_child(_delete_button)
 
 	_create_button = Button.new()
-	_create_button.text = "CREATE CHARACTER"
+	_create_button.text = "+ NEW CHARACTER"
 	EtheriaAuthTheme.style_secondary_button(_create_button)
 	_create_button.custom_minimum_size = Vector2(195, 48)
 	_create_button.pressed.connect(_on_create_pressed)
@@ -798,10 +798,14 @@ func _select_character(idx: int, silent: bool = false) -> void:
 		if _skill_vbox != null:
 			for child in _skill_vbox.get_children():
 				child.queue_free()
+		_enter_button.visible = false
 		_enter_button.disabled = true
+		_try_class_button.visible = false
 		_try_class_button.disabled = true
+		_delete_button.visible = false
 		_delete_button.disabled = true
 		var can_create_empty := _selected_slot >= 1 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
+		_create_button.visible = can_create_empty
 		_create_button.disabled = not can_create_empty
 		return
 
@@ -859,10 +863,14 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	if not silent and _audio != null:
 		_audio.play_class_sfx(class_id)
 	_populate_skill_showcase(class_id)
+	_enter_button.visible = true
 	_enter_button.disabled = false
+	_try_class_button.visible = true
 	_try_class_button.disabled = false
+	_delete_button.visible = true
 	_delete_button.disabled = false
-	# Occupied slot selected -> CREATE CHARACTER MUST be disabled!
+	# Occupied slot selected -> + NEW CHARACTER must be hidden completely!
+	_create_button.visible = false
 	_create_button.disabled = true
 
 
@@ -1087,14 +1095,20 @@ func _play_sfx(sfx_id: String) -> void:
 
 func _set_busy(busy: bool) -> void:
 	_busy = busy
+	var has_occ := _selected_index >= 0 and _selected_index < _characters.size()
 	if _enter_button != null:
-		_enter_button.disabled = busy or _selected_index < 0
+		_enter_button.visible = has_occ
+		_enter_button.disabled = busy or not has_occ
 	if _try_class_button != null:
-		_try_class_button.disabled = busy or _selected_index < 0
+		_try_class_button.visible = has_occ
+		_try_class_button.disabled = busy or not has_occ
 	if _delete_button != null:
-		_delete_button.disabled = busy or _selected_index < 0
+		_delete_button.visible = has_occ
+		_delete_button.disabled = busy or not has_occ
 	if _create_button != null:
-		_create_button.disabled = busy or _selected_slot <= 0 or _slot_map.has(_selected_slot) or _characters.size() >= _max_slots
+		var can_create := _selected_slot > 0 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
+		_create_button.visible = can_create
+		_create_button.disabled = busy or not can_create
 
 
 func _fade_in() -> void:
