@@ -1274,6 +1274,31 @@ func clear_monster_target() -> void:
 		_monster_target_box.visible = false
 
 
+const BOSS_BAR_FRAME_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/boss_bar_frame.png"
+
+func _boss_target_style() -> StyleBox:
+	if ResourceLoader.exists(BOSS_BAR_FRAME_TEX):
+		var tex := load(BOSS_BAR_FRAME_TEX) as Texture2D
+		if tex != null:
+			var st := StyleBoxTexture.new()
+			st.texture = tex
+			st.texture_margin_left = 24
+			st.texture_margin_top = 16
+			st.texture_margin_right = 24
+			st.texture_margin_bottom = 16
+			st.content_margin_left = 18
+			st.content_margin_top = 10
+			st.content_margin_right = 18
+			st.content_margin_bottom = 10
+			return st
+	var fb := StyleBoxFlat.new()
+	fb.bg_color = Color(0.14, 0.05, 0.07, 0.94)
+	fb.border_color = Color(0.95, 0.30, 0.22, 0.95)
+	fb.set_border_width_all(2)
+	fb.set_corner_radius_all(8)
+	return fb
+
+
 func _refresh_monster_target_ui() -> void:
 	if _monster_target_box == null:
 		return
@@ -1285,7 +1310,46 @@ func _refresh_monster_target_ui() -> void:
 	var tname: String = str(_active_monster_target.get("target_name")) if _active_monster_target.get("target_name") != null else String(_active_monster_target.name)
 	var lv: int = int(_active_monster_target.get("monster_level")) if _active_monster_target.get("monster_level") != null else 1
 	var cls: String = str(_active_monster_target.get("classification")) if _active_monster_target.get("classification") != null else "normal"
-	_target_title_lbl.text = "Lv.%d %s • %s" % [lv, tname, cls.to_upper()]
+
+	var badge := ""
+	var title_col := EtheriaAuthTheme.COL_GOLD_BRIGHT
+	if cls == "boss":
+		badge = "[BOSS] "
+		title_col = Color(1.0, 0.36, 0.24)
+		_monster_target_box.offset_left = -245
+		_monster_target_box.offset_right = 245
+		_monster_target_box.offset_bottom = 114
+		_monster_target_box.add_theme_stylebox_override("panel", _boss_target_style())
+	elif cls == "mini_boss":
+		badge = "[MINI-BOSS] "
+		title_col = Color(1.0, 0.58, 0.20)
+		_monster_target_box.offset_left = -230
+		_monster_target_box.offset_right = 230
+		_monster_target_box.offset_bottom = 110
+		_monster_target_box.add_theme_stylebox_override("panel", _boss_target_style())
+	elif cls == "elite":
+		badge = "[ELITE] "
+		title_col = Color(1.0, 0.84, 0.30)
+		_monster_target_box.offset_left = -195
+		_monster_target_box.offset_right = 195
+		_monster_target_box.offset_bottom = 104
+		_monster_target_box.add_theme_stylebox_override("panel", _panel_style())
+	elif cls == "rare":
+		badge = "[RARE] "
+		title_col = Color(0.45, 0.88, 1.0)
+		_monster_target_box.offset_left = -190
+		_monster_target_box.offset_right = 190
+		_monster_target_box.offset_bottom = 104
+		_monster_target_box.add_theme_stylebox_override("panel", _panel_style())
+	else:
+		badge = "[STRONG] " if cls == "strong" else ""
+		_monster_target_box.offset_left = -180
+		_monster_target_box.offset_right = 180
+		_monster_target_box.offset_bottom = 104
+		_monster_target_box.add_theme_stylebox_override("panel", _panel_style())
+
+	_target_title_lbl.add_theme_color_override("font_color", title_col)
+	_target_title_lbl.text = "%sLv.%d %s" % [badge, lv, tname]
 	var chp: int = int(_active_monster_target.get("current_hp")) if _active_monster_target.get("current_hp") != null else 100
 	var mhp: int = maxi(int(_active_monster_target.get("max_hp")), 1) if _active_monster_target.get("max_hp") != null else 100
 	_target_hp_bar.max_value = mhp
@@ -1301,7 +1365,7 @@ func _refresh_monster_target_ui() -> void:
 		_target_mp_lbl.text = "MP: %d / %d" % [cmp, mmp]
 	var st: String = str(_active_monster_target.get("ai_state")) if _active_monster_target.get("ai_state") != null else "ACTIVE"
 	var buff: String = str(_active_monster_target.get("_active_buff")) if _active_monster_target.get("_active_buff") != null else ""
-	_target_status_lbl.text = "State: %s%s" % [st, (" • Buff: " + buff) if not buff.is_empty() else ""]
+	_target_status_lbl.text = "State: %s%s" % [st, (" • Active Buff: " + buff) if not buff.is_empty() else ""]
 
 
 func get_dialogue_modal() -> NpcDialogueModal:

@@ -28,14 +28,14 @@ const MONSTER_SCENES := {
 
 const ANIM_MAP := {
 	"slime": {"idle": "Armature|Slime_Idle", "move": "Armature|Slime_Walk", "attack": "Armature|Slime_Attack", "death": "Armature|Slime_Death"},
-	"skeleton": {"idle": "SkeletonArmature|Skeleton_Idle", "move": "SkeletonArmature|Skeleton_Running", "attack": "SkeletonArmature|Skeleton_Attack", "death": "SkeletonArmature|Skeleton_Death"},
-	"bat": {"idle": "BatArmature|Bat_Flying", "move": "BatArmature|Bat_Flying", "attack": "BatArmature|Bat_Attack", "hit": "BatArmature|Bat_Hit", "death": "BatArmature|Bat_Death"},
+	"skeleton": {"idle": "SkeletonArmature|Skeleton_Idle", "move": "SkeletonArmature|Skeleton_Running", "attack": "SkeletonArmature|Skeleton_Attack", "spawn": "SkeletonArmature|Skeleton_Spawn", "death": "SkeletonArmature|Skeleton_Death"},
+	"bat": {"idle": "BatArmature|Bat_Flying", "move": "BatArmature|Bat_Flying", "attack": "BatArmature|Bat_Attack", "attack2": "BatArmature|Bat_Attack2", "hit": "BatArmature|Bat_Hit", "death": "BatArmature|Bat_Death"},
 	"dragon": {"idle": "DragonArmature|Dragon_Flying", "move": "DragonArmature|Dragon_Flying", "attack": "DragonArmature|Dragon_Attack", "attack2": "DragonArmature|Dragon_Attack2", "hit": "DragonArmature|Dragon_Hit", "death": "DragonArmature|Dragon_Death"},
-	"rat": {"idle": "Armature|Rat_Idle", "move": "Armature|Rat_Walk", "attack": "Armature|Rat_Attack", "death": "Armature|Rat_Death"},
-	"frog": {"idle": "Armature|Frog_Idle", "move": "Armature|Frog_Jump", "attack": "Armature|Frog_Attack", "death": "Armature|Frog_Death"},
-	"snake": {"idle": "SnakeArmature|Snake_Idle", "move": "SnakeArmature|Snake_Walk", "attack": "SnakeArmature|Snake_Attack"},
-	"snake_angry": {"idle": "SnakeArmature|Snake_Idle", "move": "SnakeArmature|Snake_Walk", "attack": "SnakeArmature|Snake_Attack"},
-	"spider": {"idle": "HumanArmature|Spider_Idle", "move": "HumanArmature|Spider_Walk", "attack": "HumanArmature|Spider_Attack", "death": "HumanArmature|Spider_Death"},
+	"rat": {"idle": "Armature|Rat_Idle", "move": "Armature|Rat_Walk", "run": "Armature|Rat_Run", "jump": "Armature|Rat_Jump", "attack": "Armature|Rat_Attack", "death": "Armature|Rat_Death"},
+	"frog": {"idle": "Armature|Frog_Idle", "move": "Armature|Frog_Jump", "jump": "Armature|Frog_Jump", "attack": "Armature|Frog_Attack", "death": "Armature|Frog_Death"},
+	"snake": {"idle": "SnakeArmature|Snake_Idle", "move": "SnakeArmature|Snake_Walk", "jump": "SnakeArmature|Snake_Jump", "attack": "SnakeArmature|Snake_Attack"},
+	"snake_angry": {"idle": "SnakeArmature|Snake_Idle", "move": "SnakeArmature|Snake_Walk", "jump": "SnakeArmature|Snake_Jump", "attack": "SnakeArmature|Snake_Attack"},
+	"spider": {"idle": "HumanArmature|Spider_Idle", "move": "HumanArmature|Spider_Walk", "jump": "HumanArmature|Spider_Jump", "attack": "HumanArmature|Spider_Attack", "death": "HumanArmature|Spider_Death"},
 	"wasp": {"idle": "Armature|Wasp_Flying", "move": "Armature|Wasp_Flying", "attack": "Armature|Wasp_Attack", "death": "Armature|Wasp_Death"},
 }
 
@@ -171,13 +171,16 @@ func _build_collision_and_visuals() -> void:
 					_model.position.y = 0.65
 				add_child(_model)
 				_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-				if is_elite or is_boss:
-					_apply_tint(Color(1.0, 0.25, 0.15) if is_boss else Color(1.0, 0.72, 0.22))
-				elif _has_custom_tint:
-					_apply_tint(_custom_tint, 0.12)
+				var enhance_tint := _custom_tint if _has_custom_tint else (Color(1.0, 0.25, 0.15) if is_boss else (Color(1.0, 0.72, 0.22) if is_elite else Color.WHITE))
+				MonsterVisualOverhaul.enhance_monster_model(_model, monster_type, classification, enhance_tint)
+				if ANIM_MAP.get(monster_type, {}).has("spawn"):
+					_play_anim("spawn", false)
+					get_tree().create_timer(0.85).timeout.connect(func() -> void:
+						if _alive and is_instance_valid(self) and ai_state == "IDLE":
+							_play_anim("idle", true)
+					)
 				else:
-					_apply_tint(Color(0.92, 0.95, 1.0), 0.0)
-				_play_anim("idle", true)
+					_play_anim("idle", true)
 
 	var bar_y := 4.4 if is_boss else (2.7 if monster_type == "bat" else 2.2)
 	_name_label = Label3D.new()
@@ -398,10 +401,18 @@ func _perform_attack() -> void:
 
 	_play_anim("attack", false)
 	_play_monster_sfx("attack", false)
-	if _player_ref != null and is_instance_valid(_player_ref):
-		var d := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
-		if d <= attack_range + 0.6 and _has_line_of_sight(_player_ref):
-			dealt_damage.emit(attack_damage, target_name)
+	get_tree().create_timer(0.22).timeout.connect(func() -> void:
+		if not _alive or not is_instance_valid(self):
+			return
+		var forward := Vector3(sin(rotation.y), 0.0, cos(rotation.y)).normalized()
+		if get_parent() is Node3D:
+			var vfx_col := _custom_tint if _has_custom_tint else Color(1.0, 0.52, 0.22)
+			MonsterVfxLibrary.play_attack_vfx(get_parent() as Node3D, monster_type, global_position, forward, vfx_col, attack_range, false)
+		if _player_ref != null and is_instance_valid(_player_ref):
+			var d := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
+			if d <= attack_range + 0.6 and _has_line_of_sight(_player_ref):
+				dealt_damage.emit(attack_damage, target_name)
+	)
 
 
 func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg: int, col: Color, warn_text: String = "⚠ BOSS ATTACK!") -> void:
@@ -457,6 +468,11 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
 		_play_monster_sfx("damage", false)
 		if ANIM_MAP.get(monster_type, {}).has("hit"):
 			_play_anim("hit", false)
+		elif _model != null:
+			var base_scl := Vector3.ONE * (2.35 if is_boss else (1.28 if is_elite else 1.0))
+			var tw := _model.create_tween()
+			tw.tween_property(_model, "scale", Vector3(base_scl.x * 1.14, base_scl.y * 0.84, base_scl.z * 1.14), 0.06)
+			tw.tween_property(_model, "scale", base_scl, 0.12)
 
 
 func _die() -> void:
@@ -524,45 +540,49 @@ func _execute_monster_skill(sk: Dictionary, dir: Vector3, dist: float) -> void:
 	_update_3d_bars()
 	mp_changed.emit(current_mp, max_mp)
 	skill_used.emit(sname, self)
-	_play_anim(str(sk.get("anim", "attack")), false)
+	var anim_key := str(sk.get("anim", "attack"))
+	if kind in ["aoe", "ranged"] and anim_key == "attack" and ANIM_MAP.get(monster_type, {}).has("attack2"):
+		anim_key = "attack2"
+	_play_anim(anim_key, false)
 	_play_monster_sfx("skill", false)
 
 	var dmg := int(round(float(attack_damage) * float(sk.get("dmg_mult", 1.3))))
-	match kind:
-		"buff":
-			_active_buff = str(sk.get("buff_name", sname))
-			_buff_timer = float(sk.get("buff_dur", 5.0))
-			buff_changed.emit(_active_buff)
-			if get_parent() is Node3D:
-				CombatVfxDirector._spawn_rune_circle(get_parent() as Node3D, global_position, col, Color.WHITE, 1.8, 0.9, 0.0)
-		"heal":
-			var heal_amt := maxi(int(round(float(max_hp) * float(sk.get("heal_pct", 0.14)))), 8)
-			current_hp = mini(current_hp + heal_amt, max_hp)
-			_update_3d_bars()
-			hp_changed.emit(current_hp, max_hp)
-			if _player_ref != null and dist <= float(sk.get("range", 3.5)) + 0.5 and _has_line_of_sight(_player_ref):
-				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
-		"dash":
-			velocity = dir * (move_speed * 2.4)
-			if get_parent() is Node3D:
-				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, col, 2.2, 0.4, 0.0)
-			if _player_ref != null and dist <= float(sk.get("range", 4.5)) + 0.6 and _has_line_of_sight(_player_ref):
-				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
-		"ranged":
-			if get_parent() is Node3D:
-				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position + dir * minf(dist, 3.0), col, 1.6, 0.4, 0.0)
-			if _player_ref != null and dist <= float(sk.get("range", 6.0)) + 0.5 and _has_line_of_sight(_player_ref):
-				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
-		"aoe":
-			if get_parent() is Node3D:
-				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, col, float(sk.get("range", 3.5)), 0.45, 0.0)
-			if _player_ref != null and dist <= float(sk.get("range", 3.5)) + 0.5 and _has_line_of_sight(_player_ref):
-				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
-		_:
-			if get_parent() is Node3D:
-				CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position + dir * 1.2, col, 1.8, 0.35, 0.0)
-			if _player_ref != null and dist <= float(sk.get("range", 2.5)) + 0.5 and _has_line_of_sight(_player_ref):
-				dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+	if kind == "buff":
+		_active_buff = str(sk.get("buff_name", sname))
+		_buff_timer = float(sk.get("buff_dur", 5.0))
+		buff_changed.emit(_active_buff)
+		if get_parent() is Node3D:
+			CombatVfxDirector._spawn_rune_circle(get_parent() as Node3D, global_position, col, Color.WHITE, 1.8, 0.9, 0.0)
+		return
+
+	get_tree().create_timer(0.22).timeout.connect(func() -> void:
+		if not _alive or not is_instance_valid(self):
+			return
+		var srange := float(sk.get("range", 3.5))
+		if get_parent() is Node3D:
+			MonsterVfxLibrary.play_attack_vfx(get_parent() as Node3D, monster_type, global_position, dir, col, srange, true)
+		match kind:
+			"heal":
+				var heal_amt := maxi(int(round(float(max_hp) * float(sk.get("heal_pct", 0.14)))), 8)
+				current_hp = mini(current_hp + heal_amt, max_hp)
+				_update_3d_bars()
+				hp_changed.emit(current_hp, max_hp)
+				if _player_ref != null and is_instance_valid(_player_ref) and dist <= srange + 0.5 and _has_line_of_sight(_player_ref):
+					dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+			"dash":
+				velocity = dir * (move_speed * 2.4)
+				if _player_ref != null and is_instance_valid(_player_ref) and dist <= float(sk.get("range", 4.5)) + 0.6 and _has_line_of_sight(_player_ref):
+					dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+			"ranged":
+				if _player_ref != null and is_instance_valid(_player_ref) and dist <= float(sk.get("range", 6.0)) + 0.5 and _has_line_of_sight(_player_ref):
+					dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+			"aoe":
+				if _player_ref != null and is_instance_valid(_player_ref) and dist <= srange + 0.5 and _has_line_of_sight(_player_ref):
+					dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+			_:
+				if _player_ref != null and is_instance_valid(_player_ref) and dist <= float(sk.get("range", 2.5)) + 0.5 and _has_line_of_sight(_player_ref):
+					dealt_damage.emit(dmg, "%s (%s)" % [target_name, sname])
+	)
 
 
 func _update_3d_bars() -> void:
@@ -605,6 +625,7 @@ func _play_monster_sfx(event_name: String, is_ambient: bool) -> void:
 	if player_node == null or not is_inside_tree():
 		return
 	player_node.stream = stream
+	player_node.pitch_scale = randf_range(0.92, 1.08)
 	player_node.play()
 
 
