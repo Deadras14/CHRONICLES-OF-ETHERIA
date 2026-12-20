@@ -6,7 +6,6 @@ extends Control
 ## Top 10 Leaderboards (Individual & Guild), Mail Inbox, and Redeem Reward Code.
 
 const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 signal queue_join_requested(mode: String)
 signal queue_leave_requested()

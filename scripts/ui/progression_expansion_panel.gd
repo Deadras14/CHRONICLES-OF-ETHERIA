@@ -6,7 +6,6 @@ extends Control
 ## Daily 28-Day Login Calendar & Weekly, Fair Gameplay Shop (Earned Gold), and Achievements.
 
 const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 signal advance_job_requested()
 signal stat_allocate_requested(stat_key: String)

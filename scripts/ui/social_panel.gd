@@ -4,7 +4,6 @@ extends Control
 ## FIELDWARD-styled MMORPG Social Window with 4 tabs:
 ## Friends, Party, Requests, and Nearby Players.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _social: SocialManager
 var _tab: String = "friends"

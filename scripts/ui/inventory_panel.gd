@@ -3,7 +3,6 @@ extends Control
 
 ## FIELDWARD-styled MMORPG Inventory, Equipment, Stat Summary & Comparison UI.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 signal enhance_requested(slot_idx: int, equip_slot: String)
 

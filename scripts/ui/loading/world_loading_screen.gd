@@ -4,7 +4,6 @@ extends Control
 ## Displays real threaded progress, destination branding, character identity,
 ## implemented gameplay tips, and Retry / Return to Character Select error recovery.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 const GAMEPLAY_TIPS: Array[String] = [
 	"Press H at any time to hide or restore the gameplay HUD.",

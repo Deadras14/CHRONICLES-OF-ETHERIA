@@ -3,7 +3,6 @@ extends Control
 
 ## Blacksmith Doran's Equipment Enhancement & Refinement Interface (+0 to +10).
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _inv: InventoryManager
 var _quest: QuestManager

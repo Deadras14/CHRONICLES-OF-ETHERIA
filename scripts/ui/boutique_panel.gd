@@ -3,7 +3,6 @@ extends Control
 ## THE ETHERIAN BOUTIQUE — Premium Cosmetic-First Shop, Three-Currency Wallet,
 ## Wardrobe Presets, PHP Gem Packages (Sandbox), and Seasonal Reward Pass UI.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _bm: BoutiqueManager
 var _panel: PanelContainer

@@ -3,7 +3,6 @@ extends VBoxContainer
 
 ## Compact FIELDWARD Party Member Frames displayed on the left HUD when in a party.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _social: SocialManager
 

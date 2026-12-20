@@ -16,7 +16,6 @@ static var _overlay_cache: Dictionary = {}
 static var _overlay_shader: Shader
 static var _noise_tex: Texture2D
 static var _armor_up_scene: PackedScene
-static var _particle_shader: Shader
 static var _quad_mesh_cache: Dictionary = {}
 
 

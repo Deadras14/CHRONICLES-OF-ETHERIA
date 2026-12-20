@@ -2,7 +2,6 @@ class_name WorldEventHud
 extends Control
 ## FIELDWARD-styled Public Event Tracker and Open-World Boss HUD.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _evt_box: PanelContainer
 var _evt_title: Label

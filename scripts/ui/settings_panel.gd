@@ -6,7 +6,6 @@ signal settings_applied(cfg: Dictionary)
 signal home_confirmed
 signal logout_confirmed
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 const CFG_PATH := "user://etheria_settings.cfg"
 
 const RESOLUTIONS := [

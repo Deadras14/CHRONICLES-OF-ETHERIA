@@ -5,7 +5,6 @@ extends Control
 
 signal exit_dungeon_requested()
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _title_lbl: Label
 var _obj_lbl: Label

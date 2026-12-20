@@ -5,7 +5,6 @@ extends Control
 
 signal travel_confirmed(dest_map_id: String)
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _list_vbox: VBoxContainer
 var _confirm_box: PanelContainer

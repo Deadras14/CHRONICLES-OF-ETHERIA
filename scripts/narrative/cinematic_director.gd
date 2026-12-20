@@ -5,7 +5,6 @@ extends CanvasLayer
 
 signal cinematic_finished(cinematic_id: String)
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _top_bar: ColorRect
 var _bot_bar: ColorRect

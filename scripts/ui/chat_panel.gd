@@ -7,7 +7,6 @@ extends PanelContainer
 
 const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
 const PANEL_TEX_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/windows_panels/panel_iron_dark.png"
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 const CHANNELS: Array[String] = ["global", "local", "party", "guild", "whisper"]
 const MAX_RENDERED_LINES := 120

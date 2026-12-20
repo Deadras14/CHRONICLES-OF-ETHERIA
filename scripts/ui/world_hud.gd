@@ -11,7 +11,6 @@ const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark F
 const PANEL_IRON_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/windows_panels/panel_iron_dark.png"
 const MINIMAP_FRAME_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/minimap_square_frame.png"
 const MINIMAP_ARROW_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/minimap_player_arrow.png"
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 const CLASS_ICONS := {
 	"warrior": "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/sword.png",

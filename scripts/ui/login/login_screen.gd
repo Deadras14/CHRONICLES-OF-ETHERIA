@@ -1,6 +1,5 @@
 extends CanvasLayer
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 const AuthWorldBackdrop := preload("res://scripts/ui/login/auth_world_backdrop.gd")
 
 signal logged_in(account_id: int, username: String, token: String)

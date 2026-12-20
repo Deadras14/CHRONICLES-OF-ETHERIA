@@ -4,7 +4,6 @@ extends Control
 ## Reusable Credits / About modal preserving creator attribution and
 ## third-party open-source / asset licenses.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 
 static func create_modal(parent: Control) -> EtheriaCreditsModal:

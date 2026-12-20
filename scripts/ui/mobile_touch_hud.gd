@@ -4,7 +4,6 @@ extends Control
 ## Right Action Cluster (Basic Attack, 4 Skill Slots + Page Switch, Dodge, Interact,
 ## Potion, Auto-Attack Toggle), and Top-Center Selected Target Frame.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _player: PlayerController
 var _sc: SkillController

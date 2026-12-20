@@ -9,7 +9,6 @@ signal slot_pressed(skill_id: String)
 signal slot_hovered(skill: SkillData, slot: Control)
 signal slot_unhovered()
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var skill: SkillData
 var slot_key: String = ""

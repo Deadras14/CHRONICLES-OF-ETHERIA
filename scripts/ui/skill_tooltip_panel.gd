@@ -4,7 +4,6 @@ extends PanelContainer
 ## Rich FIELDWARD-styled skill tooltip showing icon, name, type,
 ## cooldown, real damage/heal values (only when > 0), and description.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _icon: TextureRect
 var _name_lbl: Label

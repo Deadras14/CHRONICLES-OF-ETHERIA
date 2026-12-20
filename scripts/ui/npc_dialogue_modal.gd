@@ -5,7 +5,6 @@ extends Control
 signal choice_selected(choice_id: String, option_id: String)
 signal dialogue_closed()
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _speaker_lbl: Label
 var _role_lbl: Label

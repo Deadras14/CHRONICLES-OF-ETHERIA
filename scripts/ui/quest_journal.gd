@@ -4,7 +4,6 @@ extends Control
 ## Tabbed FIELDWARD Quest Journal organized by category (Main Story, Side,
 ## Daily, Repeatable, Dungeon, Boss) with live objective progress and claim flow.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 const CATEGORIES := [
 	{"id": "all", "label": "All"},

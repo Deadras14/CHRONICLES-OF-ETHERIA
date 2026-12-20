@@ -3,7 +3,6 @@ extends Control
 ## FIELDWARD-styled Skill & Ability Window displaying class skill icons,
 ## mana costs, cooldowns, required levels, and actual SkillData effects.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _panel: PanelContainer
 var _skill_ctrl: SkillController

@@ -1,6 +1,5 @@
 extends CanvasLayer
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 const PreviewStageScene := preload("res://scenes/characters/character_preview_stage.tscn")
 
 const SELECTION_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"

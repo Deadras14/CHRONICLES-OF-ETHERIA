@@ -3,7 +3,6 @@ extends Control
 ## Role-gated Developer & Game Master Administrative Panel (F9).
 ## Never opens for normal 'player' accounts; separates GM tools from Developer-only tools.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _adm: AdminToolsManager
 var _inv: InventoryManager

@@ -5,7 +5,6 @@ extends CanvasLayer
 ## the Character Selection Lobby. Uses real Godot 4.8 ResourceLoader threaded
 ## loading, rotating gameplay tips, error/retry recovery, and seamless music handoff.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 const WorldBackdropScript := preload("res://scripts/ui/login/auth_world_backdrop.gd")
 
 const CHAR_SELECT_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"

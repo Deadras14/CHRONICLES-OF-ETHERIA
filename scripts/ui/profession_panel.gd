@@ -4,7 +4,6 @@ extends Control
 ## FIELDWARD-styled Profession Window showing Mining, Herbalism, Blacksmithing,
 ## and Alchemy ranks, XP progress bars, descriptions, and unlocked recipes.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _prof: ProfessionManager
 var _cards_vbox: VBoxContainer

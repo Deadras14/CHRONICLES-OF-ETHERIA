@@ -7,7 +7,6 @@ extends Control
 
 const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
 const MARKER_DIR := "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/"
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 const MARKER_ICONS := {
 	"★": "village.png",

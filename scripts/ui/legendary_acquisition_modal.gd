@@ -3,7 +3,6 @@ extends Control
 
 ## Celebratory modal presentation when a player acquires a Legendary item.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _card: PanelContainer
 var _icon: TextureRect

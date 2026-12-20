@@ -214,7 +214,10 @@ func sort_inventory() -> void:
 		return ia.item_name < ib.item_name
 	)
 	for i in capacity:
-		_slots[i] = non_empty[i] if i < non_empty.size() else null
+		if i < non_empty.size():
+			_slots[i] = non_empty[i]
+		else:
+			_slots[i] = null
 	_persist_to_gateway()
 	inventory_changed.emit()
 

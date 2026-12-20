@@ -4,7 +4,6 @@ extends Control
 ## Unified FIELDWARD-styled Crafting Station UI for Blacksmithing (Blacksmith Doran)
 ## and Alchemy (Alchemist Lyra).
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _prof: ProfessionManager
 var _inv: InventoryManager

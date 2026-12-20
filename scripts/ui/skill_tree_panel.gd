@@ -3,7 +3,6 @@ extends Control
 ## Visual Class Skill Tree UI supporting Basic Job (5), First Job (8), and
 ## Second Job (7) tabs, prerequisite indicators, rank upgrades, reset, and detail panel.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 
 var _stm: SkillTreeManager
 var _sc: SkillController

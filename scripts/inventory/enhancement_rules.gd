@@ -39,7 +39,7 @@ static func compute_enhanced_stats(base_stats: Dictionary, enhancement_level: in
 		elif bonus_pct == 0:
 			out[k] = v
 		else:
-			var scaled := (v * (100 + bonus_pct) + 99) / 100
+			var scaled := int(ceili(float(v * (100 + bonus_pct)) / 100.0))
 			if scaled <= v:
 				scaled = v + 1
 			out[k] = scaled

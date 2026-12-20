@@ -5,7 +5,6 @@ extends Node3D
 ## selected character using PlayerController, wires SkillController + PracticeTargets,
 ## and renders the FIELDWARD-styled Arena HUD.
 
-const EtheriaAuthTheme := preload("res://scripts/ui/login/auth_theme.gd")
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const CHAR_SELECT_SCENE := "res://scenes/characters/character_selection_screen.tscn"
 
