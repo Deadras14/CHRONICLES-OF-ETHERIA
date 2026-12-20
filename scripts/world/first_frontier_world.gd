@@ -173,6 +173,39 @@ func _build_gathering_nodes() -> void:
 		add_child(gn)
 		_gathering_nodes[str(nd["node_id"])] = gn
 
+	# Dungeon Entrance Portal: The Forgotten Catacombs
+	var portal := Interactable.new()
+	portal.interaction_prompt = "Enter The Forgotten Catacombs (Lv. 5)"
+	portal.position = Vector3(-22.0, 0.0, -34.0)
+	var pcol := CollisionShape3D.new()
+	var psph := SphereShape3D.new()
+	psph.radius = 2.0
+	pcol.shape = psph
+	pcol.position = Vector3(0.0, 1.0, 0.0)
+	portal.add_child(pcol)
+
+	var ring := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 1.15
+	tor.outer_radius = 1.45
+	ring.mesh = tor
+	ring.position = Vector3(0.0, 1.4, 0.0)
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.albedo_color = Color(0.55, 0.25, 0.95)
+	ring.material_override = rmat
+	portal.add_child(ring)
+
+	var lbl := Label3D.new()
+	lbl.text = "THE FORGOTTEN CATACOMBS\n[Dungeon • Rec. Lv. 5]"
+	lbl.position = Vector3(0.0, 3.1, 0.0)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 30
+	lbl.outline_size = 7
+	lbl.modulate = Color(0.75, 0.55, 1.0)
+	portal.add_child(lbl)
+	add_child(portal)
+
 
 func get_gathering_node(node_id: String) -> GatheringNode:
 	return _gathering_nodes.get(node_id, null) as GatheringNode

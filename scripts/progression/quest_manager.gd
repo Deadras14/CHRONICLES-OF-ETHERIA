@@ -166,6 +166,22 @@ func claim_quest(quest_id: String) -> bool:
 	return true
 
 
+func grant_rewards(xp_amount: int, gold_amount: int) -> void:
+	var res := LevelProgression.apply_xp(_level, _xp, maxi(xp_amount, 0))
+	_level = int(res["level"])
+	_xp = int(res["xp"])
+	_gold += maxi(gold_amount, 0)
+	var gained := int(res["levels_gained"])
+	if _gateway != null and _gateway.get("selected_character") is Dictionary:
+		var ch: Dictionary = _gateway.get("selected_character")
+		ch["level"] = _level
+		ch["experience"] = _xp
+		ch["gold"] = _gold
+	_emit_progression()
+	if gained > 0:
+		leveled_up.emit(_level, is_max_level())
+
+
 func _are_all_objectives_done(q: QuestData, prog: Dictionary) -> bool:
 	for obj in q.objectives:
 		var oid := str(obj.get("id", ""))

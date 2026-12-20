@@ -15,6 +15,10 @@ var _quest_manager: QuestManager
 var _skill_ctrl: SkillController
 var _inventory_manager: InventoryManager
 var _profession_manager: ProfessionManager
+var _dungeon_mgr: DungeonInstanceManager
+var _active_dungeon: ForgottenCatacombs
+var _active_instance_id: String = ""
+var _saved_world_pos: Vector3 = Vector3(0.0, 0.2, 11.0)
 var _debug_overlay: PlayerDebugOverlay
 var _connect_panel: MultiplayerConnectPanel
 var _spawned_players: Dictionary = {}
@@ -265,6 +269,21 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			_network.gathering_node_synced.connect(_on_network_node_synced)
 	if _skill_ctrl != null:
 		_world_hud.bind_skill_controller(_skill_ctrl)
+	if _dungeon_mgr == null:
+		_dungeon_mgr = DungeonInstanceManager.new()
+		_dungeon_mgr.name = "DungeonInstanceManager"
+		add_child(_dungeon_mgr)
+		_dungeon_mgr.stage_advanced.connect(_on_dungeon_stage_advanced)
+		_dungeon_mgr.boss_hp_updated.connect(func(bname: String, c: int, mx: int) -> void:
+			if _world_hud.get_dungeon_hud() != null:
+				_world_hud.get_dungeon_hud().update_boss_hp(bname, c, mx)
+		)
+		_dungeon_mgr.dungeon_completed.connect(func(_iid: String, rews: Array[String]) -> void:
+			if _world_hud.get_dungeon_hud() != null:
+				_world_hud.get_dungeon_hud().show_completion(rews)
+		)
+		if _world_hud.get_dungeon_hud() != null and not _world_hud.get_dungeon_hud().exit_dungeon_requested.is_connected(exit_dungeon):
+			_world_hud.get_dungeon_hud().exit_dungeon_requested.connect(exit_dungeon)
 	if _player != null and not _player.interaction_triggered.is_connected(_on_player_interacted):
 		_player.interaction_triggered.connect(_on_player_interacted)
 
@@ -276,6 +295,19 @@ func _on_player_interacted(target: Interactable) -> void:
 		_profession_manager.start_gathering((target as GatheringNode).node_id)
 		return
 	var prompt := target.get_interaction_prompt()
+	if prompt == "Enter The Forgotten Catacombs (Lv. 5)":
+		enter_dungeon("forgotten_catacombs")
+		return
+	if prompt == "Exit The Forgotten Catacombs":
+		exit_dungeon()
+		return
+	if prompt == "Activate Catacomb Checkpoint" and _world_hud != null:
+		_quest_manager.quest_feedback.emit("Checkpoint activated in The Forgotten Catacombs.")
+		return
+	if prompt == "Open Ancient Treasure Chest" and _dungeon_mgr != null and not _active_instance_id.is_empty():
+		var cid := int(AuthGateway.selected_character.get("id", 1)) if AuthGateway.selected_character is Dictionary else 1
+		_dungeon_mgr.claim_reward(_active_instance_id, cid, "treasure", _inventory_manager, _quest_manager)
+		return
 	if prompt == "Craft at Blacksmith Forge" and _world_hud != null:
 		_world_hud.open_crafting_station("blacksmith")
 		return
@@ -299,6 +331,8 @@ func _on_player_interacted(target: Interactable) -> void:
 func _on_return_to_character_selection() -> void:
 	if _profession_manager != null:
 		_profession_manager.cancel_gathering("Disconnected / returned to lobby.")
+	if not _active_instance_id.is_empty():
+		exit_dungeon()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _network != null and _online_mode:
 		_network.stop_client("return_to_character_select")
@@ -339,6 +373,83 @@ func _on_network_node_synced(node_id: String, available: bool, locked_by: int) -
 	if _profession_manager != null:
 		var nd := ProfessionCatalog.get_node_def(node_id)
 		_profession_manager.set_node_state(node_id, available, locked_by, float(nd.get("respawn_sec", 15.0)))
+
+
+func enter_dungeon(dungeon_id: String) -> void:
+	if _dungeon_mgr == null or _player == null or _active_dungeon != null:
+		return
+	var cid := int(AuthGateway.selected_character.get("id", 1)) if AuthGateway.selected_character is Dictionary else 1
+	var res := _dungeon_mgr.create_instance(dungeon_id, cid)
+	if not bool(res.get("ok", false)):
+		return
+	_active_instance_id = str(res["instance_id"])
+	_saved_world_pos = _player.global_position
+
+	var world_node := get_node_or_null("World") as Node3D
+	if world_node != null:
+		world_node.visible = false
+		world_node.process_mode = Node.PROCESS_MODE_DISABLED
+
+	_active_dungeon = ForgottenCatacombs.new()
+	_active_dungeon.name = "ActiveDungeon"
+	add_child(_active_dungeon)
+	_active_dungeon.set_player(_player)
+	_active_dungeon.monster_defeated.connect(_on_dungeon_monster_defeated)
+	_active_dungeon.boss_hp_changed.connect(func(bname: String, c: int, mx: int) -> void:
+		if _world_hud != null and _world_hud.get_dungeon_hud() != null:
+			_world_hud.get_dungeon_hud().update_boss_hp(bname, c, mx)
+	)
+	_active_dungeon.trap_damaged_player.connect(_on_dungeon_player_damaged)
+
+	_player.global_position = _active_dungeon.get_spawn_position()
+	if _skill_ctrl != null:
+		_skill_ctrl.set("_world", _active_dungeon)
+	if _quest_manager != null:
+		_quest_manager.record_objective_event("enter_dungeon", dungeon_id, 1)
+	if _world_hud != null and _world_hud.get_dungeon_hud() != null:
+		_world_hud.get_dungeon_hud().update_instance_state(_dungeon_mgr.get_instance(_active_instance_id))
+
+
+func exit_dungeon() -> void:
+	if _active_dungeon == null:
+		return
+	var cid := int(AuthGateway.selected_character.get("id", 1)) if AuthGateway.selected_character is Dictionary else 1
+	if _dungeon_mgr != null:
+		_dungeon_mgr.exit_instance(cid)
+	_active_instance_id = ""
+	_active_dungeon.queue_free()
+	_active_dungeon = null
+
+	var world_node := get_node_or_null("World") as Node3D
+	if world_node != null:
+		world_node.visible = true
+		world_node.process_mode = Node.PROCESS_MODE_INHERIT
+	if _player != null:
+		_player.global_position = _saved_world_pos
+		if _skill_ctrl != null and world_node != null:
+			_skill_ctrl.set("_world", world_node)
+	if _world_hud != null and _world_hud.get_dungeon_hud() != null:
+		_world_hud.get_dungeon_hud().update_instance_state({})
+
+
+func _on_dungeon_monster_defeated(monster: DungeonMonster) -> void:
+	if _dungeon_mgr == null or _active_instance_id.is_empty():
+		return
+	_dungeon_mgr.record_monster_defeated(_active_instance_id, monster, _inventory_manager, _quest_manager)
+	if _world_hud != null and _world_hud.get_dungeon_hud() != null:
+		_world_hud.get_dungeon_hud().update_instance_state(_dungeon_mgr.get_instance(_active_instance_id))
+
+
+func _on_dungeon_stage_advanced(_iid: String, new_stage: int) -> void:
+	if _active_dungeon != null:
+		_active_dungeon.unlock_stage(new_stage)
+
+
+func _on_dungeon_player_damaged(amount: int, _src: String) -> void:
+	if _player == null:
+		return
+	var hp := maxi(_player.get_hit_points() - amount, 1)
+	_player.set_vitals(hp, _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
 
 func get_spawned_player_count() -> int:
 	return _spawned_players.size()

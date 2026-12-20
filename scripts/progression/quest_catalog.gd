@@ -128,6 +128,21 @@ static func _build_catalog() -> void:
 			"xp_reward": 320, "gold_reward": 60, "repeatable": true, "max_repeats": 10, "implemented": true,
 		},
 
+		{
+			"quest_id": "ast_06_forgotten_catacombs",
+			"title": "Into the Forgotten Catacombs",
+			"description": "Enter the Forgotten Catacombs beneath the First Frontier, defeat the Elite Skeleton Warden, and slay Ignis, the Catacomb Wyrm.",
+			"category": "dungeon", "bracket": "1-10", "region_name": "The Forgotten Catacombs",
+			"min_level": 1, "recommended_level": 5, "quest_giver": "Guard Captain Rhea",
+			"prerequisites": [],
+			"objectives": [
+				{"id": "enter_cat", "type": "enter_dungeon", "target": "forgotten_catacombs", "quantity": 1, "label": "Enter The Forgotten Catacombs"},
+				{"id": "kill_elite", "type": "kill_dungeon_elite", "target": "elite_warden", "quantity": 1, "label": "Defeat Elite Skeleton Warden"},
+				{"id": "kill_boss", "type": "kill_dungeon_boss", "target": "ignis_wyrm", "quantity": 1, "label": "Slay Ignis, the Catacomb Wyrm"},
+			],
+			"xp_reward": 500, "gold_reward": 200, "implemented": true,
+		},
+
 		# --- LEVEL 11-100: FUTURE REGION CAMPAIGN DEFINITIONS ---
 		{
 			"quest_id": "ww_01_lost_caravan",

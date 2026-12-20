@@ -48,6 +48,7 @@ var _profession_manager: ProfessionManager
 var _gather_box: PanelContainer
 var _gather_lbl: Label
 var _gather_bar: ProgressBar
+var _dungeon_hud: DungeonHud
 
 
 func _ready() -> void:
@@ -590,6 +591,13 @@ func _build_ui() -> void:
 	_gather_bar.show_percentage = false
 	_gather_bar.custom_minimum_size = Vector2(0, 12)
 	gvbox.add_child(_gather_bar)
+
+	_dungeon_hud = DungeonHud.new()
+	root.add_child(_dungeon_hud)
+
+
+func get_dungeon_hud() -> DungeonHud:
+	return _dungeon_hud
 
 
 func _panel_style() -> StyleBoxFlat:

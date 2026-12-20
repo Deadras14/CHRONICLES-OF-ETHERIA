@@ -1,0 +1,260 @@
+class_name DungeonMonster
+extends CharacterBody3D
+
+## Reusable Quaternius-backed Dungeon Monster & Boss AI for The Forgotten Catacombs.
+## Implements is_alive() and take_damage() so SkillController works seamlessly.
+
+signal hp_changed(current_hp: int, max_hp: int)
+signal died(monster: DungeonMonster)
+signal dealt_damage(amount: int, source_name: String)
+
+const MONSTER_SCENES := {
+	"slime": "res://extracted_assets/FBX/Slime.fbx",
+	"skeleton": "res://extracted_assets/FBX/Skeleton.fbx",
+	"bat": "res://extracted_assets/FBX/Bat.fbx",
+	"dragon": "res://extracted_assets/FBX/Dragon.fbx",
+}
+
+const ANIM_MAP := {
+	"slime": {"idle": "Armature|Slime_Idle", "move": "Armature|Slime_Walk", "attack": "Armature|Slime_Attack", "death": "Armature|Slime_Death"},
+	"skeleton": {"idle": "SkeletonArmature|Skeleton_Idle", "move": "SkeletonArmature|Skeleton_Running", "attack": "SkeletonArmature|Skeleton_Attack", "death": "SkeletonArmature|Skeleton_Death"},
+	"bat": {"idle": "BatArmature|Bat_Flying", "move": "BatArmature|Bat_Flying", "attack": "BatArmature|Bat_Attack", "hit": "BatArmature|Bat_Hit", "death": "BatArmature|Bat_Death"},
+	"dragon": {"idle": "DragonArmature|Dragon_Flying", "move": "DragonArmature|Dragon_Flying", "attack": "DragonArmature|Dragon_Attack", "attack2": "DragonArmature|Dragon_Attack2", "hit": "DragonArmature|Dragon_Hit", "death": "DragonArmature|Dragon_Death"},
+}
+
+@export var monster_type: String = "slime"
+@export var target_name: String = "Dungeon Slime"
+@export var encounter_stage: int = 1
+@export var is_elite: bool = false
+@export var is_boss: bool = false
+@export var max_hp: int = 90
+@export var attack_damage: int = 8
+@export var move_speed: float = 2.6
+@export var aggro_range: float = 11.0
+@export var attack_range: float = 2.2
+@export var attack_cooldown: float = 1.8
+
+var current_hp: int = 90
+var _alive: bool = true
+var _spawn_pos: Vector3 = Vector3.ZERO
+var _model: Node3D
+var _anim: AnimationPlayer
+var _hp_bar_mesh: MeshInstance3D
+var _name_label: Label3D
+var _player_ref: Node3D
+var _atk_timer: float = 0.0
+var _patrol_phase: float = 0.0
+var _boss_pattern_idx: int = 0
+var _telegraph_active: bool = false
+
+
+func configure(cfg: Dictionary) -> void:
+	monster_type = str(cfg.get("type", "slime")).to_lower()
+	target_name = str(cfg.get("name", monster_type.capitalize()))
+	encounter_stage = int(cfg.get("stage", 1))
+	is_elite = bool(cfg.get("elite", false))
+	is_boss = bool(cfg.get("boss", false))
+	max_hp = int(cfg.get("hp", 90))
+	current_hp = max_hp
+	attack_damage = int(cfg.get("atk", 8))
+	move_speed = float(cfg.get("speed", 2.6))
+	aggro_range = float(cfg.get("aggro", 14.0 if is_boss else 10.5))
+	attack_range = float(cfg.get("range", 4.2 if is_boss else 2.2))
+	position = cfg.get("pos", Vector3.ZERO)
+	_spawn_pos = position
+
+
+func _ready() -> void:
+	add_to_group("practice_targets")
+	add_to_group("dungeon_monsters")
+	current_hp = max_hp
+	_patrol_phase = randf() * TAU
+	_build_collision_and_visuals()
+
+
+func set_player_target(p: Node3D) -> void:
+	_player_ref = p
+
+
+func is_alive() -> bool:
+	return _alive
+
+
+func _build_collision_and_visuals() -> void:
+	var col := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 1.4 if is_boss else (0.72 if is_elite else 0.55)
+	cap.height = 3.2 if is_boss else 1.6
+	col.shape = cap
+	col.position = Vector3(0.0, cap.height * 0.5, 0.0)
+	add_child(col)
+
+	var path := str(MONSTER_SCENES.get(monster_type, MONSTER_SCENES["slime"]))
+	if ResourceLoader.exists(path):
+		var sc := load(path) as PackedScene
+		if sc != null:
+			_model = sc.instantiate() as Node3D
+			if _model != null:
+				var scl := 2.35 if is_boss else (1.28 if is_elite else 1.0)
+				_model.scale = Vector3.ONE * scl
+				if monster_type == "bat":
+					_model.position.y = 1.45
+				elif monster_type == "dragon":
+					_model.position.y = 0.65
+				add_child(_model)
+				_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+				if is_elite or is_boss:
+					_apply_tint(Color(1.0, 0.25, 0.15) if is_boss else Color(1.0, 0.72, 0.22))
+				_play_anim("idle", true)
+
+	_name_label = Label3D.new()
+	_name_label.text = target_name
+	_name_label.position = Vector3(0.0, 4.4 if is_boss else (2.7 if monster_type == "bat" else 2.2), 0.0)
+	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_name_label.font_size = 34 if is_boss else 24
+	_name_label.outline_size = 6
+	_name_label.modulate = Color(1.0, 0.35, 0.22) if is_boss else (Color(1.0, 0.82, 0.28) if is_elite else Color(0.92, 0.95, 1.0))
+	add_child(_name_label)
+
+
+func _apply_tint(col: Color) -> void:
+	if _model == null:
+		return
+	for m in _model.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col.lerp(Color.WHITE, 0.45)
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.45
+		mi.material_override = mat
+
+
+func _physics_process(delta: float) -> void:
+	if not _alive:
+		return
+	_atk_timer = maxf(_atk_timer - delta, 0.0)
+
+	if monster_type == "bat" and _model != null:
+		_patrol_phase += delta * 2.5
+		_model.position.y = 1.45 + sin(_patrol_phase) * 0.22
+
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		return
+
+	var to_player := _player_ref.global_position - global_position
+	to_player.y = 0.0
+	var dist := to_player.length()
+
+	if dist <= aggro_range and not _telegraph_active:
+		if dist > 0.1:
+			var dir := to_player / dist
+			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), clampf(delta * 7.0, 0.0, 1.0))
+			if dist > attack_range * 0.88:
+				velocity.x = dir.x * move_speed
+				velocity.z = dir.z * move_speed
+				_play_anim("move", true)
+			else:
+				velocity.x = 0.0
+				velocity.z = 0.0
+				if _atk_timer <= 0.0:
+					_perform_attack()
+		move_and_slide()
+	else:
+		velocity = Vector3.ZERO
+		if not _telegraph_active:
+			_play_anim("idle", true)
+
+
+func _perform_attack() -> void:
+	_atk_timer = attack_cooldown
+	if is_boss:
+		_boss_pattern_idx = (_boss_pattern_idx + 1) % 3
+		if _boss_pattern_idx == 1:
+			# Crimson Breath Cone with telegraph
+			_telegraph_attack("attack2", 0.65, 4.8, int(round(attack_damage * 1.4)), Color(1.0, 0.32, 0.12))
+			return
+		elif _boss_pattern_idx == 2:
+			# Cataclysm Nova AoE with telegraph
+			_telegraph_attack("attack2", 0.80, 5.5, int(round(attack_damage * 1.65)), Color(1.0, 0.68, 0.16))
+			return
+
+	_play_anim("attack", false)
+	if _player_ref != null and is_instance_valid(_player_ref):
+		var d := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
+		if d <= attack_range + 0.6:
+			dealt_damage.emit(attack_damage, target_name)
+
+
+func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg: int, col: Color) -> void:
+	_telegraph_active = true
+	_play_anim("idle", true)
+	if get_parent() is Node3D:
+		CombatVfxDirector._spawn_rune_circle(get_parent() as Node3D, global_position, col, Color.WHITE, hit_radius * 1.4, warn_sec + 0.25, 0.0)
+	get_tree().create_timer(warn_sec).timeout.connect(func() -> void:
+		_telegraph_active = false
+		if not _alive or not is_instance_valid(self):
+			return
+		_play_anim(anim_key, false)
+		if get_parent() is Node3D:
+			CombatVfxDirector._spawn_shockwave_ring(get_parent() as Node3D, global_position, col, hit_radius, 0.45, 0.0)
+		if _player_ref != null and is_instance_valid(_player_ref):
+			var d := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
+			if d <= hit_radius:
+				dealt_damage.emit(dmg, target_name)
+	)
+
+
+func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
+	if not _alive or amount <= 0:
+		return
+	current_hp = maxi(current_hp - amount, 0)
+	hp_changed.emit(current_hp, max_hp)
+	_spawn_damage_popup(amount, hit_color)
+
+	if current_hp <= 0:
+		_die()
+	elif ANIM_MAP.get(monster_type, {}).has("hit"):
+		_play_anim("hit", false)
+
+
+func _die() -> void:
+	_alive = false
+	set_physics_process(false)
+	_play_anim("death", false)
+	died.emit(self)
+	if is_inside_tree():
+		get_tree().create_timer(1.4).timeout.connect(func() -> void:
+			if is_instance_valid(self):
+				queue_free()
+		)
+
+
+func _play_anim(key: String, loop: bool) -> void:
+	if _anim == null:
+		return
+	var aname := str(ANIM_MAP.get(monster_type, {}).get(key, ""))
+	if aname.is_empty() or not _anim.has_animation(aname):
+		return
+	var anim := _anim.get_animation(aname)
+	if anim != null:
+		anim.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	if _anim.current_animation != aname or not loop:
+		_anim.play(aname, 0.12)
+
+
+func _spawn_damage_popup(amount: int, col: Color) -> void:
+	if not is_inside_tree():
+		return
+	var lbl := Label3D.new()
+	lbl.text = "-%d" % amount
+	lbl.position = Vector3(0.0, 3.6 if is_boss else 2.2, 0.0)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 34
+	lbl.outline_size = 6
+	lbl.modulate = col
+	add_child(lbl)
+	var tw := lbl.create_tween().set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y + 0.9, 0.55)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.55)
+	tw.chain().tween_callback(lbl.queue_free)

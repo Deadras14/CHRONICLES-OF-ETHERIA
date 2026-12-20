@@ -11,6 +11,7 @@ import (
 
 	"chronicles-backend/backend/internal/auth"
 	"chronicles-backend/backend/internal/characters"
+	"chronicles-backend/backend/internal/dungeon"
 	"chronicles-backend/backend/internal/inventory"
 	"chronicles-backend/backend/internal/professions"
 	"chronicles-backend/backend/internal/progression"
@@ -48,12 +49,14 @@ func main() {
 	progSvc := progression.NewService(db)
 	invSvc := inventory.NewService(db)
 	profSvc := professions.NewService(db)
+	dungSvc := dungeon.NewService(db)
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
 	charSvc.RegisterRoutes(mux)
 	progSvc.RegisterRoutes(mux)
 	invSvc.RegisterRoutes(mux)
 	profSvc.RegisterRoutes(mux)
+	dungSvc.RegisterRoutes(mux)
 
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))
