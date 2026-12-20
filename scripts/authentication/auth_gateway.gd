@@ -20,6 +20,7 @@ var session_token: String = ""
 var account_id: int = 0
 var username: String = ""
 var _tls_options: TLSOptions
+var _auto_detect: bool = true
 
 
 func _ready() -> void:
@@ -38,17 +39,22 @@ func configure_from_environment() -> void:
 	else:
 		_tls_options = null
 	if not cli_url.is_empty():
-		base_url = cli_url
+		base_url = cli_url.trim_suffix("/")
+		_auto_detect = false
 	elif not env_url.is_empty():
-		base_url = env_url
+		base_url = env_url.trim_suffix("/")
+		_auto_detect = false
 	elif dev_cert != null:
 		base_url = DEFAULT_HTTPS_URL
+		_auto_detect = true
 	else:
 		base_url = DEFAULT_HTTP_URL
+		_auto_detect = true
 
 
 func set_base_url(url: String) -> void:
 	base_url = url.strip_edges().trim_suffix("/")
+	_auto_detect = false
 
 
 func get_base_url() -> String:
@@ -67,7 +73,7 @@ func clear_session() -> void:
 
 func check_health() -> void:
 	var http := _create_http_request(2.5)
-	http.request_completed.connect(_on_health_completed.bind(http))
+	http.request_completed.connect(_on_health_completed.bind(http, true))
 	var err := http.request(base_url + "/healthz")
 	if err != OK:
 		http.queue_free()
@@ -75,13 +81,17 @@ func check_health() -> void:
 
 
 func register_account(new_username: String, email: String, password: String) -> Error:
+	return _send_register(new_username, email, password, true)
+
+
+func _send_register(new_username: String, email: String, password: String, allow_fallback: bool) -> Error:
 	var payload := JSON.stringify({
 		"username": new_username.strip_edges(),
 		"email": email.strip_edges(),
 		"password": password,
 	})
 	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
-	http.request_completed.connect(_on_register_completed.bind(http))
+	http.request_completed.connect(_on_register_completed.bind(http, new_username, email, password, allow_fallback))
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	var err := http.request(base_url + "/api/auth/register", headers, HTTPClient.METHOD_POST, payload)
 	if err != OK:
@@ -91,12 +101,16 @@ func register_account(new_username: String, email: String, password: String) -> 
 
 
 func login(identity: String, password: String) -> Error:
+	return _send_login(identity, password, true)
+
+
+func _send_login(identity: String, password: String, allow_fallback: bool) -> Error:
 	var payload := JSON.stringify({
 		"identity": identity.strip_edges(),
 		"password": password,
 	})
 	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
-	http.request_completed.connect(_on_login_completed.bind(http))
+	http.request_completed.connect(_on_login_completed.bind(http, identity, password, allow_fallback))
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	var err := http.request(base_url + "/api/auth/login", headers, HTTPClient.METHOD_POST, payload)
 	if err != OK:
@@ -163,16 +177,28 @@ func _parse_json_dict(body: PackedByteArray) -> Dictionary:
 	return {}
 
 
-func _on_health_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray, http: HTTPRequest) -> void:
+func _on_health_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray, http: HTTPRequest, allow_fallback: bool) -> void:
 	http.queue_free()
 	var ok := result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 400
+	if not ok and allow_fallback and _auto_detect and base_url == DEFAULT_HTTPS_URL:
+		base_url = DEFAULT_HTTP_URL
+		var fallback_http := _create_http_request(2.5)
+		fallback_http.request_completed.connect(_on_health_completed.bind(fallback_http, false))
+		var err := fallback_http.request(base_url + "/healthz")
+		if err == OK:
+			return
+		fallback_http.queue_free()
 	var detail := "HTTPS" if base_url.begins_with("https://") else "Local"
 	health_checked.emit(ok, detail if ok else "offline")
 
 
-func _on_register_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+func _on_register_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest, new_username: String, email: String, password: String, allow_fallback: bool) -> void:
 	http.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS:
+		if allow_fallback and _auto_detect and base_url == DEFAULT_HTTPS_URL:
+			base_url = DEFAULT_HTTP_URL
+			_send_register(new_username, email, password, false)
+			return
 		register_completed.emit(false, {}, "Could not reach the authentication server. Please ensure the server is running.")
 		return
 	var data := _parse_json_dict(body)
@@ -183,9 +209,13 @@ func _on_register_completed(result: int, response_code: int, _headers: PackedStr
 	register_completed.emit(false, data, err_msg)
 
 
-func _on_login_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+func _on_login_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest, identity: String, password: String, allow_fallback: bool) -> void:
 	http.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS:
+		if allow_fallback and _auto_detect and base_url == DEFAULT_HTTPS_URL:
+			base_url = DEFAULT_HTTP_URL
+			_send_login(identity, password, false)
+			return
 		login_completed.emit(false, {}, "Could not reach the authentication server. Please ensure the server is running.")
 		return
 	var data := _parse_json_dict(body)
