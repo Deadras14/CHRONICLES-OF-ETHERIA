@@ -1,0 +1,112 @@
+class_name SkillTreeManager
+extends Node
+## Manages character skill points, prerequisite validation, rank allocations,
+## Second Job level-40 gating, passive stat bonuses, and multi-page hotbar slots.
+
+signal skill_tree_updated()
+signal skill_tree_feedback(message: String, is_error: bool)
+
+var _class_id: String = "warrior"
+var _level: int = 1
+var _unspent_points: int = 1
+var _allocations: Dictionary = {} # skill_id -> int rank
+var _hotbar_pages: Array[Array] = [[], []] # 2 pages of 4-5 skill_ids
+
+
+func setup(class_id: String, level: int) -> void:
+	_class_id = class_id.to_lower()
+	_level = maxi(level, 1)
+	_unspent_points = maxi(_level, 1)
+	_allocations.clear()
+	# Seed default starter basic skill at rank 1 without spending extra
+	var tree := SkillTreeCatalog.get_tree_for_class(_class_id)
+	var page0: Array[String] = []
+	var page1: Array[String] = []
+	for s in tree:
+		if not s.is_passive:
+			if page0.size() < 4:
+				page0.append(s.skill_id)
+			elif page1.size() < 4:
+				page1.append(s.skill_id)
+	_hotbar_pages = [page0, page1]
+	skill_tree_updated.emit()
+
+
+func set_level(lv: int) -> void:
+	var old_lv := _level
+	_level = maxi(lv, 1)
+	if _level > old_lv:
+		_unspent_points += (_level - old_lv)
+		skill_tree_updated.emit()
+
+
+func can_upgrade(skill: SkillData) -> Dictionary:
+	if skill == null:
+		return {"ok": false, "reason": "Invalid skill"}
+	if skill.job_tier == "second" and _level < 40:
+		return {"ok": false, "reason": "Requires Level 40 (Second Job)"}
+	if _unspent_points < 1:
+		return {"ok": false, "reason": "No Skill Points"}
+	var cur := get_rank(skill.skill_id)
+	if cur >= skill.max_rank:
+		return {"ok": false, "reason": "Max Rank"}
+	if not skill.prereq_skill_id.is_empty() and get_rank(skill.prereq_skill_id) <= 0:
+		return {"ok": false, "reason": "Prerequisite Required"}
+	return {"ok": true}
+
+
+func upgrade_skill(skill_id: String) -> Dictionary:
+	var target: SkillData = null
+	for s in SkillTreeCatalog.get_tree_for_class(_class_id):
+		if s.skill_id == skill_id:
+			target = s
+			break
+	var chk := can_upgrade(target)
+	if not bool(chk.get("ok", false)):
+		skill_tree_feedback.emit(str(chk.get("reason", "Cannot upgrade")), true)
+		return chk
+	_unspent_points -= 1
+	_allocations[skill_id] = get_rank(skill_id) + 1
+	skill_tree_updated.emit()
+	skill_tree_feedback.emit("Upgraded %s to Rank %d!" % [target.skill_name, _allocations[skill_id]], false)
+	return {"ok": true, "rank": _allocations[skill_id], "unspent_points": _unspent_points}
+
+
+func reset_skills() -> void:
+	var spent := 0
+	for r in _allocations.values():
+		spent += int(r)
+	_allocations.clear()
+	_unspent_points += spent
+	skill_tree_updated.emit()
+	skill_tree_feedback.emit("Skill allocations reset (%d points available)." % _unspent_points, false)
+
+
+func get_rank(skill_id: String) -> int:
+	return int(_allocations.get(skill_id, 0))
+
+
+func get_unspent_points() -> int:
+	return _unspent_points
+
+
+func get_level() -> int:
+	return _level
+
+
+func get_class_id() -> String:
+	return _class_id
+
+
+func get_passive_stat_bonuses() -> Dictionary:
+	var bonuses: Dictionary = {}
+	for s in SkillTreeCatalog.get_tree_for_class(_class_id):
+		if s.is_passive:
+			var r := get_rank(s.skill_id)
+			if r > 0 and not s.passive_stat.is_empty():
+				bonuses[s.passive_stat] = int(bonuses.get(s.passive_stat, 0)) + r * s.passive_bonus_per_rank
+	return bonuses
+
+
+func get_hotbar_page(page_idx: int) -> Array:
+	return _hotbar_pages[clampi(page_idx, 0, _hotbar_pages.size() - 1)]

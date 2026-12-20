@@ -24,6 +24,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/progression/survival", s.survivalHandler)
 	mux.HandleFunc("/api/progression/narrative", s.narrativeHandler)
 	mux.HandleFunc("/api/progression/world_event", s.worldEventHandler)
+	mux.HandleFunc("/api/progression/skill_tree", s.skillTreeHandler)
 }
 
 func (s *Service) routeHandler(w http.ResponseWriter, r *http.Request) {

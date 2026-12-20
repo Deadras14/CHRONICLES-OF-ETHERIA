@@ -31,6 +31,7 @@ var _cinematic_director: CinematicDirector
 var _played_ch1_intro: bool = false
 var _public_event_mgr: PublicEventManager
 var _boutique_mgr: BoutiqueManager
+var _skill_tree_mgr: SkillTreeManager
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -319,6 +320,16 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			_network.gathering_node_synced.connect(_on_network_node_synced)
 	if _skill_ctrl != null:
 		_world_hud.bind_skill_controller(_skill_ctrl)
+	if _skill_tree_mgr == null:
+		_skill_tree_mgr = SkillTreeManager.new()
+		_skill_tree_mgr.name = "SkillTreeManager"
+		add_child(_skill_tree_mgr)
+		var cid := str(char_data.get("class_id", "warrior"))
+		var lv := int(char_data.get("level", _quest_manager.get_level() if _quest_manager != null else 1))
+		_skill_tree_mgr.setup(cid, lv)
+	_world_hud.bind_skill_tree_manager(_skill_tree_mgr, str(char_data.get("class_id", "warrior")))
+	if _world_hud.get_mobile_hud() != null:
+		_world_hud.get_mobile_hud().bind_context(_player, _skill_ctrl, _skill_tree_mgr)
 	if _social_manager == null:
 		_social_manager = SocialManager.new()
 		_social_manager.name = "SocialManager"

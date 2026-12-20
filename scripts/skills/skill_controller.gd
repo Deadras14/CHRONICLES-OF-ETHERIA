@@ -15,6 +15,7 @@ var _player: PlayerController
 var _world: Node3D
 var _class_id: String = "warrior"
 var _skills: Array[SkillData] = []
+var _tree_skills: Array[SkillData] = []
 var _cooldowns: Dictionary = {}
 var _totals: Dictionary = {}
 var _hp: int = 100
@@ -34,11 +35,16 @@ func setup(player: PlayerController, world: Node3D, class_id: String) -> Array[S
 	_world = world
 	_class_id = class_id.to_lower()
 	_skills = ClassSkillRegistry.get_skills_for_class(_class_id)
+	_tree_skills = SkillTreeCatalog.get_tree_for_class(_class_id)
 	_cooldowns.clear()
 	_totals.clear()
 	for s in _skills:
 		_cooldowns[s.skill_id] = 0.0
 		_totals[s.skill_id] = s.cooldown
+	for ts in _tree_skills:
+		if not _cooldowns.has(ts.skill_id):
+			_cooldowns[ts.skill_id] = 0.0
+			_totals[ts.skill_id] = ts.cooldown
 	# Start at 75/100 HP in practice arena so Cleric Heal immediately shows a real visible HP increase
 	_max_hp = 100
 	_hp = 75 if _class_id == "cleric" else 100
@@ -78,6 +84,9 @@ func activate_slot(slot_index: int) -> bool:
 func activate_skill(skill_id: String) -> bool:
 	var skill := _find_skill(skill_id)
 	if skill == null or _player == null or _world == null:
+		return false
+	if skill.is_passive:
+		skill_executed.emit(skill, "%s is a passive skill." % skill.skill_name)
 		return false
 	if _player.is_dead():
 		skill_executed.emit(skill, "Cannot act while dead.")
@@ -477,4 +486,7 @@ func _find_skill(skill_id: String) -> SkillData:
 	for s in _skills:
 		if s.skill_id == skill_id:
 			return s
+	for ts in _tree_skills:
+		if ts.skill_id == skill_id:
+			return ts
 	return null

@@ -49,6 +49,9 @@ var _death_modal: DeathRespawnModal
 var _dialogue_modal: NpcDialogueModal
 var _world_map_panel: WorldMapPanel
 var _skill_book_panel: SkillBookPanel
+var _skill_tree_panel: SkillTreePanel
+var _skill_tree_manager: SkillTreeManager
+var _mobile_hud: MobileTouchHud
 var _settings_panel: SettingsPanel
 var _event_hud: WorldEventHud
 var _boutique_panel: BoutiquePanel
@@ -152,6 +155,8 @@ func bind_skill_controller(sc: SkillController) -> void:
 		return
 	if _skill_book_panel != null:
 		_skill_book_panel.bind_controller(_skill_ctrl, _quest_manager.get_level() if _quest_manager != null else 1)
+	if _skill_tree_panel != null and _skill_tree_manager != null:
+		_skill_tree_panel.bind_managers(_skill_tree_manager, _skill_ctrl, _skill_tree_manager.get_class_id())
 	if _hotbar_hbox == null:
 		return
 	for c in _hotbar_hbox.get_children():
@@ -253,6 +258,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif kc == KEY_O:
 			toggle_social()
+			get_viewport().set_input_as_handled()
+		elif kc == KEY_T:
+			toggle_skill_tree()
 			get_viewport().set_input_as_handled()
 
 
@@ -752,6 +760,7 @@ func _build_ui() -> void:
 			{"label": "Character Select", "fn": func() -> void: close_nav_menu(); return_to_characters_requested.emit()},
 			{"label": "Inventory & Gear (I)", "fn": func() -> void: close_nav_menu(); toggle_inventory()},
 			{"label": "Enhance Forge (K)", "fn": func() -> void: close_nav_menu(); toggle_enhancement()},
+			{"label": "Skill Tree (T)", "fn": func() -> void: close_nav_menu(); toggle_skill_tree()},
 			{"label": "Skills (V)", "fn": func() -> void: close_nav_menu(); toggle_skill_book()},
 		]},
 		{"hdr": "WORLD", "items": [
@@ -926,6 +935,13 @@ func _build_ui() -> void:
 	_skill_book_panel = SkillBookPanel.new()
 	root.add_child(_skill_book_panel)
 
+	_skill_tree_panel = SkillTreePanel.new()
+	root.add_child(_skill_tree_panel)
+
+	_mobile_hud = MobileTouchHud.new()
+	_mobile_hud.add_to_group("mobile_touch_hud")
+	root.add_child(_mobile_hud)
+
 	_settings_panel = SettingsPanel.new()
 	_settings_panel.settings_applied.connect(apply_hud_preferences)
 	root.add_child(_settings_panel)
@@ -952,6 +968,28 @@ func toggle_boutique() -> void:
 
 func get_boutique_panel() -> BoutiquePanel:
 	return _boutique_panel
+
+
+func bind_skill_tree_manager(stm: SkillTreeManager, class_id: String) -> void:
+	_skill_tree_manager = stm
+	if _skill_tree_panel != null:
+		_skill_tree_panel.bind_managers(stm, _skill_ctrl, class_id)
+
+
+func toggle_skill_tree() -> void:
+	if _skill_tree_panel != null:
+		if _skill_tree_panel.visible:
+			_skill_tree_panel.visible = false
+		else:
+			_skill_tree_panel.open_panel()
+
+
+func get_skill_tree_panel() -> SkillTreePanel:
+	return _skill_tree_panel
+
+
+func get_mobile_hud() -> MobileTouchHud:
+	return _mobile_hud
 
 
 func get_dialogue_modal() -> NpcDialogueModal:

@@ -25,6 +25,12 @@ extends Resource
 @export var sfx_id: String = "click"
 @export var speed: float = 18.0
 @export var radius: float = 2.0
+@export var job_tier: String = "basic" # basic, first, second
+@export var max_rank: int = 5
+@export var prereq_skill_id: String = ""
+@export var is_passive: bool = false
+@export var passive_stat: String = ""
+@export var passive_bonus_per_rank: int = 0
 
 
 static func create_entry(cfg: Dictionary) -> SkillData:
@@ -50,6 +56,12 @@ static func create_entry(cfg: Dictionary) -> SkillData:
 	s.sfx_id = str(cfg.get("sfx_id", "click"))
 	s.speed = float(cfg.get("speed", 18.0))
 	s.radius = float(cfg.get("radius", 2.0))
+	s.job_tier = str(cfg.get("job_tier", "basic"))
+	s.max_rank = int(cfg.get("max_rank", 5))
+	s.prereq_skill_id = str(cfg.get("prereq_skill_id", ""))
+	s.is_passive = bool(cfg.get("is_passive", false))
+	s.passive_stat = str(cfg.get("passive_stat", ""))
+	s.passive_bonus_per_rank = int(cfg.get("passive_bonus_per_rank", 0))
 	return s
 
 
