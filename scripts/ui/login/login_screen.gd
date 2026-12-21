@@ -613,7 +613,7 @@ func _on_gateway_login(success: bool, data: Dictionary, error_message: String) -
 		_transition_to(SERVER_SELECT_SCENE_PATH)
 		return
 	_set_busy(false)
-	if error_message.contains("Could not reach"):
+	if error_message.contains("Could not reach") or error_message.contains("Unable to connect"):
 		EtheriaAuthTheme.set_server_status(_footer, false)
 	_show_error(error_message)
 

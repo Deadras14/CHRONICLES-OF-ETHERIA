@@ -294,7 +294,7 @@ func _on_register_completed(result: int, response_code: int, _headers: PackedStr
 	if response_code >= 200 and response_code < 300 and data.has("account_id"):
 		register_completed.emit(true, data, "")
 		return
-	var err_msg := str(data.get("error", "Registration failed (Code: %d)" % response_code))
+	var err_msg := humanize_auth_error(str(data.get("error", "")), response_code)
 	register_completed.emit(false, data, err_msg)
 
 
@@ -305,7 +305,7 @@ func _on_login_completed(result: int, response_code: int, _headers: PackedString
 			base_url = DEFAULT_HTTP_URL
 			_send_login(identity, password, false)
 			return
-		login_completed.emit(false, {}, "Could not reach the authentication server. Please ensure the server is running.")
+		login_completed.emit(false, {}, humanize_auth_error("Could not reach the authentication server.", 0))
 		return
 	var data := _parse_json_dict(body)
 	if response_code >= 200 and response_code < 300 and data.has("token"):
@@ -314,8 +314,31 @@ func _on_login_completed(result: int, response_code: int, _headers: PackedString
 		username = str(data.get("username", ""))
 		login_completed.emit(true, data, "")
 		return
-	var err_msg := str(data.get("error", "Authentication failed (Code: %d)" % response_code))
+	var err_msg := humanize_auth_error(str(data.get("error", "")), response_code)
 	login_completed.emit(false, data, err_msg)
+
+
+static func humanize_auth_error(raw_msg: String, status_code: int = 0) -> String:
+	var low := raw_msg.to_lower().strip_edges()
+	if low.contains("could not reach") or status_code == 0 and low.is_empty():
+		return "Unable to connect to the authentication server. Please make sure the server is online and try again."
+	if low.contains("invalid credentials") or low.contains("invalid mismatch") or low.contains("bad password") or status_code == 401:
+		return "Incorrect username/email or password. Please double-check your details and try again."
+	if low.contains("mismatch"):
+		return "The passwords you entered do not match. Please re-enter them."
+	if low.contains("rate limit") or low.contains("too many") or status_code == 429:
+		return "Too many login attempts. Please wait a moment and try again."
+	if low.contains("already exists") or low.contains("taken") or status_code == 409:
+		return "That username or email is already registered. Try signing in instead."
+	if low.contains("suspended") or low.contains("banned") or low.contains("inactive") or status_code == 403:
+		return "This account is currently restricted. Please contact support."
+	if low.contains("invalid request") or status_code == 400 and low.is_empty():
+		return "Please check your entered information and try again."
+	if status_code >= 500:
+		return "The authentication server encountered a temporary issue. Please try again shortly."
+	if raw_msg.is_empty():
+		return "Sign-in failed (Error %d). Please try again." % status_code
+	return raw_msg.substr(0, 1).to_upper() + raw_msg.substr(1)
 
 
 func _on_logout_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
