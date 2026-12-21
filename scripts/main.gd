@@ -362,6 +362,7 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.get_mount_panel().set_player(_player)
 	if _inventory_manager != null:
 		_world_hud.bind_inventory_manager(_inventory_manager)
+		_world_hud.bind_marketplace_context(_inventory_manager, _quest_manager, int(char_data.get("id", char_data.get("character_id", 0))))
 		var auth_role := str(char_data.get("account_role", "")).to_lower().strip_edges()
 		if auth_role.is_empty():
 			var gw_ref := get_node_or_null("/root/AuthGateway")

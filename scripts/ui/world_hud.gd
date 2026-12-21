@@ -300,6 +300,11 @@ func bind_inventory_manager(inv: InventoryManager) -> void:
 	_refresh_potion_buttons()
 
 
+func bind_marketplace_context(inv: InventoryManager, qm: QuestManager, character_id: int) -> void:
+	if _marketplace_panel != null:
+		_marketplace_panel.bind_context(inv, qm, character_id)
+
+
 func toggle_enhancement(slot_idx: int = -1) -> void:
 	if _enhancement_panel == null:
 		return

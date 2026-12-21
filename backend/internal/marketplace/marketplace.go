@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"chronicles-backend/backend/internal/auth"
+	"chronicles-backend/backend/internal/inventory"
 )
 
 const (
@@ -19,7 +20,7 @@ const (
 	MaxUnitPrice             int64   = 100_000_000
 	MaxActiveListingsPerChar int     = 20
 	MarketplaceFeeRate       float64 = 0.05 // 5% configurable gold sink
-	MaxInventorySlots        int     = 40
+	MaxInventorySlots        int     = inventory.DefaultInventoryCapacity
 )
 
 // Non-tradeable prefixes/items (quest items, GM/developer-only items, bound items).
@@ -103,6 +104,7 @@ func (s *Service) browseListingsHandler(w http.ResponseWriter, r *http.Request) 
 	cat := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("category")))
 	rar := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("rarity")))
 	minLv, _ := strconv.Atoi(r.URL.Query().Get("min_level"))
+	sellerCID, _ := strconv.Atoi(r.URL.Query().Get("seller_character_id"))
 	sortBy := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("sort")))
 
 	orderSQL := "created_at DESC"
@@ -130,6 +132,10 @@ func (s *Service) browseListingsHandler(w http.ResponseWriter, r *http.Request) 
 	if minLv > 0 {
 		args = append(args, minLv)
 		conds = append(conds, fmt.Sprintf("min_level >= $%d", len(args)))
+	}
+	if sellerCID > 0 {
+		args = append(args, sellerCID)
+		conds = append(conds, fmt.Sprintf("seller_character_id = $%d", len(args)))
 	}
 
 	query := fmt.Sprintf(
@@ -486,7 +492,12 @@ func (s *Service) historyHandler(w http.ResponseWriter, r *http.Request) {
 		var ts time.Time
 		if rows.Scan(&id, &lid, &scid, &bcid, &iid, &qty, &tot, &fee, &proc, &ts) == nil {
 			txs = append(txs, map[string]any{
-				"id": id, "listing_id": lid, "role": func() string { if scid == charID { return "seller" }; return "buyer" }(),
+				"id": id, "listing_id": lid, "role": func() string {
+					if scid == charID {
+						return "seller"
+					}
+					return "buyer"
+				}(),
 				"item_id": iid, "quantity": qty, "total_price": tot, "fee_amount": fee, "seller_proceeds": proc,
 				"created_at": ts.UTC().Format(time.RFC3339),
 			})

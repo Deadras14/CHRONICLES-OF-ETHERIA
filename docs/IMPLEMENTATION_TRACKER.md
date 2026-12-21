@@ -2,7 +2,7 @@
 
 Statuses: WORKING AND TESTED · IMPLEMENTED BUT NOT FULLY TESTED · PARTIALLY IMPLEMENTED · BLOCKED · NOT IMPLEMENTED
 
-Last updated: Stage 5 (social and profession backend wiring). Only facts observed in this session are recorded.
+Last updated: Stage 6 (marketplace client wiring). Only facts observed in this session are recorded.
 
 ## Baseline evidence (Stage 1)
 - `go vet ./...` clean; `go test -count=1 ./...`: all 15 packages with tests pass (after boutique test fix).
@@ -29,7 +29,7 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 | Dungeons (instances) | dungeon_instance_manager.gd | server instance isolation in play; 0 rows ever created | dungeon/* | tables exist | yes | Go tests only | PARTIALLY IMPLEMENTED |
 | Raid / world boss | raid_instance_manager.gd, vorath_dragon_boss.gd | live multiplayer test | raid/* | tables exist | yes | Go tests only | IMPLEMENTED BUT NOT FULLY TESTED |
 | Party / guild / friends / chat | social_manager.gd, social/* | live multi-client delivery, guild APIs, request/invite inbox snapshots | yes | 1 guild row | yes | Godot parse; Go tests only; no live backend session | PARTIALLY IMPLEMENTED |
-| Marketplace / trade / crafting / gathering | marketplace/*, professions/* | marketplace/trade client wiring; validate live gather/craft persistence | yes | tables exist | yes | Godot parse; Go tests only; no live backend session | PARTIALLY IMPLEMENTED |
+| Marketplace / trade / crafting / gathering | marketplace/*, professions/* | direct player trade; validate live transaction persistence | yes | tables exist | yes | Godot parse/combat smoke; Go tests; no live backend session | PARTIALLY IMPLEMENTED |
 | Pets / mounts / cosmetics | pet_*, mount_*, boutique/* | client wiring for non-GM | yes | yes | yes | boutique Go test fixed & passing | PARTIALLY IMPLEMENTED |
 | PvP / competitive | competitive/*, competitive_panel.gd | not fully testable (needs 2+ clients) | yes | tables exist | yes | Go tests only | PARTIALLY IMPLEMENTED |
 | Payments | boutique/providers.go (sandbox) | real provider not configured | sandbox only | yes | yes | webhook signature/replay test passes | BLOCKED (no real provider configured) |
@@ -76,3 +76,9 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 - ProfessionManager now loads server profession ranks and gathering node availability, sends gather start/complete/cancel and craft actions to `/api/professions`, applies returned profession XP/ranks, and reloads inventory after authoritative gather/craft transactions.
 - Validation: Godot 4.8 editor scan, combat and skill smoke scripts, phase 0/1/2 checks, `go test ./...`, and `git diff --check` pass. Phase 1 still reports ObjectDB/RID leaks at test shutdown; assertions pass.
 - Limits: social requests/invites are not polled from the server, chat has no durable client polling/subscription path, guild actions are not wired, and remote party combat reward attribution is not authoritative. Marketplace and direct trade remain unwired. Gather/craft API calls were parser-checked but not exercised against a logged-in backend/database session, so cross-client delivery and reconnect persistence need an integration run.
+
+### Stage 6 — Marketplace client wiring
+- Connected marketplace browse, seller's active listings, transaction history, item listing, purchase, and cancellation UI flows to the existing authenticated HTTP API. Listing and purchase/cancel results refresh the server-backed inventory; purchases update local gold from the server response, and marketplace refresh reads authoritative gold to include proceeds earned while away from the panel.
+- Added seller-character filtering to public listing browse and aligned marketplace free-slot selection with the inventory service's 24-slot capacity.
+- Validation: Godot editor scan has no script errors, combat smoke passes, `go test ./...`, `go vet ./...`, and `git diff --check` pass. Marketplace flows were not run against a live account/backend/database session.
+- Limits: direct player-to-player trade remains unimplemented. Trade history and seller proceeds depend on backend updates, and the latter refreshes when marketplace UI is opened/refreshed rather than through a live event.
