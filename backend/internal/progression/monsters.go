@@ -44,6 +44,19 @@ var MonsterCatalog = map[string]MonsterDef{
 	"void_titan":       {ID: "void_titan", Name: "The Void Titan", Level: 18, Zone: "ancient_forest", Classification: "boss", BaseHP: 280, BaseMP: 260, BaseATK: 28, BaseDEF: 12},
 }
 
+func SplitPartyReward(total int64, memberCount int) []int64 {
+	if memberCount <= 0 {
+		return []int64{}
+	}
+	shares := make([]int64, memberCount)
+	base := total / int64(memberCount)
+	for i := range shares {
+		shares[i] = base
+	}
+	shares[0] += total % int64(memberCount)
+	return shares
+}
+
 func ComputeMonsterRewards(def MonsterDef) (int64, int64) {
 	xpMult := 1.0
 	switch def.Classification {
@@ -104,10 +117,11 @@ func (s *Service) monstersHandler(w http.ResponseWriter, r *http.Request) {
 
 	var charLevel int
 	var charXP, charGold int64
+	var charRegion, serverID string
 	err = tx.QueryRowContext(r.Context(),
-		`SELECT level, experience, gold FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE`,
+		`SELECT level, experience, gold, current_region, assigned_server_id FROM characters WHERE id = $1 AND account_id = $2`,
 		req.CharacterID, ident.AccountID,
-	).Scan(&charLevel, &charXP, &charGold)
+	).Scan(&charLevel, &charXP, &charGold, &charRegion, &serverID)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "character not found")
 		return
@@ -118,44 +132,118 @@ func (s *Service) monstersHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	xpReward, goldReward := ComputeMonsterRewards(def)
-	res, err := tx.ExecContext(r.Context(),
-		`INSERT INTO character_monster_kills (character_id, monster_id, zone_id, kill_nonce, xp_awarded, gold_awarded)
-		 VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (character_id, kill_nonce) DO NOTHING`,
-		req.CharacterID, def.ID, def.Zone, req.KillNonce, xpReward, goldReward,
-	)
-	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "database error")
+	recipients := []int{req.CharacterID}
+	var partyID string
+	_ = tx.QueryRowContext(r.Context(), `
+		SELECT pm.party_id FROM party_members pm
+		JOIN parties p ON p.party_id = pm.party_id
+		WHERE pm.character_id=$1 AND p.disbanded_at IS NULL
+		FOR UPDATE OF p
+	`, req.CharacterID).Scan(&partyID)
+	if err := tx.QueryRowContext(r.Context(), `
+		SELECT level, experience, gold FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE
+	`, req.CharacterID, ident.AccountID).Scan(&charLevel, &charXP, &charGold); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not lock character progression")
 		return
 	}
-	rows, _ := res.RowsAffected()
-	if rows == 0 {
-		writeJSONError(w, http.StatusConflict, "duplicate kill claim")
-		return
-	}
-
-	newLv, newXP, lvGained := ApplyXP(charLevel, charXP, xpReward)
-	newGold := charGold + goldReward
-	statPointsGained := lvGained * 5
-	skillPointsGained := SkillPointsForLevelUps(lvGained)
-	if _, err := tx.ExecContext(r.Context(),
-		`UPDATE characters SET level = $1, experience = $2, gold = $3,
-		 unspent_stat_points = unspent_stat_points + $4 WHERE id = $5`,
-		newLv, newXP, newGold, statPointsGained, req.CharacterID,
-	); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "database error")
-		return
-	}
-	if lvGained > 0 {
-		if _, err := tx.ExecContext(r.Context(), `
-			INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2)
-			ON CONFLICT (character_id) DO UPDATE
-			SET unspent_points = character_skill_trees.unspent_points + EXCLUDED.unspent_points,
-			    updated_at = NOW()
-		`, req.CharacterID, skillPointsGained); err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "could not grant skill points")
+	if partyID != "" {
+		memberRows, queryErr := tx.QueryContext(r.Context(), `
+			SELECT pm.character_id
+			FROM party_members pm
+			JOIN characters c ON c.id=pm.character_id
+			JOIN server_active_sessions sas ON sas.character_id=c.id AND sas.expires_at > NOW()
+			WHERE pm.party_id=$1 AND pm.character_id<>$2
+			  AND c.current_region=$3 AND sas.server_id=$4
+			ORDER BY pm.joined_at ASC
+		`, partyID, req.CharacterID, charRegion, serverID)
+		if queryErr != nil {
+			writeJSONError(w, http.StatusInternalServerError, "could not load eligible party members")
+			return
+		}
+		for memberRows.Next() {
+			var memberID int
+			if err := memberRows.Scan(&memberID); err != nil {
+				memberRows.Close()
+				writeJSONError(w, http.StatusInternalServerError, "could not load eligible party members")
+				return
+			}
+			recipients = append(recipients, memberID)
+		}
+		if err := memberRows.Close(); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "could not load eligible party members")
 			return
 		}
 	}
+
+	type memberReward struct {
+		CharacterID  int   `json:"character_id"`
+		Level        int   `json:"level"`
+		Experience   int64 `json:"experience"`
+		Gold         int64 `json:"gold"`
+		XPAwarded    int64 `json:"xp_awarded"`
+		GoldAwarded  int64 `json:"gold_awarded"`
+		LevelsGained int   `json:"levels_gained"`
+		StatPoints   int   `json:"stat_points_gained"`
+		SkillPoints  int   `json:"skill_points_gained"`
+	}
+	rewards := make([]memberReward, 0, len(recipients))
+	xpShares := SplitPartyReward(xpReward, len(recipients))
+	goldShares := SplitPartyReward(goldReward, len(recipients))
+	for index, memberID := range recipients {
+		memberXP, memberGold := xpShares[index], goldShares[index]
+		res, err := tx.ExecContext(r.Context(), `
+			INSERT INTO character_monster_kills (character_id, monster_id, zone_id, kill_nonce, xp_awarded, gold_awarded)
+			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (character_id, kill_nonce) DO NOTHING
+		`, memberID, def.ID, def.Zone, req.KillNonce, memberXP, memberGold)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+		inserted, _ := res.RowsAffected()
+		if inserted == 0 {
+			writeJSONError(w, http.StatusConflict, "duplicate kill claim")
+			return
+		}
+
+		var level int
+		var experience, gold int64
+		if memberID == req.CharacterID {
+			level, experience, gold = charLevel, charXP, charGold
+		} else if err := tx.QueryRowContext(r.Context(), `
+			SELECT level, experience, gold FROM characters WHERE id=$1 FOR UPDATE
+		`, memberID).Scan(&level, &experience, &gold); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "could not load party member progression")
+			return
+		}
+		newLevel, newExperience, levelsGained := ApplyXP(level, experience, memberXP)
+		newGold := gold + memberGold
+		statPoints := levelsGained * 5
+		skillPoints := SkillPointsForLevelUps(levelsGained)
+		if _, err := tx.ExecContext(r.Context(), `
+			UPDATE characters SET level=$1, experience=$2, gold=$3,
+			unspent_stat_points=unspent_stat_points+$4 WHERE id=$5
+		`, newLevel, newExperience, newGold, statPoints, memberID); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+		if levelsGained > 0 {
+			if _, err := tx.ExecContext(r.Context(), `
+				INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2)
+				ON CONFLICT (character_id) DO UPDATE
+				SET unspent_points = character_skill_trees.unspent_points + EXCLUDED.unspent_points,
+				    updated_at = NOW()
+			`, memberID, skillPoints); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "could not grant skill points")
+				return
+			}
+		}
+		rewards = append(rewards, memberReward{
+			CharacterID: memberID, Level: newLevel, Experience: newExperience, Gold: newGold,
+			XPAwarded: memberXP, GoldAwarded: memberGold, LevelsGained: levelsGained,
+			StatPoints: statPoints, SkillPoints: skillPoints,
+		})
+	}
+	killerReward := rewards[0]
 	drops := rollMonsterDrops(def)
 	grantedDrops := make([]map[string]any, 0, len(drops))
 	for _, drop := range drops {
@@ -173,14 +261,16 @@ func (s *Service) monstersHandler(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"monster_id":          def.ID,
-		"xp_awarded":          xpReward,
-		"gold_awarded":        goldReward,
-		"level":               newLv,
-		"experience":          newXP,
-		"gold":                newGold,
-		"levels_gained":       lvGained,
-		"stat_points_gained":  statPointsGained,
-		"skill_points_gained": skillPointsGained,
+		"xp_awarded":          killerReward.XPAwarded,
+		"gold_awarded":        killerReward.GoldAwarded,
+		"level":               killerReward.Level,
+		"experience":          killerReward.Experience,
+		"gold":                killerReward.Gold,
+		"levels_gained":       killerReward.LevelsGained,
+		"stat_points_gained":  killerReward.StatPoints,
+		"skill_points_gained": killerReward.SkillPoints,
+		"party_size":          len(rewards),
+		"rewards":             rewards,
 		"drops":               grantedDrops,
 	})
 }

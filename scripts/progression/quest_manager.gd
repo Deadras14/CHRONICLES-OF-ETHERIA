@@ -24,10 +24,23 @@ var _unlocked_titles: Array[String] = []
 var _tracked_quest_id: String = ""
 var _gateway: Node
 var _inventory: InventoryManager
+var _server_sync_elapsed: float = 0.0
+var _server_sync_in_flight: bool = false
 
 
 func set_inventory_manager(inv: InventoryManager) -> void:
 	_inventory = inv
+	if _inventory != null:
+		_inventory.set_level(_level)
+
+
+func _process(delta: float) -> void:
+	if not _has_authenticated_session():
+		return
+	_server_sync_elapsed += delta
+	if _server_sync_elapsed >= 5.0 and not _server_sync_in_flight:
+		_server_sync_elapsed = 0.0
+		_load_server_quest_state()
 
 
 func setup(char_data: Dictionary) -> void:
@@ -312,10 +325,12 @@ func claim_monster_reward(monster_id: String, kill_nonce: String, damage_contrib
 
 
 func _load_server_quest_state() -> void:
-	if not _has_authenticated_session() or _char_id <= 0:
+	if not _has_authenticated_session() or _char_id <= 0 or _server_sync_in_flight:
 		return
+	_server_sync_in_flight = true
 	_gateway.api_request(HTTPClient.METHOD_GET, "/api/progression/quests?character_id=%d" % _char_id, {},
 		func(ok: bool, _code: int, data: Dictionary) -> void:
+			_server_sync_in_flight = false
 			if not ok:
 				return
 			_quest_states.clear()
@@ -365,14 +380,29 @@ func _server_quest_action(action: String, quest_id: String) -> void:
 func _apply_authoritative_progression(_unused: int, data: Dictionary) -> void:
 	if data.is_empty():
 		return
+	var previous_level := _level
 	_level = clampi(int(data.get("level", _level)), LevelProgression.MIN_LEVEL, LevelProgression.MAX_LEVEL)
 	_xp = maxi(int(data.get("experience", _xp)), 0)
 	_gold = maxi(int(data.get("gold", _gold)), 0)
+	var stat_points := 0
+	if data.has("unspent_stat_points"):
+		stat_points = maxi(int(data["unspent_stat_points"]), 0)
+	elif _gateway != null and _gateway.get("selected_character") is Dictionary:
+		stat_points = maxi(int((_gateway.get("selected_character") as Dictionary).get("unspent_stat_points", 0)), 0)
 	if _gateway != null and _gateway.get("selected_character") is Dictionary:
 		var ch: Dictionary = _gateway.get("selected_character")
 		ch["level"] = _level
 		ch["experience"] = _xp
 		ch["gold"] = _gold
+		ch["unspent_stat_points"] = stat_points
+	if _inventory != null and previous_level != _level:
+		_inventory.set_level(_level)
+	var tree_mgr := get_parent().get_node_or_null("SkillTreeManager") if get_parent() != null else null
+	if tree_mgr != null:
+		if previous_level != _level and tree_mgr.has_method("set_level"):
+			tree_mgr.call("set_level", _level)
+		if tree_mgr.has_method("reload_from_server"):
+			tree_mgr.call("reload_from_server")
 	_emit_progression()
 
 

@@ -80,11 +80,14 @@ func (s *Service) routeHandler(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) getQuestState(w http.ResponseWriter, r *http.Request, accountID, charID int) {
 	var level int
+	var statPoints, skillPoints int
 	var xp, gold int64
 	err := s.DB.QueryRowContext(r.Context(),
-		`SELECT level, experience, gold FROM characters WHERE id = $1 AND account_id = $2`,
+		`SELECT level, experience, gold, unspent_stat_points,
+		 COALESCE((SELECT unspent_points FROM character_skill_trees WHERE character_id = characters.id), 0)
+		 FROM characters WHERE id = $1 AND account_id = $2`,
 		charID, accountID,
-	).Scan(&level, &xp, &gold)
+	).Scan(&level, &xp, &gold, &statPoints, &skillPoints)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "character not found")
 		return
@@ -137,14 +140,16 @@ func (s *Service) getQuestState(w http.ResponseWriter, r *http.Request, accountI
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"character_id": charID,
-		"level":        level,
-		"experience":   xp,
-		"xp_to_next":   XPToNextLevel(level),
-		"gold":         gold,
-		"is_max_level": level >= MaxLevel,
-		"server_date":  today,
-		"quests":       records,
+		"character_id":         charID,
+		"level":                level,
+		"experience":           xp,
+		"xp_to_next":           XPToNextLevel(level),
+		"gold":                 gold,
+		"unspent_stat_points":  statPoints,
+		"unspent_skill_points": skillPoints,
+		"is_max_level":         level >= MaxLevel,
+		"server_date":          today,
+		"quests":               records,
 	})
 }
 

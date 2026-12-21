@@ -2,7 +2,7 @@
 
 Statuses: WORKING AND TESTED · IMPLEMENTED BUT NOT FULLY TESTED · PARTIALLY IMPLEMENTED · BLOCKED · NOT IMPLEMENTED
 
-Last updated: Stage 9 (guild invitations and membership lifecycle). Only facts observed in this session are recorded.
+Last updated: Stage 10 (server party XP and gold sharing). Only facts observed in this session are recorded.
 
 ## Baseline evidence (Stage 1)
 - `go vet ./...` clean; `go test -count=1 ./...`: all 15 packages with tests pass (after boutique test fix).
@@ -23,7 +23,7 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 | Class/model identity | character_model_registry.gd | — | n/a | class_id | yes | 5-class Godot test passed (prior session) | WORKING AND TESTED |
 | GM provisioning (Lv100, gear, skills) | gm_loadout.go | live reconnect test | yes | yes | n/a | Go tests; DB live check of equipment | IMPLEMENTED BUT NOT FULLY TESTED |
 | Inventory/equipment | inventory_manager.gd | client→server sync; normal-player starter kit is client-only | endpoints exist, unused | rows exist only for GM | yes | local Godot tests | PARTIALLY IMPLEMENTED |
-| Level/XP/quests | quest_manager.gd, progression/* | server-authoritative XP & quest save | endpoints exist, unused | tables exist | yes | none this stage | PARTIALLY IMPLEMENTED |
+| Level/XP/quests | quest_manager.gd, progression/* | server-authoritative combat/kill validation; share quest kill credit | endpoints used | tables exist | yes | DB integration test for online party XP/gold; Go suite | PARTIALLY IMPLEMENTED |
 | Skills (100 defined, 20/class) | skill_tree_catalog.gd | client→server rank save; many skills reuse generic kinds/VFX | skill_tree.go unused | character_skill_trees | yes | Godot test (prior session) | PARTIALLY IMPLEMENTED |
 | Combat / monsters | skill_controller.gd, dungeon_monster.gd, world_monster_spawner.gd | server-authoritative damage/XP/loot (damage computed in client) | security validate_combat unused | character_monster_kills | yes | Godot test (prior session) | PARTIALLY IMPLEMENTED |
 | Dungeons (instances) | dungeon_instance_manager.gd | server instance isolation in play; 0 rows ever created | dungeon/* | tables exist | yes | Go tests only | PARTIALLY IMPLEMENTED |
@@ -99,3 +99,10 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 - Added persistent, expiring guild invitations with leader/officer send permission, accept/decline, membership leave, and leadership transfer. Guild invitation inbox rows now appear in the Social panel; leaders can transfer leadership before leaving a populated guild. Leaving as the sole leader disbands the guild.
 - Added migration 0038 for guild invitations. Validation: Godot editor scan has no script errors, `go test ./...`, `go vet ./...`, and `git diff --check` pass.
 - Limits: invitation/membership transactions were not exercised against a live database or multiple accounts. Officer promotion/removal and guild search are not implemented. Server-authoritative party rewards remain outstanding.
+
+### Stage 10 — Server party XP and gold sharing
+- Monster reward claims now lock the party during reward distribution and split XP/gold transactionally across the killer and party members with an active server session on the same game server and in the same character region. The killer receives integer remainders and item drops. Level-up stat/skill points are applied separately for each recipient.
+- Quest-state snapshots now include unspent stat points, and QuestManager polls authoritative progression every five seconds so party members see remote XP/gold/level rewards without making a second claim.
+- Added unit coverage for reward conservation and a database-backed HTTP integration test covering two eligible members plus an active party member in another region who is excluded.
+- Validation: `go test -count=1 ./...`, `go vet ./...`, Godot editor scan, combat smoke, and `git diff --check` pass. The party reward integration test ran against local PostgreSQL as part of the backend suite.
+- Limits: the server still trusts the client-originated monster kill claim and does not validate damage contributions. Eligibility uses same region/server rather than spatial proximity because live monster/player coordinates are not server-authoritative. Item loot and quest kill credit remain with the claiming client.
