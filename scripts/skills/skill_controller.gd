@@ -147,6 +147,13 @@ func activate_skill(skill_id: String) -> bool:
 	var sync_target := origin + forward * minf(skill.range_dist, 4.0)
 
 	var eff_dmg := _effective_damage(skill)
+	if DarkMagicVfxRegistry.is_dark_magic_skill(skill.skill_id):
+		if skill.kind in ["target_aoe", "nova", "aoe_melee"]:
+			DarkMagicVfxRegistry.spawn_dark_area(_world, origin + forward * minf(skill.range_dist * 0.5, 4.0), maxf(skill.radius, 2.2), 2.0)
+		elif skill.kind in ["projectile", "multi_projectile"]:
+			DarkMagicVfxRegistry.spawn_dark_projectile(_world, muzzle, origin + forward * skill.range_dist, 0.32)
+		else:
+			DarkMagicVfxRegistry.spawn_dark_ball(_world, origin + forward * 1.4 + Vector3(0, 1.0, 0), 0.9, 1.8)
 	match skill.kind:
 		"melee", "aoe_melee":
 			var target_pos := origin + forward * minf(skill.range_dist, 1.8)

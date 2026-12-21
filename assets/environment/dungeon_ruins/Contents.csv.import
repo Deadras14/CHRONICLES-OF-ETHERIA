@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://3ovefqmkd7jb"
+
+[deps]
+
+files=["res://assets/environment/dungeon_ruins/Contents.group.translation", "res://assets/environment/dungeon_ruins/Contents.edition.translation", "res://assets/environment/dungeon_ruins/Contents.width.translation", "res://assets/environment/dungeon_ruins/Contents.depth.translation", "res://assets/environment/dungeon_ruins/Contents.height.translation", "res://assets/environment/dungeon_ruins/Contents.triangles.translation"]
+
+source_file="res://assets/environment/dungeon_ruins/Contents.csv"
+dest_files=["res://assets/environment/dungeon_ruins/Contents.group.translation", "res://assets/environment/dungeon_ruins/Contents.edition.translation", "res://assets/environment/dungeon_ruins/Contents.width.translation", "res://assets/environment/dungeon_ruins/Contents.depth.translation", "res://assets/environment/dungeon_ruins/Contents.height.translation", "res://assets/environment/dungeon_ruins/Contents.triangles.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

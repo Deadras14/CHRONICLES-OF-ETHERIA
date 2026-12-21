@@ -38,6 +38,7 @@ var _boss: DungeonMonster
 func _ready() -> void:
 	_build_atmosphere()
 	_build_architecture()
+	_build_dungeon_ruins_details()
 	_build_traps_and_interactables()
 	_build_catacomb_npcs()
 	_spawn_encounters()
@@ -360,6 +361,36 @@ func _spawn_gltf(path: String, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: V
 func _build_catacomb_npcs() -> void:
 	NpcVisualBuilder.build_npc("Archaeologist Veyra", Vector3(-2.6, 0.0, 1.5), deg_to_rad(30.0), self)
 	NpcVisualBuilder.build_npc("Expedition Leader Garrick", Vector3(2.6, 0.0, 1.5), deg_to_rad(-30.0), self)
+
+
+func _build_dungeon_ruins_details() -> void:
+	const DR := "res://assets/environment/dungeon_ruins/glTF/"
+	var ruins_root := Node3D.new()
+	ruins_root.name = "DungeonRuinsDetails"
+	add_child(ruins_root)
+
+	var props: Array[Dictionary] = [
+		# Entrance & Entry Chamber
+		{"p": DR + "mdvl_dungeon_arch_01.glb", "pos": Vector3(0.0, 0.0, -4.0), "rot": Vector3.ZERO, "scl": Vector3.ONE * 1.2},
+		{"p": DR + "mdvl_dungeon_pillar_01.glb", "pos": Vector3(-4.2, 0.0, -4.0), "rot": Vector3.ZERO, "scl": Vector3.ONE},
+		{"p": DR + "mdvl_dungeon_pillar_01.glb", "pos": Vector3(4.2, 0.0, -4.0), "rot": Vector3.ZERO, "scl": Vector3.ONE},
+		{"p": DR + "mdvl_dungeon_wall_torch_01.glb", "pos": Vector3(-4.0, 2.2, -8.0), "rot": Vector3(0, deg_to_rad(90), 0), "scl": Vector3.ONE},
+		{"p": DR + "mdvl_dungeon_wall_torch_01.glb", "pos": Vector3(4.0, 2.2, -8.0), "rot": Vector3(0, deg_to_rad(-90), 0), "scl": Vector3.ONE},
+		# Corridors & Combat Rooms (cell doors, bars, skulls, webs, rubble)
+		{"p": DR + "mdvl_dungeon_door_cell_01.glb", "pos": Vector3(-5.5, 0.0, -14.0), "rot": Vector3(0, deg_to_rad(90), 0), "scl": Vector3.ONE},
+		{"p": DR + "mdvl_dungeon_bars_01.glb", "pos": Vector3(5.5, 0.0, -14.0), "rot": Vector3(0, deg_to_rad(-90), 0), "scl": Vector3.ONE},
+		{"p": DR + "mdvl_dungeon_web_01.glb", "pos": Vector3(-4.5, 2.6, -18.0), "rot": Vector3.ZERO, "scl": Vector3.ONE * 1.3},
+		{"p": DR + "mdvl_dungeon_skull_01.glb", "pos": Vector3(3.4, 0.0, -20.0), "rot": Vector3(0, 0.7, 0), "scl": Vector3.ONE * 1.1},
+		{"p": DR + "mdvl_dungeon_rubble_01.glb", "pos": Vector3(-3.8, 0.0, -24.0), "rot": Vector3(0, 1.2, 0), "scl": Vector3.ONE},
+		# Boss & Reward Vault Chamber
+		{"p": DR + "mdvl_dungeon_vault_01.glb", "pos": Vector3(0.0, 0.0, -34.0), "rot": Vector3.ZERO, "scl": Vector3.ONE * 1.35},
+		{"p": DR + "mdvl_dungeon_vault_end_01.glb", "pos": Vector3(0.0, 0.0, -44.0), "rot": Vector3.ZERO, "scl": Vector3.ONE * 1.35},
+		{"p": DR + "mdvl_dungeon_chest_01.glb", "pos": Vector3(0.0, 0.0, -41.5), "rot": Vector3.ZERO, "scl": Vector3.ONE * 1.15},
+		{"p": DR + "mdvl_dungeon_flame_01.glb", "pos": Vector3(-3.8, 1.8, -38.0), "rot": Vector3.ZERO, "scl": Vector3.ONE},
+		{"p": DR + "mdvl_dungeon_flame_01.glb", "pos": Vector3(3.8, 1.8, -38.0), "rot": Vector3.ZERO, "scl": Vector3.ONE},
+	]
+	for item in props:
+		_spawn_gltf(str(item["p"]), item["pos"], item["rot"], item["scl"], ruins_root)
 
 
 func _add_box_collider(center: Vector3, box_size: Vector3) -> void:

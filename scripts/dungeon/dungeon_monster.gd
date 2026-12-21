@@ -702,6 +702,7 @@ func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg
 	boss_telegraph_started.emit(warn_text, warn_sec)
 	if get_parent() is Node3D:
 		CombatVfxDirector._spawn_rune_circle(get_parent() as Node3D, global_position, col, Color.WHITE, hit_radius * 1.4, warn_sec + 0.25, 0.0)
+		DarkMagicVfxRegistry.spawn_dark_area(get_parent() as Node3D, global_position, hit_radius, warn_sec + 0.6)
 	get_tree().create_timer(warn_sec).timeout.connect(func() -> void:
 		_telegraph_active = false
 		if not _alive or not is_instance_valid(self):

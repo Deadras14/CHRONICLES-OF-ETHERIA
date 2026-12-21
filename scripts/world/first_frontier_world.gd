@@ -18,6 +18,7 @@ func _ready() -> void:
 	_build_frontier_landmarks()
 	_build_gathering_nodes()
 	_build_exploration_landmarks()
+	_build_kaykit_forest_biome()
 	_build_zone_npcs()
 	_build_travel_portals()
 	_spawner = WorldMonsterSpawner.new()
@@ -350,3 +351,71 @@ func _build_travel_portals() -> void:
 		var tp := TravelPortal.new()
 		tp.setup(str(p["id"]), str(p["src"]), str(p["dst"]), p["pos"], float(p["yaw"]))
 		add_child(tp)
+
+
+func _build_kaykit_forest_biome() -> void:
+	const FN := "res://assets/environment/forest_nature/Assets/gltf/"
+	var forest_root := Node3D.new()
+	forest_root.name = "KayKitForestBiome"
+	add_child(forest_root)
+
+	var cache: Dictionary = {}
+	var placements: Array[Dictionary] = [
+		# Beginner Meadow perimeter (leaves center combat area & Asteria r < 19.5m clear)
+		{"p": FN + "Tree_1_A_Color1.gltf", "pos": Vector3(-31.0, 0.0, 20.0), "scl": 1.3, "col": true},
+		{"p": FN + "Tree_1_B_Color1.gltf", "pos": Vector3(-33.0, 0.0, 31.0), "scl": 1.25, "col": true},
+		{"p": FN + "Bush_1_A_Color1.gltf", "pos": Vector3(-26.5, 0.0, 18.0), "scl": 1.1, "col": false},
+		{"p": FN + "Bush_2_A_Color1.gltf", "pos": Vector3(-16.0, 0.0, 32.0), "scl": 1.0, "col": false},
+		{"p": FN + "Grass_1_A_Color1.gltf", "pos": Vector3(-21.5, 0.0, 24.5), "scl": 1.2, "col": false},
+		{"p": FN + "Grass_2_A_Color1.gltf", "pos": Vector3(-24.0, 0.0, 27.5), "scl": 1.2, "col": false},
+		{"p": FN + "Rock_1_A_Color1.gltf", "pos": Vector3(-29.0, 0.0, 25.0), "scl": 1.0, "col": true},
+		# Forest Outskirts transition (west / northwest)
+		{"p": FN + "Tree_2_A_Color1.gltf", "pos": Vector3(-33.0, 0.0, -9.0), "scl": 1.45, "col": true},
+		{"p": FN + "Tree_2_B_Color1.gltf", "pos": Vector3(-35.0, 0.0, -19.0), "scl": 1.5, "col": true},
+		{"p": FN + "Tree_2_C_Color1.gltf", "pos": Vector3(-25.0, 0.0, -25.0), "scl": 1.4, "col": true},
+		{"p": FN + "Bush_3_A_Color1.gltf", "pos": Vector3(-27.0, 0.0, -12.0), "scl": 1.2, "col": false},
+		{"p": FN + "Rock_2_A_Color1.gltf", "pos": Vector3(-32.0, 0.0, -14.0), "scl": 1.2, "col": true},
+		# Ancient Forest (dense canopy, gnarled bare trees & boulders in north)
+		{"p": FN + "Tree_3_A_Color1.gltf", "pos": Vector3(-28.0, 0.0, -35.0), "scl": 1.75, "col": true},
+		{"p": FN + "Tree_4_A_Color1.gltf", "pos": Vector3(-18.0, 0.0, -47.0), "scl": 1.85, "col": true},
+		{"p": FN + "Tree_3_B_Color1.gltf", "pos": Vector3(-4.0, 0.0, -45.0), "scl": 1.7, "col": true},
+		{"p": FN + "Tree_4_B_Color1.gltf", "pos": Vector3(8.0, 0.0, -46.0), "scl": 1.8, "col": true},
+		{"p": FN + "Tree_Bare_1_A_Color1.gltf", "pos": Vector3(-26.0, 0.0, -44.0), "scl": 1.6, "col": true},
+		{"p": FN + "Tree_Bare_2_A_Color1.gltf", "pos": Vector3(17.0, 0.0, -42.0), "scl": 1.65, "col": true},
+		{"p": FN + "Bush_4_A_Color1.gltf", "pos": Vector3(-16.0, 0.0, -34.0), "scl": 1.3, "col": false},
+		{"p": FN + "Rock_1_C_Color1.gltf", "pos": Vector3(-10.0, 0.0, -41.0), "scl": 1.4, "col": true},
+		{"p": FN + "Rock_2_C_Color1.gltf", "pos": Vector3(6.0, 0.0, -35.0), "scl": 1.35, "col": true},
+	]
+	for i in range(placements.size()):
+		var pl: Dictionary = placements[i]
+		var pos: Vector3 = pl["pos"]
+		if MonsterSpawnRegistry.is_in_safe_zone("first_frontier", pos):
+			continue
+		var path := str(pl["p"])
+		if not ResourceLoader.exists(path):
+			continue
+		var sc: PackedScene = cache.get(path, null) as PackedScene
+		if sc == null:
+			sc = load(path) as PackedScene
+			if sc != null:
+				cache[path] = sc
+		if sc == null:
+			continue
+		var inst := sc.instantiate() as Node3D
+		if inst == null:
+			continue
+		inst.position = pos
+		inst.rotation.y = float(i) * 1.17
+		inst.scale = Vector3.ONE * float(pl["scl"])
+		forest_root.add_child(inst)
+		if bool(pl["col"]):
+			var body := StaticBody3D.new()
+			body.position = pos
+			var col := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.65
+			cyl.height = 3.2
+			col.shape = cyl
+			col.position = Vector3(0.0, 1.6, 0.0)
+			body.add_child(col)
+			forest_root.add_child(body)
