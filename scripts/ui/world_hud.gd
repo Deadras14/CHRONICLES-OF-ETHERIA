@@ -101,6 +101,8 @@ var _char_profile_panel: CharacterProfilePanel
 var _mount_manager: MountManager
 var _mount_panel: MountCollectionPanel
 var _marketplace_panel: MarketplacePanel
+var _stat_alloc_panel: StatAllocationPanel
+var _main_menu_hub: MainMenuHubModal
 var _tutorial_overlay: BeginnerTutorialOverlay
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
@@ -460,7 +462,8 @@ func close_all_panels() -> void:
 	for p in [
 		_inventory_panel, _world_map_panel, _skill_book_panel, _skill_tree_panel,
 		_settings_panel, _quest_journal, _social_panel, _boutique_panel,
-		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel, _marketplace_panel,
+		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel,
+		_marketplace_panel, _stat_alloc_panel, _main_menu_hub,
 		_expansion_panel, _competitive_panel, _teleport_modal, _admin_panel
 	]:
 		if p != null and p is Control:
@@ -471,12 +474,94 @@ func has_open_panel() -> bool:
 	for p in [
 		_inventory_panel, _world_map_panel, _skill_book_panel, _skill_tree_panel,
 		_settings_panel, _quest_journal, _social_panel, _boutique_panel,
-		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel, _marketplace_panel,
+		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel,
+		_marketplace_panel, _stat_alloc_panel, _main_menu_hub,
 		_expansion_panel, _competitive_panel, _teleport_modal, _admin_panel, _dialogue_modal
 	]:
 		if p != null and p is Control and (p as Control).visible:
 			return true
 	return false
+
+
+func open_main_menu_hub(category: String = "character") -> void:
+	close_all_panels()
+	if _main_menu_hub == null:
+		return
+	var active_m := _mount_manager.get_active_mount_id() if _mount_manager != null else ""
+	var m_name := str(MountCatalog.get_mount(active_m).get("name", "None")) if not active_m.is_empty() else "None"
+	_main_menu_hub.set_character_summary({
+		"name": _player.get_display_name() if _player != null else "Adventurer",
+		"class_id": _player.get_character_class() if _player != null else "warrior",
+		"level": _quest_manager.get_level() if _quest_manager != null else (_player.get_character_level() if _player != null else 1),
+		"gold": _quest_manager.get_gold() if _quest_manager != null else 0,
+		"active_mount": m_name,
+	})
+	_main_menu_hub.open_hub(category)
+
+
+func _on_hub_feature_selected(feature_id: String) -> void:
+	match feature_id:
+		"character_profile", "equipment":
+			open_exclusive_panel("character")
+		"stat_allocation":
+			close_all_panels()
+			if _stat_alloc_panel != null:
+				var lv := _quest_manager.get_level() if _quest_manager != null else (_player.get_character_level() if _player != null else 1)
+				_stat_alloc_panel.bind_character_stats(lv, _stat_alloc_panel.get_current_stats(), maxi(_stat_alloc_panel.get_unspent_points(), (lv - 1) * 5))
+				_stat_alloc_panel.open_panel()
+		"inventory":
+			open_exclusive_panel("inventory")
+		"skills":
+			open_exclusive_panel("skills")
+		"quests":
+			open_exclusive_panel("quests")
+		"achievements", "monster_codex":
+			close_all_panels()
+			if _expansion_panel != null:
+				_expansion_panel.open_tab("achievements")
+		"job_progression":
+			close_all_panels()
+			if _expansion_panel != null:
+				_expansion_panel.open_tab("jobs")
+		"guild", "party", "friends":
+			open_exclusive_panel("guild")
+		"chat":
+			close_all_panels()
+			if _chat_panel != null:
+				_chat_panel.focus_input()
+		"world_map":
+			close_all_panels()
+			toggle_world_map()
+		"pets":
+			open_exclusive_panel("pet")
+		"mounts":
+			open_exclusive_panel("mount")
+		"marketplace":
+			open_exclusive_panel("marketplace")
+		"gathering_crafting":
+			close_all_panels()
+			toggle_professions()
+		"enhancement":
+			close_all_panels()
+			toggle_enhancement()
+		"shop_rewards":
+			open_exclusive_panel("shop")
+		"settings":
+			open_exclusive_panel("settings")
+		"return_char_select":
+			close_all_panels()
+			return_to_characters_requested.emit()
+		"logout":
+			close_all_panels()
+			logout_requested.emit()
+
+
+func get_main_menu_hub() -> MainMenuHubModal:
+	return _main_menu_hub
+
+
+func get_stat_allocation_panel() -> StatAllocationPanel:
+	return _stat_alloc_panel
 
 
 func open_exclusive_panel(panel_id: String) -> void:
@@ -941,12 +1026,38 @@ func _build_ui() -> void:
 
 	var _nav_toggle := Button.new()
 	_nav_toggle_btn = _nav_toggle
+	_nav_toggle_btn.name = "MainMenuHubBtn"
 	_nav_toggle_btn.text = "MENU [TAB]"
+	_nav_toggle_btn.tooltip_text = "Open Complete MMORPG Main Menu"
 	EtheriaAuthTheme.style_primary_button(_nav_toggle_btn)
-	_nav_toggle_btn.custom_minimum_size = Vector2(140, 36)
+	_nav_toggle_btn.custom_minimum_size = Vector2(140, 34)
 	_nav_toggle_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_nav_toggle_btn.pressed.connect(toggle_nav_menu)
+	_nav_toggle_btn.pressed.connect(func() -> void: open_main_menu_hub("character"))
 	tr_vbox.add_child(_nav_toggle_btn)
+
+	# Always-visible compact core MMORPG quick-access bar (CHAR, INV, SKILLS, QUESTS, GUILD)
+	var quick_bar := HBoxContainer.new()
+	quick_bar.name = "CoreQuickAccessBar"
+	quick_bar.alignment = BoxContainer.ALIGNMENT_END
+	quick_bar.add_theme_constant_override("separation", 4)
+	tr_vbox.add_child(quick_bar)
+	for qdef in [
+		{"name": "QuickCharBtn", "text": "CHAR", "tip": "Character Profile", "pid": "character"},
+		{"name": "QuickInvBtn", "text": "INV", "tip": "Inventory (I)", "pid": "inventory"},
+		{"name": "QuickSkillsBtn", "text": "SKILLS", "tip": "Skills (T)", "pid": "skills"},
+		{"name": "QuickQuestsBtn", "text": "QUESTS", "tip": "Quests (J)", "pid": "quests"},
+		{"name": "QuickGuildBtn", "text": "GUILD", "tip": "Guild & Social (O)", "pid": "guild"},
+	]:
+		var qb := Button.new()
+		qb.name = str(qdef["name"])
+		qb.text = str(qdef["text"])
+		qb.tooltip_text = str(qdef["tip"])
+		qb.custom_minimum_size = Vector2(46, 26)
+		qb.add_theme_font_size_override("font_size", 10)
+		EtheriaAuthTheme.style_secondary_button(qb)
+		var pid_ref := str(qdef["pid"])
+		qb.pressed.connect(func() -> void: open_exclusive_panel(pid_ref))
+		quick_bar.add_child(qb)
 
 	_nav_drawer = PanelContainer.new()
 	_nav_drawer.visible = false
@@ -1323,6 +1434,11 @@ func _build_ui() -> void:
 	root.add_child(_mount_panel)
 	_marketplace_panel = MarketplacePanel.new()
 	root.add_child(_marketplace_panel)
+	_stat_alloc_panel = StatAllocationPanel.new()
+	root.add_child(_stat_alloc_panel)
+	_main_menu_hub = MainMenuHubModal.new()
+	_main_menu_hub.feature_selected.connect(_on_hub_feature_selected)
+	root.add_child(_main_menu_hub)
 	_tutorial_overlay = BeginnerTutorialOverlay.new()
 	_tutorial_overlay.visible = false
 	root.add_child(_tutorial_overlay)
@@ -1331,7 +1447,8 @@ func _build_ui() -> void:
 		_social_panel, _death_modal, _dialogue_modal, _world_map_panel,
 		_skill_book_panel, _skill_tree_panel, _settings_panel, _boutique_panel,
 		_teleport_modal, _admin_panel, _expansion_panel, _competitive_panel,
-		_char_profile_panel, _mount_panel, _marketplace_panel, _inventory_panel, _quest_journal,
+		_char_profile_panel, _mount_panel, _marketplace_panel, _stat_alloc_panel,
+		_main_menu_hub, _inventory_panel, _quest_journal,
 		_enhancement_panel, _profession_panel
 	]:
 		if modal_node != null and not modal_node.is_in_group("blocking_ui_modals"):
