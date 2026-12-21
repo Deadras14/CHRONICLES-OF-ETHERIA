@@ -52,6 +52,7 @@ func set_gold(g: int) -> void:
 func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	KenneyUIBridge.apply_theme(self)
 	_build_ui()
 
 
@@ -67,7 +68,7 @@ func _build_ui() -> void:
 
 	_panel = PanelContainer.new()
 	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1000, 580), get_viewport_rect().size)
-	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD))
 	center.add_child(_panel)
 
 	var main_vbox := VBoxContainer.new()
@@ -503,6 +504,10 @@ func set_filter_category(cat: String) -> void:
 func open_panel() -> void:
 	if _panel != null:
 		EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1000, 580), get_viewport_rect().size)
+	if _inv != null and _preview_root != null and _preview_root.get_child_count() > 0:
+		var inst := _preview_root.get_child(0) as Node3D
+		if inst != null:
+			EquipmentAppearanceManager.apply_equipped_appearance(inst, _inv.get_equipped())
 	refresh()
 	visible = true
 	if _panel != null:
@@ -527,6 +532,8 @@ func set_preview_class(class_id: String) -> void:
 		return
 	inst.rotation.y = deg_to_rad(18.0)
 	_preview_root.add_child(inst)
+	if _inv != null:
+		EquipmentAppearanceManager.apply_equipped_appearance(inst, _inv.get_equipped())
 	var ap := inst.get_node_or_null("AnimationPlayer") as AnimationPlayer
 	if ap != null and ap.has_animation("Idle"):
 		var anim := ap.get_animation("Idle")

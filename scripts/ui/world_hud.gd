@@ -104,6 +104,9 @@ var _marketplace_panel: MarketplacePanel
 var _stat_alloc_panel: StatAllocationPanel
 var _main_menu_hub: MainMenuHubModal
 var _tutorial_overlay: BeginnerTutorialOverlay
+var _hp_pot_btn: Button
+var _mp_pot_btn: Button
+var _basic_atk_btn: Button
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
 var _nav_open: bool = false
@@ -275,6 +278,12 @@ func bind_inventory_manager(inv: InventoryManager) -> void:
 		_enhancement_panel.bind_managers(inv, _quest_manager)
 	if inv != null and not inv.legendary_acquired.is_connected(_on_legendary_acquired):
 		inv.legendary_acquired.connect(_on_legendary_acquired)
+	if inv != null:
+		if not inv.inventory_changed.is_connected(_refresh_potion_buttons):
+			inv.inventory_changed.connect(_refresh_potion_buttons)
+		if not inv.equipment_changed.is_connected(_on_hud_equipment_changed):
+			inv.equipment_changed.connect(_on_hud_equipment_changed)
+	_refresh_potion_buttons()
 
 
 func toggle_enhancement(slot_idx: int = -1) -> void:
@@ -468,6 +477,8 @@ func close_all_panels() -> void:
 	]:
 		if p != null and p is Control:
 			(p as Control).visible = false
+	if _event_hud != null:
+		_event_hud.visible = true
 
 
 func has_open_panel() -> bool:
@@ -589,6 +600,8 @@ func open_exclusive_panel(panel_id: String) -> void:
 		return
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _event_hud != null:
+		_event_hud.visible = false
 	match pid:
 		"character":
 			if _char_profile_panel != null:
@@ -790,8 +803,8 @@ func _build_ui() -> void:
 	tl_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	tl_panel.offset_left = 18
 	tl_panel.offset_top = 16
-	tl_panel.offset_right = 335
-	tl_panel.offset_bottom = 186
+	tl_panel.offset_right = 340
+	tl_panel.offset_bottom = 204
 	tl_panel.tooltip_text = "Click to open Character Profile & Full Stats"
 	tl_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	tl_panel.gui_input.connect(func(ev: InputEvent) -> void:
@@ -885,14 +898,14 @@ func _build_ui() -> void:
 	_gold_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
 	tl_vbox.add_child(_gold_label)
 
-	# Top-right: Location + Minimap + Return Button
+	# Top-right: Location + Minimap + Menu & Quick Access (guaranteed inside viewport)
 	var tr_vbox := VBoxContainer.new()
 	tr_vbox.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr_vbox.offset_left = -260
-	tr_vbox.offset_top = 16
-	tr_vbox.offset_right = -18
-	tr_vbox.offset_bottom = 260
-	tr_vbox.add_theme_constant_override("separation", 8)
+	tr_vbox.offset_left = -262
+	tr_vbox.offset_top = 12
+	tr_vbox.offset_right = -14
+	tr_vbox.offset_bottom = 320
+	tr_vbox.add_theme_constant_override("separation", 6)
 	root.add_child(tr_vbox)
 
 	var loc_panel := PanelContainer.new()
@@ -1046,11 +1059,13 @@ func _build_ui() -> void:
 	_nav_toggle_btn.pressed.connect(func() -> void: open_main_menu_hub("character"))
 	tr_vbox.add_child(_nav_toggle_btn)
 
-	# Always-visible compact core MMORPG quick-access bar (CHAR, INV, SKILLS, QUESTS, GUILD)
-	var quick_bar := HBoxContainer.new()
+	# Always-visible compact core MMORPG quick-access grid (guaranteed zero overflow)
+	var quick_bar := GridContainer.new()
 	quick_bar.name = "CoreQuickAccessBar"
-	quick_bar.alignment = BoxContainer.ALIGNMENT_END
-	quick_bar.add_theme_constant_override("separation", 4)
+	quick_bar.columns = 3
+	quick_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	quick_bar.add_theme_constant_override("h_separation", 4)
+	quick_bar.add_theme_constant_override("v_separation", 4)
 	tr_vbox.add_child(quick_bar)
 	for qdef in [
 		{"name": "QuickCharBtn", "text": "CHAR", "tip": "Character Profile", "pid": "character"},
@@ -1058,16 +1073,22 @@ func _build_ui() -> void:
 		{"name": "QuickSkillsBtn", "text": "SKILLS", "tip": "Skills (T)", "pid": "skills"},
 		{"name": "QuickQuestsBtn", "text": "QUESTS", "tip": "Quests (J)", "pid": "quests"},
 		{"name": "QuickGuildBtn", "text": "GUILD", "tip": "Guild & Social (O)", "pid": "guild"},
+		{"name": "QuickMapBtn", "text": "MAP", "tip": "World Map (M)", "pid": "map"},
 	]:
 		var qb := Button.new()
 		qb.name = str(qdef["name"])
 		qb.text = str(qdef["text"])
 		qb.tooltip_text = str(qdef["tip"])
-		qb.custom_minimum_size = Vector2(46, 26)
+		qb.custom_minimum_size = Vector2(74, 26)
 		qb.add_theme_font_size_override("font_size", 10)
-		EtheriaAuthTheme.style_secondary_button(qb)
+		KenneyUIBridge.style_button(qb, "default")
 		var pid_ref := str(qdef["pid"])
-		qb.pressed.connect(func() -> void: open_exclusive_panel(pid_ref))
+		qb.pressed.connect(func() -> void:
+			if pid_ref == "map":
+				toggle_world_map()
+			else:
+				open_exclusive_panel(pid_ref)
+		)
 		quick_bar.add_child(qb)
 
 	_nav_drawer = PanelContainer.new()
@@ -1215,71 +1236,59 @@ func _build_ui() -> void:
 	_quest_toast_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 	root.add_child(_quest_toast_label)
 
+	# Bottom-center utility bar: HP Potion, MP Potion, Dash, Mount
 	var hotbar_wrap := HBoxContainer.new()
 	_hotbar_wrap = hotbar_wrap
-	hotbar_wrap.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hotbar_wrap.offset_top = -82
-	hotbar_wrap.offset_bottom = -12
+	hotbar_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hotbar_wrap.offset_left = -220
+	hotbar_wrap.offset_right = 120
+	hotbar_wrap.offset_top = -76
+	hotbar_wrap.offset_bottom = -14
 	hotbar_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 	hotbar_wrap.add_theme_constant_override("separation", 8)
 	hotbar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hotbar_wrap)
 
-	# Quick HP & MP Potion Buttons
-	var hp_pot_btn := Button.new()
-	hp_pot_btn.name = "QuickHpPotionBtn"
-	hp_pot_btn.text = "HP"
-	hp_pot_btn.tooltip_text = "Use HP Potion (Z)"
-	hp_pot_btn.custom_minimum_size = Vector2(54, 54)
+	# Quick HP & MP Potion Buttons with live inventory stack counts
+	_hp_pot_btn = Button.new()
+	_hp_pot_btn.name = "QuickHpPotionBtn"
+	_hp_pot_btn.text = "x0"
+	_hp_pot_btn.tooltip_text = "Use HP Potion (Z)"
+	_hp_pot_btn.custom_minimum_size = Vector2(62, 54)
 	if ResourceLoader.exists("res://assets/ui/item_icons/potion_hp_minor.png"):
-		hp_pot_btn.icon = load("res://assets/ui/item_icons/potion_hp_minor.png") as Texture2D
-		hp_pot_btn.expand_icon = true
-	EtheriaAuthTheme.style_secondary_button(hp_pot_btn)
-	hp_pot_btn.pressed.connect(func() -> void:
+		_hp_pot_btn.icon = load("res://assets/ui/item_icons/potion_hp_minor.png") as Texture2D
+		_hp_pot_btn.expand_icon = true
+	KenneyUIBridge.style_button(_hp_pot_btn, "danger")
+	_hp_pot_btn.pressed.connect(func() -> void:
 		if _inventory_manager != null:
 			_inventory_manager.use_quick_potion("hp")
+			_refresh_potion_buttons()
 	)
-	hotbar_wrap.add_child(hp_pot_btn)
+	hotbar_wrap.add_child(_hp_pot_btn)
 
-	var mp_pot_btn := Button.new()
-	mp_pot_btn.name = "QuickMpPotionBtn"
-	mp_pot_btn.text = "MP"
-	mp_pot_btn.tooltip_text = "Use MP Potion (X)"
-	mp_pot_btn.custom_minimum_size = Vector2(54, 54)
+	_mp_pot_btn = Button.new()
+	_mp_pot_btn.name = "QuickMpPotionBtn"
+	_mp_pot_btn.text = "x0"
+	_mp_pot_btn.tooltip_text = "Use MP Potion (X)"
+	_mp_pot_btn.custom_minimum_size = Vector2(62, 54)
 	if ResourceLoader.exists("res://assets/ui/item_icons/potion_mp_minor.png"):
-		mp_pot_btn.icon = load("res://assets/ui/item_icons/potion_mp_minor.png") as Texture2D
-		mp_pot_btn.expand_icon = true
-	EtheriaAuthTheme.style_secondary_button(mp_pot_btn)
-	mp_pot_btn.pressed.connect(func() -> void:
+		_mp_pot_btn.icon = load("res://assets/ui/item_icons/potion_mp_minor.png") as Texture2D
+		_mp_pot_btn.expand_icon = true
+	KenneyUIBridge.style_button(_mp_pot_btn, "default")
+	_mp_pot_btn.pressed.connect(func() -> void:
 		if _inventory_manager != null:
 			_inventory_manager.use_quick_potion("mp")
+			_refresh_potion_buttons()
 	)
-	hotbar_wrap.add_child(mp_pot_btn)
-
-	# Visible Basic Attack Button (PC & Touch)
-	var basic_atk_btn := Button.new()
-	basic_atk_btn.name = "BasicAttackBtn"
-	basic_atk_btn.text = "ATK"
-	basic_atk_btn.tooltip_text = "Basic Attack (Left Click / 1)"
-	basic_atk_btn.custom_minimum_size = Vector2(64, 60)
-	EtheriaAuthTheme.style_primary_button(basic_atk_btn)
-	basic_atk_btn.pressed.connect(func() -> void:
-		if _skill_ctrl != null:
-			_skill_ctrl.activate_slot(0)
-	)
-	hotbar_wrap.add_child(basic_atk_btn)
-
-	_hotbar_hbox = HBoxContainer.new()
-	_hotbar_hbox.add_theme_constant_override("separation", 8)
-	hotbar_wrap.add_child(_hotbar_hbox)
+	hotbar_wrap.add_child(_mp_pot_btn)
 
 	# Quick Dash & Quick Mount Buttons
 	var dash_hud_btn := Button.new()
 	dash_hud_btn.name = "QuickDashBtn"
 	dash_hud_btn.text = "DASH"
 	dash_hud_btn.tooltip_text = "Dash / Dodge (Q)"
-	dash_hud_btn.custom_minimum_size = Vector2(60, 54)
-	EtheriaAuthTheme.style_secondary_button(dash_hud_btn)
+	dash_hud_btn.custom_minimum_size = Vector2(62, 54)
+	KenneyUIBridge.style_button(dash_hud_btn, "default")
 	dash_hud_btn.pressed.connect(func() -> void:
 		if _player != null and is_instance_valid(_player):
 			_player.trigger_dash()
@@ -1291,7 +1300,7 @@ func _build_ui() -> void:
 	mount_hud_btn.text = "MOUNT"
 	mount_hud_btn.tooltip_text = "Summon / Dismount Active Mount (R)"
 	mount_hud_btn.custom_minimum_size = Vector2(72, 54)
-	EtheriaAuthTheme.style_secondary_button(mount_hud_btn)
+	KenneyUIBridge.style_button(mount_hud_btn, "gold")
 	mount_hud_btn.pressed.connect(func() -> void:
 		if _mount_manager != null and _player != null and is_instance_valid(_player):
 			if _mount_manager.get_owned_mount_ids().is_empty():
@@ -1300,6 +1309,40 @@ func _build_ui() -> void:
 				_mount_manager.toggle_quick_mount(_player)
 	)
 	hotbar_wrap.add_child(mount_hud_btn)
+
+	# Bottom-right Combat Cluster: Class Skill Hotbar + Prominent Sword Basic Attack Button
+	var combat_br := HBoxContainer.new()
+	combat_br.name = "BottomRightCombatCluster"
+	combat_br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	combat_br.offset_left = -430
+	combat_br.offset_top = -86
+	combat_br.offset_right = -18
+	combat_br.offset_bottom = -14
+	combat_br.alignment = BoxContainer.ALIGNMENT_END
+	combat_br.add_theme_constant_override("separation", 8)
+	combat_br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(combat_br)
+
+	_hotbar_hbox = HBoxContainer.new()
+	_hotbar_hbox.add_theme_constant_override("separation", 6)
+	combat_br.add_child(_hotbar_hbox)
+
+	_basic_atk_btn = Button.new()
+	_basic_atk_btn.name = "BasicAttackBtn"
+	_basic_atk_btn.text = ""
+	_basic_atk_btn.tooltip_text = "Basic Attack (Left Click / 1)"
+	_basic_atk_btn.custom_minimum_size = Vector2(72, 72)
+	_basic_atk_btn.expand_icon = true
+	if ResourceLoader.exists("res://assets/ui/item_icons/attack_sword.png"):
+		_basic_atk_btn.icon = load("res://assets/ui/item_icons/attack_sword.png") as Texture2D
+	_basic_atk_btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_round_badge_style(Color(0.86, 0.68, 0.30, 0.96)))
+	_basic_atk_btn.add_theme_stylebox_override("hover", KenneyUIBridge.make_round_badge_style(Color(1.0, 0.84, 0.44, 1.0)))
+	_basic_atk_btn.add_theme_stylebox_override("pressed", KenneyUIBridge.make_round_badge_style(Color(0.62, 0.46, 0.18, 0.98)))
+	_basic_atk_btn.pressed.connect(func() -> void:
+		if _skill_ctrl != null:
+			_skill_ctrl.activate_slot(0)
+	)
+	combat_br.add_child(_basic_atk_btn)
 
 	_tooltip = SkillTooltipPanel.new()
 	root.add_child(_tooltip)
@@ -1322,23 +1365,50 @@ func _build_ui() -> void:
 	_level_up_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 	_level_up_banner.add_child(_level_up_label)
 
+	_event_hud = WorldEventHud.new()
+	root.add_child(_event_hud)
+
+	_dungeon_hud = DungeonHud.new()
+	root.add_child(_dungeon_hud)
+
+	_party_hud = PartyHud.new()
+	root.add_child(_party_hud)
+
+	_chat_panel = ChatPanel.new()
+	root.add_child(_chat_panel)
+
+	_mobile_hud = MobileTouchHud.new()
+	_mobile_hud.add_to_group("mobile_touch_hud")
+	root.add_child(_mobile_hud)
+
+	# Dedicated high-priority ModalLayer so HUD overlays (ChatPanel, WorldEventHud) never overlap modals
+	var modal_layer := CanvasLayer.new()
+	modal_layer.name = "ModalLayer"
+	modal_layer.layer = 25
+	add_child(modal_layer)
+	var modal_root := Control.new()
+	modal_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	KenneyUIBridge.apply_theme(modal_root)
+	modal_layer.add_child(modal_root)
+
 	_quest_journal = QuestJournalPanel.new()
-	root.add_child(_quest_journal)
+	modal_root.add_child(_quest_journal)
 
 	_inventory_panel = InventoryPanel.new()
-	root.add_child(_inventory_panel)
+	modal_root.add_child(_inventory_panel)
 
 	_enhancement_panel = EnhancementPanel.new()
-	root.add_child(_enhancement_panel)
+	modal_root.add_child(_enhancement_panel)
 
 	_legendary_modal = LegendaryAcquisitionModal.new()
-	root.add_child(_legendary_modal)
+	modal_root.add_child(_legendary_modal)
 
 	_profession_panel = ProfessionPanel.new()
-	root.add_child(_profession_panel)
+	modal_root.add_child(_profession_panel)
 
 	_crafting_panel = CraftingPanel.new()
-	root.add_child(_crafting_panel)
+	modal_root.add_child(_crafting_panel)
 
 	_gather_box = PanelContainer.new()
 	_gather_box.visible = false
@@ -1368,23 +1438,14 @@ func _build_ui() -> void:
 	_gather_bar.custom_minimum_size = Vector2(0, 12)
 	gvbox.add_child(_gather_bar)
 
-	_dungeon_hud = DungeonHud.new()
-	root.add_child(_dungeon_hud)
-
-	_party_hud = PartyHud.new()
-	root.add_child(_party_hud)
-
-	_chat_panel = ChatPanel.new()
-	root.add_child(_chat_panel)
-
 	_social_panel = SocialPanel.new()
-	root.add_child(_social_panel)
+	modal_root.add_child(_social_panel)
 
 	_death_modal = DeathRespawnModal.new()
-	root.add_child(_death_modal)
+	modal_root.add_child(_death_modal)
 
 	_dialogue_modal = NpcDialogueModal.new()
-	root.add_child(_dialogue_modal)
+	modal_root.add_child(_dialogue_modal)
 
 	_world_map_panel = WorldMapPanel.new()
 	_world_map_panel.navigate_requested.connect(func(target_pos: Vector3, label: String) -> void:
@@ -1393,42 +1454,35 @@ func _build_ui() -> void:
 		elif _quest_nav != null and _quest_nav.has_method("navigate_to"):
 			_quest_nav.navigate_to(target_pos, label)
 	)
-	root.add_child(_world_map_panel)
+	modal_root.add_child(_world_map_panel)
 
 	_skill_book_panel = SkillBookPanel.new()
-	root.add_child(_skill_book_panel)
+	modal_root.add_child(_skill_book_panel)
 
 	_skill_tree_panel = SkillTreePanel.new()
-	root.add_child(_skill_tree_panel)
-
-	_mobile_hud = MobileTouchHud.new()
-	_mobile_hud.add_to_group("mobile_touch_hud")
-	root.add_child(_mobile_hud)
+	modal_root.add_child(_skill_tree_panel)
 
 	_settings_panel = SettingsPanel.new()
 	_settings_panel.settings_applied.connect(apply_hud_preferences)
 	_settings_panel.home_confirmed.connect(func() -> void: return_to_characters_requested.emit())
 	_settings_panel.logout_confirmed.connect(func() -> void: logout_requested.emit())
-	root.add_child(_settings_panel)
+	modal_root.add_child(_settings_panel)
 	apply_hud_preferences(_settings_panel.get_settings_data())
 
-	_event_hud = WorldEventHud.new()
-	root.add_child(_event_hud)
-
 	_boutique_panel = BoutiquePanel.new()
-	root.add_child(_boutique_panel)
+	modal_root.add_child(_boutique_panel)
 
 	_teleport_modal = TeleportModal.new()
-	root.add_child(_teleport_modal)
+	modal_root.add_child(_teleport_modal)
 
 	_admin_panel = AdminPanel.new()
-	root.add_child(_admin_panel)
+	modal_root.add_child(_admin_panel)
 
 	_expansion_panel = ProgressionExpansionPanel.new()
-	root.add_child(_expansion_panel)
+	modal_root.add_child(_expansion_panel)
 
 	_competitive_panel = CompetitivePanel.new()
-	root.add_child(_competitive_panel)
+	modal_root.add_child(_competitive_panel)
 	_raid_mgr = RaidInstanceManager.new()
 	_raid_mgr.name = "RaidInstanceManager"
 	add_child(_raid_mgr)
@@ -1436,24 +1490,24 @@ func _build_ui() -> void:
 	root.add_child(_raid_hud)
 	_raid_hud.bind_manager(_raid_mgr, 1, "Adventurer", "Warrior")
 	_char_profile_panel = CharacterProfilePanel.new()
-	root.add_child(_char_profile_panel)
+	modal_root.add_child(_char_profile_panel)
 	KenneyUIBridge.apply_theme(root)
 	_mount_manager = MountManager.new()
 	_mount_manager.name = "MountManager"
 	add_child(_mount_manager)
 	_mount_panel = MountCollectionPanel.new()
 	_mount_panel.bind_mount_manager(_mount_manager)
-	root.add_child(_mount_panel)
+	modal_root.add_child(_mount_panel)
 	_marketplace_panel = MarketplacePanel.new()
-	root.add_child(_marketplace_panel)
+	modal_root.add_child(_marketplace_panel)
 	_stat_alloc_panel = StatAllocationPanel.new()
-	root.add_child(_stat_alloc_panel)
+	modal_root.add_child(_stat_alloc_panel)
 	_main_menu_hub = MainMenuHubModal.new()
 	_main_menu_hub.feature_selected.connect(_on_hub_feature_selected)
-	root.add_child(_main_menu_hub)
+	modal_root.add_child(_main_menu_hub)
 	_tutorial_overlay = BeginnerTutorialOverlay.new()
 	_tutorial_overlay.visible = false
-	root.add_child(_tutorial_overlay)
+	modal_root.add_child(_tutorial_overlay)
 
 	for modal_node in [
 		_social_panel, _death_modal, _dialogue_modal, _world_map_panel,
@@ -1606,6 +1660,28 @@ func get_raid_manager() -> RaidInstanceManager:
 
 func get_character_profile_panel() -> CharacterProfilePanel:
 	return _char_profile_panel
+
+
+func _refresh_potion_buttons() -> void:
+	if _inventory_manager == null:
+		return
+	var hp_cnt := 0
+	for pid in ["potion_health_minor", "potion_hp_lesser", "potion_hp_greater", "potion_hp_superior", "potion_hp_legendary"]:
+		hp_cnt += _inventory_manager.get_item_count(pid)
+	var mp_cnt := 0
+	for pid in ["potion_mana_minor", "potion_mp_lesser", "potion_mp_greater", "potion_mp_superior", "potion_mp_legendary"]:
+		mp_cnt += _inventory_manager.get_item_count(pid)
+	if _hp_pot_btn != null:
+		_hp_pot_btn.text = "x%d" % hp_cnt
+		_hp_pot_btn.disabled = hp_cnt <= 0
+	if _mp_pot_btn != null:
+		_mp_pot_btn.text = "x%d" % mp_cnt
+		_mp_pot_btn.disabled = mp_cnt <= 0
+
+
+func _on_hud_equipment_changed() -> void:
+	if _char_profile_panel != null and _char_profile_panel.visible:
+		sync_character_profile()
 
 
 func sync_character_profile(world_model: Node3D = null) -> void:

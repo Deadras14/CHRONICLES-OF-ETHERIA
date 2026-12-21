@@ -78,11 +78,11 @@ func _build_ui() -> void:
 	_skip_btn = Button.new()
 	_skip_btn.text = "SKIP [ESC]"
 	_skip_btn.visible = false
-	_skip_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_skip_btn.offset_left = -150
-	_skip_btn.offset_right = -24
-	_skip_btn.offset_top = -54
-	_skip_btn.offset_bottom = -18
+	_skip_btn.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_skip_btn.offset_left = -70
+	_skip_btn.offset_right = 70
+	_skip_btn.offset_top = 18
+	_skip_btn.offset_bottom = 52
 	EtheriaAuthTheme.style_secondary_button(_skip_btn)
 	_skip_btn.pressed.connect(skip)
 	root.add_child(_skip_btn)

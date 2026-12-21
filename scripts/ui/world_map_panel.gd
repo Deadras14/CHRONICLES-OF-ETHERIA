@@ -135,8 +135,7 @@ func _on_nav_path_updated(points: PackedVector3Array, _dest_pos: Vector3) -> voi
 
 
 func _ready() -> void:
-	if ResourceLoader.exists(CLASSIC_THEME_PATH):
-		theme = load(CLASSIC_THEME_PATH) as Theme
+	KenneyUIBridge.apply_theme(self)
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()

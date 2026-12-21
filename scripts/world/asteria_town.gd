@@ -66,58 +66,114 @@ func _build_plaza_and_roads() -> void:
 
 
 func _build_fountain_landmark() -> void:
-	# Central Asteria Etheria Fountain
-	var basin := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 2.8
-	cyl.bottom_radius = 3.1
-	cyl.height = 0.45
-	basin.mesh = cyl
+	# Multi-tiered Fantasy Capital Fountain of Asteria (stone + gold trim + water + splash VFX + Ethereal Core)
 	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color(0.32, 0.35, 0.42)
-	stone_mat.roughness = 0.85
-	basin.material_override = stone_mat
-	basin.position = Vector3(0.0, 0.22, 0.0)
-	add_child(basin)
+	stone_mat.albedo_color = Color(0.28, 0.31, 0.38)
+	stone_mat.roughness = 0.78
 
-	var water := MeshInstance3D.new()
-	var wcyl := CylinderMesh.new()
-	wcyl.top_radius = 2.45
-	wcyl.bottom_radius = 2.45
-	wcyl.height = 0.12
-	water.mesh = wcyl
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.albedo_color = Color(0.86, 0.68, 0.28)
+	gold_mat.metallic = 0.72
+	gold_mat.roughness = 0.28
+
+	# Stepped octagonal outer plinth & basin
+	for tier_def in [
+		{"r_top": 3.45, "r_bot": 3.65, "h": 0.22, "y": 0.11, "mat": stone_mat},
+		{"r_top": 3.00, "r_bot": 3.20, "h": 0.42, "y": 0.42, "mat": stone_mat},
+		{"r_top": 3.06, "r_bot": 3.06, "h": 0.08, "y": 0.63, "mat": gold_mat},
+		{"r_top": 1.35, "r_bot": 1.50, "h": 0.55, "y": 0.85, "mat": stone_mat},
+		{"r_top": 1.42, "r_bot": 1.42, "h": 0.07, "y": 1.14, "mat": gold_mat},
+	]:
+		var m := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = float(tier_def["r_top"])
+		cm.bottom_radius = float(tier_def["r_bot"])
+		cm.height = float(tier_def["h"])
+		cm.radial_segments = 16
+		m.mesh = cm
+		m.material_override = tier_def["mat"]
+		m.position = Vector3(0.0, float(tier_def["y"]), 0.0)
+		add_child(m)
+
+	# Shimmering lower & upper water surfaces
 	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.22, 0.66, 0.92, 0.82)
+	wmat.albedo_color = Color(0.18, 0.62, 0.94, 0.84)
 	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wmat.roughness = 0.15
+	wmat.roughness = 0.08
+	wmat.metallic = 0.15
 	wmat.emission_enabled = true
-	wmat.emission = Color(0.14, 0.48, 0.78)
-	wmat.emission_energy_multiplier = 0.45
-	water.material_override = wmat
-	water.position = Vector3(0.0, 0.42, 0.0)
-	add_child(water)
+	wmat.emission = Color(0.14, 0.52, 0.88)
+	wmat.emission_energy_multiplier = 0.55
+	for w_def in [
+		{"r": 2.75, "y": 0.58},
+		{"r": 1.18, "y": 1.12},
+	]:
+		var water := MeshInstance3D.new()
+		var wcyl := CylinderMesh.new()
+		wcyl.top_radius = float(w_def["r"])
+		wcyl.bottom_radius = float(w_def["r"])
+		wcyl.height = 0.08
+		wcyl.radial_segments = 16
+		water.mesh = wcyl
+		water.material_override = wmat
+		water.position = Vector3(0.0, float(w_def["y"]), 0.0)
+		add_child(water)
 
-	_spawn_asset(PILLAR_DECOR, Vector3(0.0, 0.35, 0.0), Vector3.ZERO, Vector3(0.9, 0.75, 0.9))
+	# Carved KayKit central pillar + 4 corner gilded bollards
+	_spawn_asset(PILLAR_DECOR, Vector3(0.0, 0.95, 0.0), Vector3.ZERO, Vector3(0.85, 0.85, 0.85))
+	for ang_idx in 4:
+		var ang := float(ang_idx) * (PI * 0.5) + PI * 0.25
+		_spawn_asset(TORCH, Vector3(cos(ang) * 3.85, 0.0, sin(ang) * 3.85))
 
+	# Fountain water arc particles
+	var splash := GPUParticles3D.new()
+	splash.amount = 32
+	splash.lifetime = 1.4
+	splash.position = Vector3(0.0, 2.35, 0.0)
+	var spmat := ParticleProcessMaterial.new()
+	spmat.direction = Vector3(0.0, 1.0, 0.0)
+	spmat.spread = 42.0
+	spmat.initial_velocity_min = 1.8
+	spmat.initial_velocity_max = 2.6
+	spmat.gravity = Vector3(0.0, -5.2, 0.0)
+	spmat.scale_min = 0.06
+	spmat.scale_max = 0.12
+	spmat.color = Color(0.68, 0.92, 1.0, 0.8)
+	splash.process_material = spmat
+	var drop := SphereMesh.new()
+	drop.radius = 0.45
+	drop.height = 0.9
+	drop.material = wmat
+	splash.draw_pass_1 = drop
+	add_child(splash)
+
+	# Floating Ethereal Core Crystal + soft cyan light
 	_crystal = MeshInstance3D.new()
 	var prism := PrismMesh.new()
-	prism.size = Vector3(0.75, 1.35, 0.75)
+	prism.size = Vector3(0.65, 1.25, 0.65)
 	_crystal.mesh = prism
 	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.45, 0.82, 1.0)
+	cmat.albedo_color = Color(0.45, 0.88, 1.0)
 	cmat.emission_enabled = true
-	cmat.emission = Color(0.32, 0.72, 1.0)
-	cmat.emission_energy_multiplier = 1.6
+	cmat.emission = Color(0.32, 0.78, 1.0)
+	cmat.emission_energy_multiplier = 1.85
 	_crystal.material_override = cmat
-	_crystal.position = Vector3(0.0, 3.25, 0.0)
+	_crystal.position = Vector3(0.0, 3.35, 0.0)
 	add_child(_crystal)
 
-	_add_box_collider(Vector3(0.0, 1.0, 0.0), Vector3(5.6, 2.0, 5.6))
+	var fl := OmniLight3D.new()
+	fl.light_color = Color(0.42, 0.82, 1.0)
+	fl.light_energy = 1.6
+	fl.omni_range = 9.0
+	fl.position = Vector3(0.0, 3.2, 0.0)
+	add_child(fl)
+
+	_add_box_collider(Vector3(0.0, 1.0, 0.0), Vector3(6.2, 2.0, 6.2))
 
 	var save_pt := Interactable.new()
 	save_pt.name = "AsteriaSavePoint"
 	save_pt.interaction_prompt = "Activate Asteria Save Point"
-	save_pt.position = Vector3(0.0, 0.8, 3.2)
+	save_pt.position = Vector3(0.0, 0.8, 3.8)
 	var sc_col := CollisionShape3D.new()
 	var sc_box := BoxShape3D.new()
 	sc_box.size = Vector3(2.5, 2.0, 2.5)
