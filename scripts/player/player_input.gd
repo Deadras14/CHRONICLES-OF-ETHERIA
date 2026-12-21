@@ -111,7 +111,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if not modal_open and not typing_text and not (focus_owner is Button):
+				var click_res := _classify_world_left_click(mb.position)
+				if click_res == "interact":
+					interact_requested.emit()
+					get_viewport().set_input_as_handled()
+					return
+				elif click_res == "attack":
+					attack_requested.emit()
+					get_viewport().set_input_as_handled()
+					return
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			if mb.pressed and not modal_open and not typing_text:
 				_rmb_orbiting = true
 				if is_inside_tree() and DisplayServer.get_name() != "headless":
@@ -158,3 +169,50 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not modal_open and _camera_rig != null:
 			_camera_rig.zoom_by(zoom_step)
 			get_viewport().set_input_as_handled()
+
+
+func _classify_world_left_click(screen_pos: Vector2) -> String:
+	var vp := get_viewport()
+	if vp == null:
+		return "attack"
+	var cam := vp.get_camera_3d()
+	var owner_3d := get_parent() as Node3D
+	if cam == null or owner_3d == null or not owner_3d.is_inside_tree():
+		return "attack"
+	var world_3d := owner_3d.get_world_3d()
+	if world_3d == null:
+		return "attack"
+	var space_state := world_3d.direct_space_state
+	if space_state == null:
+		return "attack"
+
+	var ray_from := cam.project_ray_origin(screen_pos)
+	var ray_to := ray_from + cam.project_ray_normal(screen_pos) * 90.0
+
+	# 1. Check Interactable (NPC / Portal / Save Point / Station) on collision_mask = 4
+	var area_q := PhysicsRayQueryParameters3D.create(ray_from, ray_to, 4)
+	area_q.collide_with_areas = true
+	area_q.collide_with_bodies = false
+	var area_hit := space_state.intersect_ray(area_q)
+	if not area_hit.is_empty():
+		var col: Variant = area_hit.get("collider", null)
+		if col is Interactable and (col as Interactable).can_interact(owner_3d):
+			if owner_3d.global_position.distance_to((col as Node3D).global_position) <= 4.5:
+				return "interact"
+
+	# 2. Check Monster bodies (MonsterEntity / DungeonMonster / WorldBoss)
+	var body_q := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
+	body_q.collide_with_areas = false
+	body_q.collide_with_bodies = true
+	body_q.exclude = [owner_3d.get_rid()] if owner_3d is CollisionObject3D else []
+	var body_hit := space_state.intersect_ray(body_q)
+	if not body_hit.is_empty():
+		var bcol: Variant = body_hit.get("collider", null)
+		if bcol is Node and ((bcol as Node).has_method("is_alive") or (bcol as Node).get("monster_level") != null or (bcol as Node).is_in_group("dungeon_monsters")):
+			var huds := get_tree().get_nodes_in_group("world_hud")
+			for h in huds:
+				if h.has_method("set_monster_target"):
+					h.call("set_monster_target", bcol)
+			return "attack"
+
+	return "attack"
