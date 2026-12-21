@@ -1,0 +1,91 @@
+[
+ {
+  "name": "mount_riding_horse",
+  "category": "mounts",
+  "physics": "none",
+  "mass_kg": 500,
+  "colliders": 0,
+  "collider_tris": 0,
+  "wind": false,
+  "tris_lod0": 6032,
+  "tris_lod1": 6032,
+  "animated": true,
+  "animations": [
+   "riding_horse_idle_loop",
+   "riding_horse_walk_loop",
+   "riding_horse_trot_loop",
+   "riding_horse_gallop_loop",
+   "riding_horse_graze_loop",
+   "riding_horse_jump",
+   "riding_horse_rear",
+   "riding_horse_hit",
+   "riding_horse_death"
+  ],
+  "bones": 25,
+  "size_m": [
+   0.73,
+   2.33,
+   1.94
+  ],
+  "capsule_radius_m": 0.3875,
+  "capsule_height_m": 1.5362000000000002,
+  "clip_frames": {
+   "riding_horse_idle_loop": 120,
+   "riding_horse_walk_loop": 36,
+   "riding_horse_trot_loop": 24,
+   "riding_horse_gallop_loop": 20,
+   "riding_horse_graze_loop": 120,
+   "riding_horse_jump": 42,
+   "riding_horse_rear": 64,
+   "riding_horse_hit": 24,
+   "riding_horse_death": 72
+  },
+  "saddle_seat_bone": "riding_horse_saddle_seat",
+  "saddle_seat_height_m": 1.54
+ },
+ {
+  "name": "mount_raptor",
+  "category": "mounts",
+  "physics": "none",
+  "mass_kg": 350,
+  "colliders": 0,
+  "collider_tris": 0,
+  "wind": false,
+  "tris_lod0": 3238,
+  "tris_lod1": 3238,
+  "animated": true,
+  "animations": [
+   "raptor_idle_loop",
+   "raptor_walk_loop",
+   "raptor_trot_loop",
+   "raptor_gallop_loop",
+   "raptor_sniff_loop",
+   "raptor_jump",
+   "raptor_attack",
+   "raptor_hit",
+   "raptor_death"
+  ],
+  "bones": 24,
+  "size_m": [
+   0.71,
+   3.02,
+   1.62
+  ],
+  "attack_hit_frame": 19,
+  "capsule_radius_m": 0.35,
+  "capsule_height_m": 1.55,
+  "clip_frames": {
+   "raptor_idle_loop": 120,
+   "raptor_walk_loop": 32,
+   "raptor_trot_loop": 22,
+   "raptor_gallop_loop": 16,
+   "raptor_sniff_loop": 120,
+   "raptor_jump": 40,
+   "raptor_attack": 36,
+   "raptor_hit": 24,
+   "raptor_death": 64
+  },
+  "saddle_seat_bone": "raptor_saddle_seat",
+  "saddle_seat_height_m": 1.42
+ }
+]

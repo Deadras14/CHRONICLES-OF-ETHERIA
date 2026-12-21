@@ -20,10 +20,29 @@ const MOUNTS := {
 	"mount_meadow_runner": {
 		"mount_id": "mount_meadow_runner", "name": "Meadow Runner", "rarity": "common",
 		"acquisition": "Beginner Quest / Asteria Stable NPC",
-		"speed_mult": 1.35, "sprint_mult": 1.55, "saddle_y": 1.05, "scale": 1.0,
-		"tint": Color(0.95, 0.90, 0.84),
-		"asset_path": "res://assets/creatures/fantasy_forge/creature_bay_saddle_horse.glb",
-		"idle_anim": "BaySaddleHorse_Skeleton__Idle", "move_anim": "BaySaddleHorse_Skeleton__Gallop",
+		"speed_mult": 1.35, "sprint_mult": 1.55, "saddle_y": 1.54, "scale": 1.0,
+		"tint": Color(0.96, 0.92, 0.88),
+		"asset_path": "res://assets/creatures/stylized_mounts/StylizedMounts_FreeSampler/GLB/mount_riding_horse.glb",
+		"saddle_bone": "riding_horse_saddle_seat",
+		"idle_anim": "riding_horse_idle", "walk_anim": "riding_horse_trot", "move_anim": "riding_horse_gallop",
+	},
+	"mount_crimson_raptor": {
+		"mount_id": "mount_crimson_raptor", "name": "Crimson Velociraptor", "rarity": "uncommon",
+		"acquisition": "Whispering Fields Hunt / Asteria Stable",
+		"speed_mult": 1.35, "sprint_mult": 1.60, "saddle_y": 1.42, "scale": 1.0,
+		"tint": Color(1.0, 0.90, 0.86),
+		"asset_path": "res://assets/creatures/stylized_mounts/StylizedMounts_FreeSampler/GLB/mount_raptor.glb",
+		"saddle_bone": "raptor_saddle_seat",
+		"idle_anim": "raptor_idle", "walk_anim": "raptor_trot", "move_anim": "raptor_gallop",
+	},
+	"mount_stylized_warhorse": {
+		"mount_id": "mount_stylized_warhorse", "name": "Asteria Charger", "rarity": "rare",
+		"acquisition": "Frontier Cavalry Achievement / Asteria Stable",
+		"speed_mult": 1.35, "sprint_mult": 1.62, "saddle_y": 1.54, "scale": 1.05,
+		"tint": Color(0.90, 0.94, 1.0),
+		"asset_path": "res://assets/creatures/stylized_mounts/StylizedMounts_FreeSampler/GLB/mount_riding_horse.glb",
+		"saddle_bone": "riding_horse_saddle_seat",
+		"idle_anim": "riding_horse_idle", "walk_anim": "riding_horse_trot", "move_anim": "riding_horse_gallop",
 	},
 	"mount_forest_stag": {
 		"mount_id": "mount_forest_stag", "name": "Forest Stag", "rarity": "common",
@@ -78,10 +97,11 @@ const MOUNTS := {
 	"mount_storm_runner": {
 		"mount_id": "mount_storm_runner", "name": "Storm Runner", "rarity": "rare",
 		"acquisition": "Rare Open-World Drop",
-		"speed_mult": 1.35, "sprint_mult": 1.60, "saddle_y": 1.05, "scale": 1.05,
+		"speed_mult": 1.35, "sprint_mult": 1.60, "saddle_y": 1.54, "scale": 1.04,
 		"tint": Color(0.55, 0.88, 0.98),
-		"asset_path": "res://assets/creatures/fantasy_forge/creature_bay_saddle_horse.glb",
-		"idle_anim": "BaySaddleHorse_Skeleton__Idle", "move_anim": "BaySaddleHorse_Skeleton__Gallop",
+		"asset_path": "res://assets/creatures/stylized_mounts/StylizedMounts_FreeSampler/GLB/mount_riding_horse.glb",
+		"saddle_bone": "riding_horse_saddle_seat",
+		"idle_anim": "riding_horse_idle", "walk_anim": "riding_horse_trot", "move_anim": "riding_horse_gallop",
 	},
 	# --- Epic ---
 	"mount_celestial_griffin": {

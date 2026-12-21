@@ -313,7 +313,12 @@ func update_mount_motion(is_moving: bool) -> void:
 	var mdef := MountCatalog.get_mount(_active_mount_id)
 	var ap := _mount_visual_root.get_meta("mount_animation_player", null) as AnimationPlayer
 	if ap != null:
-		var anim_name := str(mdef.get("move_anim", "")) if is_moving else str(mdef.get("idle_anim", ""))
+		var anim_name := str(mdef.get("idle_anim", ""))
+		if is_moving:
+			var gallop_anim := str(mdef.get("move_anim", ""))
+			var walk_anim := str(mdef.get("walk_anim", ""))
+			var sprinting := _mounted_player != null and is_instance_valid(_mounted_player) and Vector2(_mounted_player.velocity.x, _mounted_player.velocity.z).length() > (_mounted_player.walk_speed * 1.25)
+			anim_name = gallop_anim if (sprinting or walk_anim.is_empty()) else walk_anim
 		_play_mount_animation(ap, anim_name)
 	_mount_visual_root.position.y = lerpf(_mount_visual_root.position.y, 0.04 if is_moving else 0.0, 0.18)
 

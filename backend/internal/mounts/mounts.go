@@ -44,7 +44,17 @@ var Catalog = map[string]MountDef{
 	"mount_meadow_runner": {
 		MountID: "mount_meadow_runner", Name: "Meadow Runner", Rarity: "common",
 		Acquisition: "Beginner Quest / Asteria Stable NPC", SpeedMult: 1.35, SprintMult: 1.55,
-		AssetPath: "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Frog.fbx", FreePlayObtain: true,
+		AssetPath: "res://assets/creatures/stylized_mounts/StylizedMounts_FreeSampler/GLB/mount_riding_horse.glb", FreePlayObtain: true,
+	},
+	"mount_crimson_raptor": {
+		MountID: "mount_crimson_raptor", Name: "Crimson Velociraptor", Rarity: "uncommon",
+		Acquisition: "Whispering Fields Hunt / Asteria Stable", SpeedMult: 1.35, SprintMult: 1.60,
+		AssetPath: "res://assets/creatures/stylized_mounts/StylizedMounts_FreeSampler/GLB/mount_raptor.glb", FreePlayObtain: true,
+	},
+	"mount_stylized_warhorse": {
+		MountID: "mount_stylized_warhorse", Name: "Asteria Charger", Rarity: "rare",
+		Acquisition: "Frontier Cavalry Achievement / Asteria Stable", SpeedMult: 1.35, SprintMult: 1.62,
+		AssetPath: "res://assets/creatures/stylized_mounts/StylizedMounts_FreeSampler/GLB/mount_riding_horse.glb", FreePlayObtain: true,
 	},
 	"mount_forest_stag": {
 		MountID: "mount_forest_stag", Name: "Forest Stag", Rarity: "common",
