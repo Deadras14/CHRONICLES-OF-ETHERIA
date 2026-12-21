@@ -100,6 +100,61 @@ static func resolve_animation(class_id: String, action_key: String) -> String:
 	return str(SHARED_ACTIONS.get(akey, ""))
 
 
+static var _cached_ual2_knockback: Animation = null
+
+
+static func play_death_animation(model: Node3D, anim_player: AnimationPlayer) -> bool:
+	var ap := anim_player
+	if ap == null and model != null:
+		ap = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		return false
+
+	# 1. Prefer dedicated Death clips (Death_A, Death_B, Death, *_Death, etc.)
+	var best_clip := ""
+	for candidate in ["Death_A", "Death_B", "Death"]:
+		if ap.has_animation(candidate):
+			best_clip = candidate
+			break
+	if best_clip.is_empty():
+		for clip in ap.get_animation_list():
+			var low := str(clip).to_lower()
+			if low.contains("death") or low.ends_with("_die") or low == "die":
+				best_clip = str(clip)
+				break
+
+	# 2. Fallback to UAL2 Hit_Knockback if present or on compatible UAL2 humanoid rig
+	if best_clip.is_empty() and ap.has_animation("Hit_Knockback"):
+		best_clip = "Hit_Knockback"
+	if best_clip.is_empty() and model != null:
+		var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
+		if skel != null and skel.get_bone_count() >= 50 and ResourceLoader.exists(LIBRARY_SCENE_PATH):
+			if _cached_ual2_knockback == null:
+				var lib_sc := load(LIBRARY_SCENE_PATH) as PackedScene
+				if lib_sc != null:
+					var lib_inst := lib_sc.instantiate()
+					var lib_ap := lib_inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+					if lib_ap != null and lib_ap.has_animation("Hit_Knockback"):
+						_cached_ual2_knockback = lib_ap.get_animation("Hit_Knockback").duplicate() as Animation
+					lib_inst.free()
+			if _cached_ual2_knockback != null:
+				var lib := ap.get_animation_library("")
+				if lib == null:
+					lib = AnimationLibrary.new()
+					ap.add_animation_library("", lib)
+				if not lib.has_animation("UAL2_DeathFallback"):
+					lib.add_animation("UAL2_DeathFallback", _cached_ual2_knockback)
+				best_clip = "UAL2_DeathFallback"
+
+	if best_clip.is_empty():
+		return false
+	var anim := ap.get_animation(best_clip)
+	if anim != null:
+		anim.loop_mode = Animation.LOOP_NONE
+	ap.play(best_clip, 0.08)
+	return true
+
+
 static func load_animation_library() -> AnimationLibrary:
 	if not ResourceLoader.exists(LIBRARY_SCENE_PATH):
 		return null

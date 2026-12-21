@@ -79,7 +79,10 @@ func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.25)) -> void
 	if current_hp <= 0:
 		_is_defeated = true
 		_respawn_timer = 3.0
-		_visual_root.scale = Vector3(1.0, 0.25, 1.0)
+		var ap := _visual_root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if not UAL2AnimationRegistry.play_death_animation(_visual_root, ap):
+			var dtw := create_tween()
+			dtw.tween_property(_visual_root, "rotation_degrees:x", -82.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		if _col != null:
 			_col.disabled = true
 		_refresh_label()
@@ -93,6 +96,7 @@ func reset_target() -> void:
 		_col.disabled = false
 	if _visual_root != null:
 		_visual_root.scale = Vector3.ONE
+		_visual_root.rotation_degrees = Vector3.ZERO
 	_refresh_label()
 
 
