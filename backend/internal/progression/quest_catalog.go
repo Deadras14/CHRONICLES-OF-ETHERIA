@@ -33,7 +33,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "talk_guard", Type: "talk_npc", Target: "Guard Captain Rhea", Quantity: 1},
 			{ID: "visit_fountain", Type: "discover_location", Target: "Asteria Fountain", Quantity: 1},
 		},
-		XPReward: 150, GoldReward: 40, Implemented: true,
+		XPReward: 450, GoldReward: 120, Implemented: true,
 	},
 	"ast_02_steel_and_ember": {
 		ID: "ast_02_steel_and_ember", Title: "Steel and Ember", Category: "main_story", Bracket: "1-10",
@@ -42,7 +42,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "talk_blacksmith", Type: "talk_npc", Target: "Blacksmith Doran", Quantity: 1},
 			{ID: "inspect_forge", Type: "interact_object", Target: "Asteria Forge Anvil", Quantity: 1},
 		},
-		XPReward: 260, GoldReward: 65, Implemented: true,
+		XPReward: 850, GoldReward: 180, Implemented: true,
 	},
 	"ast_03_sanctuary_trials": {
 		ID: "ast_03_sanctuary_trials", Title: "Sanctuary Trials", Category: "main_story", Bracket: "1-10",
@@ -51,7 +51,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "talk_mara", Type: "talk_npc", Target: "Innkeeper Mara", Quantity: 1},
 			{ID: "complete_training", Type: "complete_training", Target: "Class Trial Dummy", Quantity: 1},
 		},
-		XPReward: 520, GoldReward: 110, Implemented: true,
+		XPReward: 1800, GoldReward: 300, Implemented: true,
 	},
 	"ast_04_frontier_watch": {
 		ID: "ast_04_frontier_watch", Title: "Shadows Beyond the Gate", Category: "main_story", Bracket: "1-10",
@@ -60,7 +60,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "discover_bridge", Type: "discover_location", Target: "Northern Stone Bridge", Quantity: 1},
 			{ID: "report_rhea", Type: "return_npc", Target: "Guard Captain Rhea", Quantity: 1},
 		},
-		XPReward: 900, GoldReward: 160, Implemented: true,
+		XPReward: 3200, GoldReward: 480, Implemented: true,
 	},
 	"ast_05_seal_of_asteria": {
 		ID: "ast_05_seal_of_asteria", Title: "Seal of the First Frontier", Category: "main_story", Bracket: "1-10",
@@ -69,7 +69,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "deliver_ledger", Type: "deliver_item", Target: "Merchant Pip", Quantity: 1},
 			{ID: "bless_monument", Type: "interact_object", Target: "Asteria Fountain", Quantity: 1},
 		},
-		XPReward: 1850, GoldReward: 250, Implemented: true,
+		XPReward: 6500, GoldReward: 800, Implemented: true,
 	},
 	"ast_06_forgotten_catacombs": {
 		ID: "ast_06_forgotten_catacombs", Title: "Into the Forgotten Catacombs", Category: "dungeon", Bracket: "1-10",
@@ -79,7 +79,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "kill_elite", Type: "kill_dungeon_elite", Target: "elite_warden", Quantity: 1},
 			{ID: "kill_boss", Type: "kill_dungeon_boss", Target: "ignis_wyrm", Quantity: 1},
 		},
-		XPReward: 500, GoldReward: 200, Implemented: true,
+		XPReward: 4800, GoldReward: 650, Implemented: true,
 	},
 	"ast_07_echo_of_the_core": {
 		ID: "ast_07_echo_of_the_core", Title: "The Shattered Echo", Category: "main_story", Bracket: "1-10",
@@ -88,7 +88,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "decide_shard", Type: "story_choice", Target: "ch1_core_shard_fate", Quantity: 1},
 			{ID: "report_elder", Type: "talk_npc", Target: "Grand Elder Aurelion", Quantity: 1},
 		},
-		XPReward: 2400, GoldReward: 350, Implemented: true,
+		XPReward: 9500, GoldReward: 1200, Implemented: true,
 	},
 	"ast_side_pip_supplies": {
 		ID: "ast_side_pip_supplies", Title: "Orchard Harvest", Category: "side", Bracket: "1-10",
@@ -97,7 +97,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "collect_apples", Type: "collect_item", Target: "Asteria Apple Crate", Quantity: 2},
 			{ID: "return_pip", Type: "return_npc", Target: "Merchant Pip", Quantity: 1},
 		},
-		XPReward: 200, GoldReward: 50, Implemented: true,
+		XPReward: 700, GoldReward: 160, Implemented: true,
 	},
 	"ast_daily_patrol": {
 		ID: "ast_daily_patrol", Title: "Daily Frontier Patrol", Category: "daily", Bracket: "1-10",
@@ -106,7 +106,7 @@ var QuestCatalog = map[string]QuestDef{
 			{ID: "patrol_bridge", Type: "discover_location", Target: "Northern Stone Bridge", Quantity: 1},
 			{ID: "report_rhea", Type: "return_npc", Target: "Guard Captain Rhea", Quantity: 1},
 		},
-		XPReward: 400, GoldReward: 95, Repeatable: true, Daily: true, MaxRepeats: 0, Implemented: true,
+		XPReward: 2200, GoldReward: 320, Repeatable: true, Daily: true, MaxRepeats: 0, Implemented: true,
 	},
 	"ast_rep_training": {
 		ID: "ast_rep_training", Title: "Sparring with the Garrison", Category: "repeatable", Bracket: "1-10",
@@ -114,7 +114,7 @@ var QuestCatalog = map[string]QuestDef{
 		Objectives: []QuestObjectiveDef{
 			{ID: "spar_dummy", Type: "complete_training", Target: "Class Trial Dummy", Quantity: 1},
 		},
-		XPReward: 320, GoldReward: 60, Repeatable: true, MaxRepeats: 10, Implemented: true,
+		XPReward: 1400, GoldReward: 220, Repeatable: true, MaxRepeats: 10, Implemented: true,
 	},
 
 	// FUTURE REGION BRACKETS (11-100) — Authored data definitions; regions marked future-content
@@ -177,60 +177,78 @@ var QuestCatalog = map[string]QuestDef{
 		ID: "meadow_01_slimes", Title: "Slime Census", Category: "repeatable", Bracket: "1-10",
 		MinLevel: 1, RecLevel: 1, Prereqs: []string{}, Repeatable: true,
 		Objectives: []QuestObjectiveDef{{ID: "kill_slimes", Type: "kill_monster", Target: "Tiny Slime", Quantity: 3}},
-		XPReward: 120, GoldReward: 35, Implemented: true,
+		XPReward: 450, GoldReward: 120, Implemented: true,
 	},
 	"meadow_02_ecology": {
 		ID: "meadow_02_ecology", Title: "Meadow Specimens", Category: "side", Bracket: "1-10",
 		MinLevel: 1, RecLevel: 2, Prereqs: []string{},
 		Objectives: []QuestObjectiveDef{{ID: "kill_frogs", Type: "kill_monster", Target: "Meadow Toad", Quantity: 2}},
-		XPReward: 160, GoldReward: 45, Implemented: true,
+		XPReward: 650, GoldReward: 160, Implemented: true,
 	},
 	"fields_01_livestock": {
 		ID: "fields_01_livestock", Title: "Serpents in the Clover", Category: "side", Bracket: "1-10",
 		MinLevel: 3, RecLevel: 3, Prereqs: []string{},
 		Objectives: []QuestObjectiveDef{{ID: "kill_serpents", Type: "kill_monster", Target: "Field Serpent", Quantity: 3}},
-		XPReward: 240, GoldReward: 60, Implemented: true,
+		XPReward: 1100, GoldReward: 240, Implemented: true,
 	},
 	"fields_02_daily_hunt": {
 		ID: "fields_02_daily_hunt", Title: "Daily Briar Sweep", Category: "daily", Bracket: "1-10",
 		MinLevel: 3, RecLevel: 4, Prereqs: []string{}, Repeatable: true, Daily: true,
 		Objectives: []QuestObjectiveDef{{ID: "kill_spiders", Type: "kill_monster", Target: "Briar Spider", Quantity: 3}},
-		XPReward: 360, GoldReward: 90, Implemented: true,
+		XPReward: 1800, GoldReward: 320, Implemented: true,
 	},
 	"outskirts_01_scouts": {
 		ID: "outskirts_01_scouts", Title: "Dusk Bat Menace", Category: "side", Bracket: "1-10",
 		MinLevel: 5, RecLevel: 5, Prereqs: []string{},
 		Objectives: []QuestObjectiveDef{{ID: "kill_bats", Type: "kill_monster", Target: "Dusk Bat", Quantity: 3}},
-		XPReward: 440, GoldReward: 110, Implemented: true,
+		XPReward: 2400, GoldReward: 380, Implemented: true,
 	},
 	"outskirts_02_herbs": {
 		ID: "outskirts_02_herbs", Title: "Sunleaf Remedies", Category: "side", Bracket: "1-10",
 		MinLevel: 5, RecLevel: 6, Prereqs: []string{},
 		Objectives: []QuestObjectiveDef{{ID: "gather_sunleaf", Type: "collect_item", Target: "Sunleaf Herb", Quantity: 2}},
-		XPReward: 480, GoldReward: 120, Implemented: true,
+		XPReward: 2600, GoldReward: 420, Implemented: true,
 	},
 	"ancient_01_wardens": {
 		ID: "ancient_01_wardens", Title: "Corrupted Wardens", Category: "elite", Bracket: "1-10",
 		MinLevel: 7, RecLevel: 9, Prereqs: []string{},
 		Objectives: []QuestObjectiveDef{{ID: "kill_warden", Type: "kill_monster", Target: "Void-Touched Warden", Quantity: 1}},
-		XPReward: 780, GoldReward: 200, Implemented: true,
+		XPReward: 5200, GoldReward: 750, Implemented: true,
 	},
 	"ancient_02_inscriptions": {
 		ID: "ancient_02_inscriptions", Title: "Sunken Shrine Runes", Category: "side", Bracket: "1-10",
 		MinLevel: 7, RecLevel: 9, Prereqs: []string{},
 		Objectives: []QuestObjectiveDef{{ID: "visit_shrine", Type: "discover_location", Target: "Sunken Bridge Shrine", Quantity: 1}},
-		XPReward: 820, GoldReward: 210, Implemented: true,
+		XPReward: 4500, GoldReward: 650, Implemented: true,
 	},
 	"catacombs_01_relics": {
 		ID: "catacombs_01_relics", Title: "Bones of the Crypt", Category: "dungeon", Bracket: "1-10",
 		MinLevel: 8, RecLevel: 8, Prereqs: []string{},
 		Objectives: []QuestObjectiveDef{{ID: "kill_skels", Type: "kill_monster", Target: "Skeleton Warrior", Quantity: 3}},
-		XPReward: 900, GoldReward: 240, Implemented: true,
+		XPReward: 5400, GoldReward: 800, Implemented: true,
 	},
 	"catacombs_02_expedition": {
 		ID: "catacombs_02_expedition", Title: "Daily Catacomb Purge", Category: "daily", Bracket: "1-10",
 		MinLevel: 8, RecLevel: 10, Prereqs: []string{}, Repeatable: true, Daily: true,
 		Objectives: []QuestObjectiveDef{{ID: "kill_crypt_guard", Type: "kill_monster", Target: "Crypt Guardian", Quantity: 1}},
-		XPReward: 1400, GoldReward: 380, Implemented: true,
+		XPReward: 7500, GoldReward: 1100, Implemented: true,
+	},
+	"ro_bounty_15_forest": {
+		ID: "ro_bounty_15_forest", Title: "Eden Bounty: Dusk Bat Swarm", Category: "repeatable", Bracket: "11-30",
+		MinLevel: 12, RecLevel: 18, Prereqs: []string{}, Repeatable: true,
+		Objectives: []QuestObjectiveDef{{ID: "kill_bats_15", Type: "kill_monster", Target: "Dusk Bat", Quantity: 5}},
+		XPReward: 12000, GoldReward: 850, Implemented: true,
+	},
+	"ro_bounty_30_catacombs": {
+		ID: "ro_bounty_30_catacombs", Title: "Eden Bounty: Crypt Purge", Category: "repeatable", Bracket: "30-60",
+		MinLevel: 25, RecLevel: 35, Prereqs: []string{}, Repeatable: true,
+		Objectives: []QuestObjectiveDef{{ID: "kill_skels_30", Type: "kill_monster", Target: "Skeleton Warrior", Quantity: 5}},
+		XPReward: 42000, GoldReward: 2400, Implemented: true,
+	},
+	"ro_bounty_60_void": {
+		ID: "ro_bounty_60_void", Title: "Eden Bounty: Void Warden Suppression", Category: "repeatable", Bracket: "60-100",
+		MinLevel: 55, RecLevel: 70, Prereqs: []string{}, Repeatable: true,
+		Objectives: []QuestObjectiveDef{{ID: "kill_warden_60", Type: "kill_monster", Target: "Void-Touched Warden", Quantity: 2}},
+		XPReward: 185000, GoldReward: 6500, Implemented: true,
 	},
 }

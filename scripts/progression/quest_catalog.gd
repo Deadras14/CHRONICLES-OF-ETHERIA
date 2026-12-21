@@ -37,7 +37,7 @@ static func _build_catalog() -> void:
 				{"id": "talk_guard", "type": "talk_npc", "target": "Guard Captain Rhea", "quantity": 1, "label": "Speak with Guard Captain Rhea"},
 				{"id": "visit_fountain", "type": "discover_location", "target": "Asteria Fountain", "quantity": 1, "label": "Inspect the Asteria Fountain"},
 			],
-			"xp_reward": 150, "gold_reward": 40, "implemented": true,
+			"xp_reward": 450, "gold_reward": 120, "implemented": true,
 		},
 		{
 			"quest_id": "ast_02_steel_and_ember",
@@ -50,7 +50,7 @@ static func _build_catalog() -> void:
 				{"id": "talk_blacksmith", "type": "talk_npc", "target": "Blacksmith Doran", "quantity": 1, "label": "Speak with Blacksmith Doran"},
 				{"id": "inspect_forge", "type": "interact_object", "target": "Asteria Forge Anvil", "quantity": 1, "label": "Inspect the Blacksmith Yard"},
 			],
-			"xp_reward": 260, "gold_reward": 65, "implemented": true,
+			"xp_reward": 850, "gold_reward": 180, "implemented": true,
 		},
 		{
 			"quest_id": "ast_03_sanctuary_trials",
@@ -63,7 +63,7 @@ static func _build_catalog() -> void:
 				{"id": "talk_mara", "type": "talk_npc", "target": "Innkeeper Mara", "quantity": 1, "label": "Speak with Innkeeper Mara"},
 				{"id": "complete_training", "type": "complete_training", "target": "Class Trial Dummy", "quantity": 1, "label": "Complete Class Trial Training"},
 			],
-			"xp_reward": 520, "gold_reward": 110, "implemented": true,
+			"xp_reward": 1800, "gold_reward": 300, "implemented": true,
 		},
 		{
 			"quest_id": "ast_04_frontier_watch",
@@ -76,7 +76,7 @@ static func _build_catalog() -> void:
 				{"id": "discover_bridge", "type": "discover_location", "target": "Northern Stone Bridge", "quantity": 1, "label": "Discover the Northern Stone Bridge"},
 				{"id": "report_rhea", "type": "return_npc", "target": "Guard Captain Rhea", "quantity": 1, "label": "Report to Guard Captain Rhea"},
 			],
-			"xp_reward": 900, "gold_reward": 160, "implemented": true,
+			"xp_reward": 3200, "gold_reward": 480, "implemented": true,
 		},
 		{
 			"quest_id": "ast_05_seal_of_asteria",
@@ -91,7 +91,7 @@ static func _build_catalog() -> void:
 				{"id": "deliver_ledger", "type": "deliver_item", "target": "Merchant Pip", "quantity": 1, "label": "Deliver Survey Ledger to Merchant Pip"},
 				{"id": "bless_monument", "type": "interact_object", "target": "Asteria Fountain", "quantity": 1, "label": "Attune at the Asteria Fountain"},
 			],
-			"xp_reward": 1850, "gold_reward": 250, "implemented": true,
+			"xp_reward": 6500, "gold_reward": 800, "implemented": true,
 		},
 		{
 			"quest_id": "ast_side_pip_supplies",
@@ -104,7 +104,7 @@ static func _build_catalog() -> void:
 				{"id": "collect_apples", "type": "collect_item", "target": "Asteria Apple Crate", "quantity": 2, "label": "Gather Apple Crates (2)"},
 				{"id": "return_pip", "type": "return_npc", "target": "Merchant Pip", "quantity": 1, "label": "Return to Merchant Pip"},
 			],
-			"xp_reward": 200, "gold_reward": 50, "implemented": true,
+			"xp_reward": 700, "gold_reward": 160, "implemented": true,
 		},
 		{
 			"quest_id": "ast_daily_patrol",
@@ -117,7 +117,7 @@ static func _build_catalog() -> void:
 				{"id": "patrol_bridge", "type": "discover_location", "target": "Northern Stone Bridge", "quantity": 1, "label": "Patrol Northern Stone Bridge"},
 				{"id": "report_rhea", "type": "return_npc", "target": "Guard Captain Rhea", "quantity": 1, "label": "Report to Guard Captain Rhea"},
 			],
-			"xp_reward": 400, "gold_reward": 95, "repeatable": true, "daily": true, "implemented": true,
+			"xp_reward": 2200, "gold_reward": 320, "repeatable": true, "daily": true, "implemented": true,
 		},
 		{
 			"quest_id": "ast_rep_training",
@@ -129,7 +129,7 @@ static func _build_catalog() -> void:
 			"objectives": [
 				{"id": "spar_dummy", "type": "complete_training", "target": "Class Trial Dummy", "quantity": 1, "label": "Practice on a Trial Dummy"},
 			],
-			"xp_reward": 320, "gold_reward": 60, "repeatable": true, "max_repeats": 10, "implemented": true,
+			"xp_reward": 1400, "gold_reward": 220, "repeatable": true, "max_repeats": 10, "implemented": true,
 		},
 		# --- MAP-SPECIFIC ZONE QUESTS (PHASE 25) ---
 		{
@@ -139,7 +139,7 @@ static func _build_catalog() -> void:
 			"min_level": 1, "recommended_level": 1, "quest_giver": "Meadow Caretaker Elwen",
 			"prerequisites": [], "repeatable": true, "implemented": true,
 			"objectives": [{"id": "kill_slimes", "type": "kill_monster", "target": "Tiny Slime", "quantity": 3, "label": "Defeat Tiny Slimes (3)"}],
-			"xp_reward": 120, "gold_reward": 35,
+			"xp_reward": 450, "gold_reward": 120,
 		},
 		{
 			"quest_id": "meadow_02_ecology", "title": "Meadow Specimens",
@@ -148,7 +148,7 @@ static func _build_catalog() -> void:
 			"min_level": 1, "recommended_level": 2, "quest_giver": "Field Researcher Tomas",
 			"prerequisites": [], "implemented": true,
 			"objectives": [{"id": "kill_frogs", "type": "kill_monster", "target": "Meadow Toad", "quantity": 2, "label": "Study Meadow Toads (2)"}],
-			"xp_reward": 160, "gold_reward": 45,
+			"xp_reward": 650, "gold_reward": 160,
 		},
 		{
 			"quest_id": "fields_01_livestock", "title": "Serpents in the Clover",
@@ -157,7 +157,7 @@ static func _build_catalog() -> void:
 			"min_level": 3, "recommended_level": 3, "quest_giver": "Farmer Bram",
 			"prerequisites": [], "implemented": true,
 			"objectives": [{"id": "kill_serpents", "type": "kill_monster", "target": "Field Serpent", "quantity": 3, "label": "Defeat Field Serpents (3)"}],
-			"xp_reward": 240, "gold_reward": 60,
+			"xp_reward": 1100, "gold_reward": 240,
 		},
 		{
 			"quest_id": "fields_02_daily_hunt", "title": "Daily Briar Sweep",
@@ -166,7 +166,7 @@ static func _build_catalog() -> void:
 			"min_level": 3, "recommended_level": 4, "quest_giver": "Hunter Selene",
 			"prerequisites": [], "repeatable": true, "daily": true, "implemented": true,
 			"objectives": [{"id": "kill_spiders", "type": "kill_monster", "target": "Briar Spider", "quantity": 3, "label": "Defeat Briar Spiders (3)"}],
-			"xp_reward": 360, "gold_reward": 90,
+			"xp_reward": 1800, "gold_reward": 320,
 		},
 		{
 			"quest_id": "outskirts_01_scouts", "title": "Dusk Bat Menace",
@@ -175,7 +175,7 @@ static func _build_catalog() -> void:
 			"min_level": 5, "recommended_level": 5, "quest_giver": "Ranger Kael",
 			"prerequisites": [], "implemented": true,
 			"objectives": [{"id": "kill_bats", "type": "kill_monster", "target": "Dusk Bat", "quantity": 3, "label": "Defeat Dusk Bats (3)"}],
-			"xp_reward": 440, "gold_reward": 110,
+			"xp_reward": 2400, "gold_reward": 380,
 		},
 		{
 			"quest_id": "outskirts_02_herbs", "title": "Sunleaf Remedies",
@@ -184,7 +184,7 @@ static func _build_catalog() -> void:
 			"min_level": 5, "recommended_level": 6, "quest_giver": "Herbalist Mira",
 			"prerequisites": [], "implemented": true,
 			"objectives": [{"id": "gather_sunleaf", "type": "collect_item", "target": "Sunleaf Herb", "quantity": 2, "label": "Gather Sunleaf Herbs (2)"}],
-			"xp_reward": 480, "gold_reward": 120,
+			"xp_reward": 2600, "gold_reward": 420,
 		},
 		{
 			"quest_id": "ancient_01_wardens", "title": "Corrupted Wardens",
@@ -193,7 +193,7 @@ static func _build_catalog() -> void:
 			"min_level": 7, "recommended_level": 9, "quest_giver": "Forest Guardian Thalen",
 			"prerequisites": [], "implemented": true,
 			"objectives": [{"id": "kill_warden", "type": "kill_monster", "target": "Void-Touched Warden", "quantity": 1, "label": "Defeat Void-Touched Warden"}],
-			"xp_reward": 780, "gold_reward": 200,
+			"xp_reward": 5200, "gold_reward": 750,
 		},
 		{
 			"quest_id": "ancient_02_inscriptions", "title": "Sunken Shrine Runes",
@@ -202,7 +202,7 @@ static func _build_catalog() -> void:
 			"min_level": 7, "recommended_level": 9, "quest_giver": "Ancient Scholar Erynd",
 			"prerequisites": [], "implemented": true,
 			"objectives": [{"id": "visit_shrine", "type": "discover_location", "target": "Sunken Bridge Shrine", "quantity": 1, "label": "Discover Sunken Bridge Shrine"}],
-			"xp_reward": 820, "gold_reward": 210,
+			"xp_reward": 4500, "gold_reward": 650,
 		},
 		{
 			"quest_id": "catacombs_01_relics", "title": "Bones of the Crypt",
@@ -211,7 +211,7 @@ static func _build_catalog() -> void:
 			"min_level": 8, "recommended_level": 8, "quest_giver": "Archaeologist Veyra",
 			"prerequisites": [], "implemented": true,
 			"objectives": [{"id": "kill_skels", "type": "kill_monster", "target": "Skeleton Warrior", "quantity": 3, "label": "Defeat Skeleton Warriors (3)"}],
-			"xp_reward": 900, "gold_reward": 240,
+			"xp_reward": 5400, "gold_reward": 800,
 		},
 		{
 			"quest_id": "catacombs_02_expedition", "title": "Daily Catacomb Purge",
@@ -220,7 +220,34 @@ static func _build_catalog() -> void:
 			"min_level": 8, "recommended_level": 10, "quest_giver": "Expedition Leader Garrick",
 			"prerequisites": [], "repeatable": true, "daily": true, "implemented": true,
 			"objectives": [{"id": "kill_crypt_guard", "type": "kill_monster", "target": "Crypt Guardian", "quantity": 1, "label": "Defeat Crypt Guardian"}],
-			"xp_reward": 1400, "gold_reward": 380,
+			"xp_reward": 7500, "gold_reward": 1100,
+		},
+		{
+			"quest_id": "ro_bounty_15_forest", "title": "Eden Bounty: Dusk Bat Swarm",
+			"description": "Ranger Kael offers a high-EXP Ragnarok-style bounty for thinning Dusk Bats in Forest Outskirts.",
+			"category": "repeatable", "bracket": "11-30", "region_name": "Forest Outskirts",
+			"min_level": 12, "recommended_level": 18, "quest_giver": "Ranger Kael",
+			"prerequisites": [], "repeatable": true, "implemented": true,
+			"objectives": [{"id": "kill_bats_15", "type": "kill_monster", "target": "Dusk Bat", "quantity": 5, "label": "Defeat Dusk Bats (5)"}],
+			"xp_reward": 12000, "gold_reward": 850,
+		},
+		{
+			"quest_id": "ro_bounty_30_catacombs", "title": "Eden Bounty: Crypt Purge",
+			"description": "Expedition Leader Garrick offers a high-EXP bounty for clearing Skeleton Warriors in the Catacombs.",
+			"category": "repeatable", "bracket": "30-60", "region_name": "The Forgotten Catacombs",
+			"min_level": 25, "recommended_level": 35, "quest_giver": "Expedition Leader Garrick",
+			"prerequisites": [], "repeatable": true, "implemented": true,
+			"objectives": [{"id": "kill_skels_30", "type": "kill_monster", "target": "Skeleton Warrior", "quantity": 5, "label": "Defeat Skeleton Warriors (5)"}],
+			"xp_reward": 42000, "gold_reward": 2400,
+		},
+		{
+			"quest_id": "ro_bounty_60_void", "title": "Eden Bounty: Void Warden Suppression",
+			"description": "Grand Elder Aurelion grants a massive high-tier bounty for defeating Void-Touched Wardens.",
+			"category": "repeatable", "bracket": "60-100", "region_name": "Ancient Forest",
+			"min_level": 55, "recommended_level": 70, "quest_giver": "Grand Elder Aurelion",
+			"prerequisites": [], "repeatable": true, "implemented": true,
+			"objectives": [{"id": "kill_warden_60", "type": "kill_monster", "target": "Void-Touched Warden", "quantity": 2, "label": "Defeat Void-Touched Wardens (2)"}],
+			"xp_reward": 185000, "gold_reward": 6500,
 		},
 
 		{
@@ -237,7 +264,7 @@ static func _build_catalog() -> void:
 				{"id": "kill_elite", "type": "kill_dungeon_elite", "target": "elite_warden", "quantity": 1, "label": "Defeat Elite Skeleton Warden"},
 				{"id": "kill_boss", "type": "kill_dungeon_boss", "target": "ignis_wyrm", "quantity": 1, "label": "Slay Ignis, the Catacomb Wyrm"},
 			],
-			"xp_reward": 500, "gold_reward": 200, "implemented": true,
+			"xp_reward": 4800, "gold_reward": 650, "implemented": true,
 		},
 		{
 			"quest_id": "ast_07_echo_of_the_core",
@@ -252,7 +279,7 @@ static func _build_catalog() -> void:
 				{"id": "decide_shard", "type": "story_choice", "target": "ch1_core_shard_fate", "quantity": 1, "label": "Decide the fate of the Catacomb Core Shard"},
 				{"id": "report_elder", "type": "talk_npc", "target": "Grand Elder Aurelion", "quantity": 1, "label": "Speak with Grand Elder Aurelion"},
 			],
-			"xp_reward": 2400, "gold_reward": 350, "implemented": true,
+			"xp_reward": 9500, "gold_reward": 1200, "implemented": true,
 		},
 
 		# --- LEVEL 11-100: FUTURE REGION CAMPAIGN DEFINITIONS ---
