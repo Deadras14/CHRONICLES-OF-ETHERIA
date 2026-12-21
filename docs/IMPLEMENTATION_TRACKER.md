@@ -2,7 +2,13 @@
 
 Statuses: WORKING AND TESTED · IMPLEMENTED BUT NOT FULLY TESTED · PARTIALLY IMPLEMENTED · BLOCKED · NOT IMPLEMENTED
 
-Last updated: Stage 10 (server party XP and gold sharing). Only facts observed in this session are recorded.
+Last updated: Stage 11 (pet and mount server wiring). Only facts observed in this session are recorded.
+
+## Stage 11 — pet and mount actions
+- Mount collection loads through authenticated `GET /api/mounts`; acquisition, active selection, and summon validation use the existing authenticated mount endpoints. The client only changes active/summoned state after a successful server response.
+- Pet panel loads authenticated `/api/expansion/pets` state and wires hatch, activate, and dismiss actions to existing server handlers. The active pet returned by the server is reflected in the world companion.
+- Validation: Godot 4.8 headless editor scan completed with no parse errors; `git diff --check` clean.
+- Limits: pet rename/training and combat drop attribution are not wired. Mount acquisition still trusts the supplied non-legendary acquisition source; legendary server grant checks remain in place. No live authenticated pet/mount session was run in this stage.
 
 ## Baseline evidence (Stage 1)
 - `go vet ./...` clean; `go test -count=1 ./...`: all 15 packages with tests pass (after boutique test fix).

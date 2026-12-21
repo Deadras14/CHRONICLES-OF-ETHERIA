@@ -357,6 +357,8 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.return_to_characters_requested.connect(_on_return_to_character_selection)
 		_world_hud.logout_requested.connect(_on_logout_requested)
 	_world_hud.bind_world_state(_player, char_data, "Etheria: The First Frontier\nTown of Asteria", status_text)
+	if not _world_hud.active_pet_changed.is_connected(_on_active_pet_changed):
+		_world_hud.active_pet_changed.connect(_on_active_pet_changed)
 	_world_hud.bind_quest_manager(_quest_manager)
 	if _world_hud.get_mount_panel() != null and _player != null:
 		_world_hud.get_mount_panel().set_player(_player)
@@ -1026,6 +1028,15 @@ func _spawn_active_pet(pet_data: Dictionary) -> void:
 	world_node.add_child(_active_pet)
 	_active_pet.global_position = _player.global_position + Vector3(-1.35, 0.0, -1.1)
 	_active_pet.setup(pet_data, _player)
+
+
+func _on_active_pet_changed(pet_data: Dictionary) -> void:
+	if pet_data.is_empty():
+		if _active_pet != null and is_instance_valid(_active_pet):
+			_active_pet.queue_free()
+		_active_pet = null
+		return
+	_spawn_active_pet(pet_data)
 
 
 func get_active_pet() -> PetCompanion:

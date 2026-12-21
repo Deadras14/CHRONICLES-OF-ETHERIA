@@ -212,8 +212,7 @@ func _add_mount_card(m: Dictionary, owned: bool, is_active: bool, is_summoned: b
 			if is_summoned:
 				_mount_mgr.dismount(_player, "Dismounted.")
 			else:
-				_mount_mgr.set_active_mount(mid)
-				_mount_mgr.summon_mount(_player)
+				_mount_mgr.select_and_summon(_player, mid)
 		)
 		row.add_child(sum_btn)
 	else:

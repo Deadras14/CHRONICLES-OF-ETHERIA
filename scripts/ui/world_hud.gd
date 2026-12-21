@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal return_to_characters_requested()
 signal logout_requested()
+signal active_pet_changed(pet_data: Dictionary)
 
 # Unified Kenney UI Pack 2.0 Dark-Fantasy Theme (replaces legacy Classic Dark Fantasy theme)
 const MINIMAP_FRAME_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/minimap_square_frame.png"
@@ -20,6 +21,8 @@ const CLASS_ICONS := {
 }
 
 var _player: PlayerController
+var _character_id: int = 0
+var _gateway: Node = null
 var _name_label: Label
 var _meta_label: Label
 var _hp_bar: ProgressBar
@@ -162,6 +165,10 @@ func toggle_minimap_size() -> void:
 
 func bind_world_state(player: PlayerController, char_data: Dictionary, location_name: String, status_text: String) -> void:
 	_player = player
+	_character_id = int(char_data.get("id", char_data.get("character_id", 0)))
+	_gateway = get_node_or_null("/root/AuthGateway")
+	if _mount_manager != null:
+		_mount_manager.setup_server_state(int(char_data.get("id", char_data.get("character_id", 0))))
 	var f_name := str(char_data.get("name", player.get_display_name() if player != null else "Adventurer"))
 	var lv := maxi(int(char_data.get("level", player.get_character_level() if player != null else 1)), 1)
 	var cid := str(char_data.get("class_id", "warrior")).to_lower()
@@ -633,11 +640,7 @@ func open_exclusive_panel(panel_id: String) -> void:
 			toggle_social()
 		"pet":
 			if _expansion_panel != null:
-				var gw_p := get_node_or_null("/root/AuthGateway")
-				if gw_p != null and gw_p.get("selected_character") is Dictionary:
-					var ch_p: Dictionary = gw_p.get("selected_character")
-					var pet_arr: Array = ch_p.get("pets", []) if ch_p.get("pets") is Array else []
-					_expansion_panel.set_pet_state(pet_arr, {})
+				_load_server_pets()
 				_expansion_panel.open_tab("pets")
 		"mount":
 			if _mount_panel != null:
@@ -660,6 +663,49 @@ func get_mount_manager() -> MountManager:
 
 func get_mount_panel() -> MountCollectionPanel:
 	return _mount_panel
+
+
+func _load_server_pets() -> void:
+	if _gateway == null or _character_id <= 0 or _expansion_panel == null:
+		return
+	_gateway.api_request(HTTPClient.METHOD_GET, "/api/expansion/pets?character_id=%d" % _character_id, {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				_expansion_panel.set_status_message(str(data.get("error", "Could not load pets.")))
+				return
+			var pets: Array = data.get("pets", []) if data.get("pets") is Array else []
+			var materials: Dictionary = data.get("materials", {}) if data.get("materials") is Dictionary else {}
+			_expansion_panel.set_pet_state(pets, materials)
+			for pet in pets:
+				if pet is Dictionary and bool(pet.get("is_active", false)):
+					active_pet_changed.emit(pet)
+					return
+			active_pet_changed.emit({})
+	)
+
+
+func _on_hatch_pet_requested() -> void:
+	if _gateway == null or _character_id <= 0:
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/expansion/pets/hatch", {"character_id": _character_id},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			_expansion_panel.set_status_message("A new companion has hatched!" if ok else str(data.get("error", "Pet hatch failed.")))
+			_load_server_pets()
+	)
+
+
+func _on_summon_pet_requested(pet_id: int) -> void:
+	if _gateway == null or _character_id <= 0:
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/expansion/pets/activate", {
+		"character_id": _character_id, "pet_id": pet_id,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			_expansion_panel.set_status_message(str(data.get("error", "Could not change active pet.")))
+			return
+		_expansion_panel.set_status_message("Companion dismissed." if pet_id == 0 else "Companion summoned.")
+		_load_server_pets()
+	)
 
 
 func get_marketplace_panel() -> MarketplacePanel:
@@ -1591,6 +1637,8 @@ func _build_ui() -> void:
 	modal_root.add_child(_admin_panel)
 
 	_expansion_panel = ProgressionExpansionPanel.new()
+	_expansion_panel.hatch_pet_requested.connect(_on_hatch_pet_requested)
+	_expansion_panel.summon_pet_requested.connect(_on_summon_pet_requested)
 	modal_root.add_child(_expansion_panel)
 
 	_competitive_panel = CompetitivePanel.new()

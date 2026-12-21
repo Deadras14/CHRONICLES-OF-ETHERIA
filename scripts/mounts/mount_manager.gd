@@ -14,6 +14,23 @@ var _is_mounted: bool = false
 var _current_map_id: String = "first_frontier"
 var _mount_visual_root: Node3D = null
 var _mounted_player: PlayerController = null
+var _character_id: int = 0
+var _gateway: Node = null
+
+
+func setup_server_state(character_id: int) -> void:
+	_character_id = character_id
+	_gateway = get_node_or_null("/root/AuthGateway")
+	if _gateway == null or _character_id <= 0:
+		return
+	_gateway.api_request(HTTPClient.METHOD_GET, "/api/mounts?character_id=%d" % _character_id, {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				mount_feedback.emit(str(data.get("error", "Could not load mounts from server.")))
+				return
+			var owned: Array = data.get("owned_mounts", []) if data.get("owned_mounts") is Array else []
+			load_owned_mounts(owned, str(data.get("active_mount_id", "")))
+	)
 
 
 func set_current_map(map_id: String) -> void:
@@ -44,6 +61,19 @@ func grant_mount(mount_id: String, source: String = "gameplay", make_active_if_n
 		return false
 	if _owned_mounts.has(mount_id):
 		return false
+	if _gateway != null and _character_id > 0:
+		_gateway.api_request(HTTPClient.METHOD_POST, "/api/mounts/acquire", {
+			"character_id": _character_id, "mount_id": mount_id, "source": source,
+		}, func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				mount_feedback.emit(str(data.get("error", "Could not save mount unlock.")))
+				return
+			var owned: Array = _owned_mounts.values()
+			owned.append({"mount_id": mount_id, "rarity": str(mdef.get("rarity", "common")), "acquired_via": source})
+			load_owned_mounts(owned, _active_mount_id if not _active_mount_id.is_empty() else (mount_id if make_active_if_none else ""))
+			mount_feedback.emit("Mount Unlocked: %s!" % str(mdef.get("name", mount_id)))
+		)
+		return true
 	_owned_mounts[mount_id] = {
 		"mount_id": mount_id,
 		"rarity": str(mdef.get("rarity", "common")),
@@ -79,6 +109,17 @@ func set_active_mount(mount_id: String) -> bool:
 	if not _owned_mounts.has(mount_id):
 		mount_feedback.emit("You do not own this mount.")
 		return false
+	if _gateway != null and _character_id > 0:
+		_gateway.api_request(HTTPClient.METHOD_POST, "/api/mounts/active", {
+			"character_id": _character_id, "mount_id": mount_id,
+		}, func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				mount_feedback.emit(str(data.get("error", "Could not select mount.")))
+				return
+			_active_mount_id = mount_id
+			mount_collection_changed.emit()
+		)
+		return true
 	_active_mount_id = mount_id
 	mount_collection_changed.emit()
 	return true
@@ -103,15 +144,50 @@ func summon_mount(player: PlayerController, map_id: String = "") -> Dictionary:
 	if not bool(chk.get("ok", false)):
 		mount_feedback.emit(str(chk.get("reason", "Cannot summon mount.")))
 		return chk
+	if _gateway != null and _character_id > 0:
+		var mid := str(chk.get("mount_id", ""))
+		var server_map := map_id if not map_id.is_empty() else _current_map_id
+		_gateway.api_request(HTTPClient.METHOD_POST, "/api/mounts/summon", {
+			"character_id": _character_id, "mount_id": mid, "map_id": server_map,
+		}, func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				mount_feedback.emit(str(data.get("error", "Server rejected mount summon.")))
+				return
+			_summon_mount_local(player, mid, data)
+		)
+		return {"ok": true, "pending": true, "mount_id": str(chk.get("mount_id", ""))}
+	return _summon_mount_local(player, str(chk.get("mount_id", "")), {})
+
+
+func select_and_summon(player: PlayerController, mount_id: String, map_id: String = "") -> void:
+	if not _owned_mounts.has(mount_id):
+		mount_feedback.emit("You do not own this mount.")
+		return
+	if _gateway == null or _character_id <= 0:
+		set_active_mount(mount_id)
+		summon_mount(player, map_id)
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/mounts/active", {
+		"character_id": _character_id, "mount_id": mount_id,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			mount_feedback.emit(str(data.get("error", "Could not select mount.")))
+			return
+		_active_mount_id = mount_id
+		mount_collection_changed.emit()
+		summon_mount(player, map_id)
+	)
+
+
+func _summon_mount_local(player: PlayerController, mid: String, server_data: Dictionary) -> Dictionary:
 	if _is_mounted:
 		dismount(player)
-	var mid := str(chk.get("mount_id", ""))
 	var mdef := MountCatalog.get_mount(mid)
 	_mounted_player = player
 	_is_mounted = true
 
-	var walk_mult := float(mdef.get("speed_mult", 1.35))
-	var sprint_mult := float(mdef.get("sprint_mult", 1.55))
+	var walk_mult := float(server_data.get("speed_mult", mdef.get("speed_mult", 1.35)))
+	var sprint_mult := float(server_data.get("sprint_mult", mdef.get("sprint_mult", 1.55)))
 	player.set_mounted_state(true, walk_mult, sprint_mult)
 
 	# Attach 3D mount model under PlayerPresentation (preserves player male/female appearance & orientation)
