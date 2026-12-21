@@ -704,9 +704,17 @@ func lock_combat_target(target: Node3D) -> void:
 		clear_combat_target()
 		return
 	var is_new := (_locked_combat_target != target)
+	if is_new and _locked_combat_target != null and is_instance_valid(_locked_combat_target) and _locked_combat_target.has_method("set_targeted"):
+		_locked_combat_target.call("set_targeted", false)
 	_locked_combat_target = target
+	if target.has_method("set_targeted"):
+		target.call("set_targeted", true)
 	if is_new:
 		_auto_attack_timer = 0.0
+	if is_inside_tree():
+		for h in get_tree().get_nodes_in_group("world_hud"):
+			if h.has_method("show_monster_target"):
+				h.call("show_monster_target", target)
 	_ensure_target_ring()
 	if _target_ring != null:
 		_target_ring.visible = true
@@ -714,8 +722,14 @@ func lock_combat_target(target: Node3D) -> void:
 
 
 func clear_combat_target() -> void:
+	if _locked_combat_target != null and is_instance_valid(_locked_combat_target) and _locked_combat_target.has_method("set_targeted"):
+		_locked_combat_target.call("set_targeted", false)
 	_locked_combat_target = null
 	_auto_attack_timer = 0.0
+	if is_inside_tree():
+		for h in get_tree().get_nodes_in_group("world_hud"):
+			if h.has_method("clear_monster_target"):
+				h.call("clear_monster_target")
 	if _target_ring != null and is_instance_valid(_target_ring):
 		_target_ring.visible = false
 

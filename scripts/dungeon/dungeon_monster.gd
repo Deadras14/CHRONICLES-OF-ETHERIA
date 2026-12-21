@@ -78,9 +78,12 @@ var _alive: bool = true
 var _spawn_pos: Vector3 = Vector3.ZERO
 var _model: Node3D
 var _anim: AnimationPlayer
+var _bar_pivot: Node3D
 var _hp_bar_bg: MeshInstance3D
 var _hp_bar_mesh: MeshInstance3D
+var _mp_bar_bg: MeshInstance3D
 var _mp_bar_mesh: MeshInstance3D
+var _bar_inner_w: float = 1.01
 var _name_label: Label3D
 var _is_targeted: bool = false
 var _last_nameplate_text: String = ""
@@ -249,11 +252,17 @@ func _format_category_label() -> String:
 func _refresh_nameplate() -> void:
 	if _name_label == null:
 		return
-	var line1 := target_name
-	var line2 := "Lv. %d — %s" % [monster_level, _format_category_label()]
-	var lines: Array[String] = [line1, line2]
-	if _is_targeted:
-		lines.append("HP %d/%d  |  MP %d/%d" % [current_hp, max_hp, current_mp, max_mp])
+	var badge := ""
+	if is_boss:
+		badge = "[BOSS] "
+	elif is_elite:
+		badge = "[ELITE] "
+	elif classification in ["rare", "strong", "mini_boss"]:
+		badge = "[%s] " % _format_category_label().to_upper()
+	var line1 := "%sLv.%d  %s" % [badge, monster_level, target_name]
+	var lines: Array[String] = [line1]
+	if _is_targeted or current_hp < max_hp or current_mp < max_mp:
+		lines.append("HP %d/%d  •  MP %d/%d" % [current_hp, max_hp, current_mp, max_mp])
 	if not _status_effects.is_empty():
 		var tags: Array[String] = []
 		for eid in _status_effects.keys():
@@ -266,18 +275,19 @@ func _refresh_nameplate() -> void:
 
 
 func _update_nameplate_visibility() -> void:
-	var vis := true
-	if not _is_targeted and _player_ref != null and is_instance_valid(_player_ref):
+	var vis := _alive and current_hp > 0
+	if vis and not _is_targeted and _player_ref != null and is_instance_valid(_player_ref):
 		var max_d := 45.0 if is_boss else nameplate_visible_distance
 		vis = global_position.distance_squared_to(_player_ref.global_position) <= max_d * max_d
 	if _name_label != null and _name_label.visible != vis:
 		_name_label.visible = vis
-	if _hp_bar_bg != null and _hp_bar_bg.visible != vis:
-		_hp_bar_bg.visible = vis
-	if _hp_bar_mesh != null and _hp_bar_mesh.visible != vis:
-		_hp_bar_mesh.visible = vis
-	if _mp_bar_mesh != null and _mp_bar_mesh.visible != vis:
-		_mp_bar_mesh.visible = vis
+	if _bar_pivot != null:
+		if _bar_pivot.visible != vis:
+			_bar_pivot.visible = vis
+		if vis and is_inside_tree() and get_viewport() != null:
+			var cam := get_viewport().get_camera_3d()
+			if cam != null:
+				_bar_pivot.global_basis = cam.global_basis
 
 
 func _process_status_effects(delta: float) -> void:
@@ -371,53 +381,76 @@ func _build_collision_and_visuals() -> void:
 			else:
 				_play_anim("idle", true)
 
-	var bar_y := 4.4 if is_boss else (2.7 if monster_type == "bat" else 2.2)
+	var bar_y := 4.4 if is_boss else (2.75 if monster_type == "bat" else 2.25)
 	_name_label = Label3D.new()
-	_name_label.position = Vector3(0.0, bar_y + 0.34, 0.0)
+	_name_label.position = Vector3(0.0, bar_y + 0.36, 0.0)
 	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_name_label.font_size = 30 if is_boss else 20
-	_name_label.outline_size = 6
-	_name_label.modulate = Color(1.0, 0.35, 0.22) if is_boss else (Color(1.0, 0.82, 0.28) if is_elite else (Color(0.45, 0.88, 1.0) if classification in ["rare", "strong"] else Color(0.94, 0.96, 1.0)))
+	_name_label.font_size = 34 if is_boss else 26
+	_name_label.pixel_size = 0.0065
+	_name_label.outline_size = 8
+	_name_label.outline_modulate = Color(0.03, 0.04, 0.08, 0.96)
+	_name_label.render_priority = 3
+	_name_label.modulate = Color(1.0, 0.35, 0.22) if is_boss else (Color(1.0, 0.82, 0.28) if is_elite else (Color(0.45, 0.88, 1.0) if classification in ["rare", "strong"] else Color(0.96, 0.97, 1.0)))
 	add_child(_name_label)
 	_refresh_nameplate()
 
-	# Compact 3D Overhead HP & MP Bars
+	# Compact 3D Overhead HP & MP Bars inside a single camera-aligned pivot
+	_bar_pivot = Node3D.new()
+	_bar_pivot.position = Vector3(0.0, bar_y, 0.0)
+	add_child(_bar_pivot)
+
+	var bar_w := 1.85 if is_boss else 1.12
+	_bar_inner_w = bar_w - 0.05
+
 	var bg_mat := StandardMaterial3D.new()
-	bg_mat.albedo_color = Color(0.08, 0.10, 0.16, 0.85)
+	bg_mat.albedo_color = Color(0.06, 0.08, 0.13, 0.88)
+	bg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bg_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	var bar_w := 1.8 if is_boss else 1.05
+	bg_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bg_mat.render_priority = 1
+
 	_hp_bar_bg = MeshInstance3D.new()
 	var qbg := QuadMesh.new()
-	qbg.size = Vector2(bar_w, 0.11)
+	qbg.size = Vector2(bar_w, 0.12)
 	_hp_bar_bg.mesh = qbg
 	_hp_bar_bg.material_override = bg_mat
-	_hp_bar_bg.position = Vector3(0.0, bar_y, 0.0)
-	add_child(_hp_bar_bg)
+	_hp_bar_bg.position = Vector3(0.0, 0.06, 0.0)
+	_bar_pivot.add_child(_hp_bar_bg)
 
 	_hp_bar_mesh = MeshInstance3D.new()
 	var qhp := QuadMesh.new()
-	qhp.size = Vector2(bar_w - 0.04, 0.08)
+	qhp.size = Vector2(_bar_inner_w, 0.085)
 	_hp_bar_mesh.mesh = qhp
 	var hmat := StandardMaterial3D.new()
 	hmat.albedo_color = Color(0.92, 0.22, 0.24)
 	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	hmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hmat.render_priority = 2
 	_hp_bar_mesh.material_override = hmat
-	_hp_bar_mesh.position = Vector3(0.0, bar_y, 0.01)
-	add_child(_hp_bar_mesh)
+	_hp_bar_mesh.position = Vector3(0.0, 0.06, 0.012)
+	_bar_pivot.add_child(_hp_bar_mesh)
+
+	_mp_bar_bg = MeshInstance3D.new()
+	var qmbg := QuadMesh.new()
+	qmbg.size = Vector2(bar_w, 0.08)
+	_mp_bar_bg.mesh = qmbg
+	_mp_bar_bg.material_override = bg_mat
+	_mp_bar_bg.position = Vector3(0.0, -0.045, 0.0)
+	_bar_pivot.add_child(_mp_bar_bg)
 
 	_mp_bar_mesh = MeshInstance3D.new()
 	var qmp := QuadMesh.new()
-	qmp.size = Vector2(bar_w - 0.04, 0.05)
+	qmp.size = Vector2(_bar_inner_w, 0.055)
 	_mp_bar_mesh.mesh = qmp
 	var mmat := StandardMaterial3D.new()
-	mmat.albedo_color = Color(0.24, 0.62, 0.98)
+	mmat.albedo_color = Color(0.22, 0.62, 0.98)
 	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mmat.render_priority = 2
 	_mp_bar_mesh.material_override = mmat
-	_mp_bar_mesh.position = Vector3(0.0, bar_y - 0.08, 0.01)
-	add_child(_mp_bar_mesh)
+	_mp_bar_mesh.position = Vector3(0.0, -0.045, 0.012)
+	_bar_pivot.add_child(_mp_bar_mesh)
+	_update_3d_bars()
 
 	_audio_combat = AudioStreamPlayer3D.new()
 	_audio_combat.name = "MonsterCombatAudio3D"
@@ -779,12 +812,10 @@ func _die() -> void:
 	remove_from_group("dungeon_monsters")
 	for c in find_children("*", "CollisionShape3D", true, false):
 		(c as CollisionShape3D).disabled = true
-	if _hp_bar_bg != null:
-		_hp_bar_bg.visible = false
-	if _hp_bar_mesh != null:
-		_hp_bar_mesh.visible = false
-	if _mp_bar_mesh != null:
-		_mp_bar_mesh.visible = false
+	if _bar_pivot != null:
+		_bar_pivot.visible = false
+	if _name_label != null:
+		_name_label.visible = false
 	var played_death := _play_anim_death()
 	_fade_death_visuals(not played_death)
 	_play_monster_sfx("death", false)
@@ -923,23 +954,25 @@ func _execute_monster_skill(sk: Dictionary, dir: Vector3, dist: float) -> void:
 
 
 func _update_3d_bars() -> void:
+	if current_hp <= 0:
+		if _bar_pivot != null:
+			_bar_pivot.visible = false
+		if _name_label != null:
+			_name_label.visible = false
+		return
 	if _hp_bar_mesh != null:
-		if current_hp <= 0:
-			_hp_bar_mesh.visible = false
-			if _hp_bar_bg != null:
-				_hp_bar_bg.visible = false
-		else:
-			var hp_ratio := clampf(float(current_hp) / float(maxi(max_hp, 1)), 0.02, 1.0)
-			if not is_equal_approx(hp_ratio, _last_hp_ratio):
-				_last_hp_ratio = hp_ratio
-				_hp_bar_mesh.scale.x = hp_ratio
+		var hp_ratio := clampf(float(current_hp) / float(maxi(max_hp, 1)), 0.02, 1.0)
+		if not is_equal_approx(hp_ratio, _last_hp_ratio):
+			_last_hp_ratio = hp_ratio
+			_hp_bar_mesh.scale.x = hp_ratio
+			_hp_bar_mesh.position.x = -_bar_inner_w * (1.0 - hp_ratio) * 0.5
 	if _mp_bar_mesh != null:
 		var mp_ratio := clampf(float(current_mp) / float(maxi(max_mp, 1)), 0.02, 1.0)
 		if not is_equal_approx(mp_ratio, _last_mp_ratio):
 			_last_mp_ratio = mp_ratio
 			_mp_bar_mesh.scale.x = mp_ratio
-	if _is_targeted:
-		_refresh_nameplate()
+			_mp_bar_mesh.position.x = -_bar_inner_w * (1.0 - mp_ratio) * 0.5
+	_refresh_nameplate()
 
 
 func use_skill(skill_id: String) -> bool:
