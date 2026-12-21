@@ -20,10 +20,10 @@ const MOUNTS := {
 	"mount_meadow_runner": {
 		"mount_id": "mount_meadow_runner", "name": "Meadow Runner", "rarity": "common",
 		"acquisition": "Beginner Quest / Asteria Stable NPC",
-		"speed_mult": 1.35, "sprint_mult": 1.55, "saddle_y": 0.75, "scale": 1.15,
-		"tint": Color(0.62, 0.92, 0.58),
-		"asset_path": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Frog.fbx",
-		"idle_anim": "Armature|Frog_Idle", "move_anim": "Armature|Frog_Jump",
+		"speed_mult": 1.35, "sprint_mult": 1.55, "saddle_y": 1.05, "scale": 1.0,
+		"tint": Color(0.95, 0.90, 0.84),
+		"asset_path": "res://assets/creatures/fantasy_forge/creature_bay_saddle_horse.glb",
+		"idle_anim": "BaySaddleHorse_Skeleton__Idle", "move_anim": "BaySaddleHorse_Skeleton__Gallop",
 	},
 	"mount_forest_stag": {
 		"mount_id": "mount_forest_stag", "name": "Forest Stag", "rarity": "common",
@@ -36,19 +36,19 @@ const MOUNTS := {
 	"mount_highland_wolf": {
 		"mount_id": "mount_highland_wolf", "name": "Highland Wolf", "rarity": "common",
 		"acquisition": "Early Progression Achievement",
-		"speed_mult": 1.35, "sprint_mult": 1.55, "saddle_y": 0.85, "scale": 1.35,
-		"tint": Color(0.68, 0.70, 0.75),
-		"asset_path": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Rat.fbx",
-		"idle_anim": "Armature|Rat_Idle", "move_anim": "Armature|Rat_Run",
+		"speed_mult": 1.35, "sprint_mult": 1.55, "saddle_y": 0.92, "scale": 1.15,
+		"tint": Color(0.84, 0.86, 0.90),
+		"asset_path": "res://assets/creatures/fantasy_forge/ashen_direwolf.glb",
+		"idle_anim": "AshenDirewolf_Skeleton__Idle", "move_anim": "AshenDirewolf_Skeleton__Run",
 	},
 	# --- Uncommon ---
 	"mount_silvermane_wolf": {
 		"mount_id": "mount_silvermane_wolf", "name": "Silvermane Wolf", "rarity": "uncommon",
 		"acquisition": "Whispering Fields Hunting Achievement",
-		"speed_mult": 1.35, "sprint_mult": 1.58, "saddle_y": 0.88, "scale": 1.40,
-		"tint": Color(0.84, 0.88, 0.96),
-		"asset_path": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Rat.fbx",
-		"idle_anim": "Armature|Rat_Idle", "move_anim": "Armature|Rat_Run",
+		"speed_mult": 1.35, "sprint_mult": 1.58, "saddle_y": 0.95, "scale": 1.20,
+		"tint": Color(0.88, 0.92, 1.0),
+		"asset_path": "res://assets/creatures/fantasy_forge/ashen_direwolf.glb",
+		"idle_anim": "AshenDirewolf_Skeleton__Idle", "move_anim": "AshenDirewolf_Skeleton__Run",
 	},
 	"mount_emberhorn_deer": {
 		"mount_id": "mount_emberhorn_deer", "name": "Emberhorn Deer", "rarity": "uncommon",
@@ -62,10 +62,10 @@ const MOUNTS := {
 	"mount_frostmane_wolf": {
 		"mount_id": "mount_frostmane_wolf", "name": "Frostmane Wolf", "rarity": "rare",
 		"acquisition": "Elite Monster Reward / Exploration Milestone",
-		"speed_mult": 1.35, "sprint_mult": 1.60, "saddle_y": 0.88, "scale": 1.42,
-		"tint": Color(0.55, 0.84, 1.0),
-		"asset_path": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Rat.fbx",
-		"idle_anim": "Armature|Rat_Idle", "move_anim": "Armature|Rat_Run",
+		"speed_mult": 1.35, "sprint_mult": 1.60, "saddle_y": 0.95, "scale": 1.22,
+		"tint": Color(0.60, 0.86, 1.0),
+		"asset_path": "res://assets/creatures/fantasy_forge/ashen_direwolf.glb",
+		"idle_anim": "AshenDirewolf_Skeleton__Idle", "move_anim": "AshenDirewolf_Skeleton__Run",
 	},
 	"mount_moonlight_stag": {
 		"mount_id": "mount_moonlight_stag", "name": "Moonlight Stag", "rarity": "rare",
@@ -78,19 +78,19 @@ const MOUNTS := {
 	"mount_storm_runner": {
 		"mount_id": "mount_storm_runner", "name": "Storm Runner", "rarity": "rare",
 		"acquisition": "Rare Open-World Drop",
-		"speed_mult": 1.35, "sprint_mult": 1.60, "saddle_y": 0.80, "scale": 1.28,
-		"tint": Color(0.45, 0.88, 0.96),
-		"asset_path": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Frog.fbx",
-		"idle_anim": "Armature|Frog_Idle", "move_anim": "Armature|Frog_Jump",
+		"speed_mult": 1.35, "sprint_mult": 1.60, "saddle_y": 1.05, "scale": 1.05,
+		"tint": Color(0.55, 0.88, 0.98),
+		"asset_path": "res://assets/creatures/fantasy_forge/creature_bay_saddle_horse.glb",
+		"idle_anim": "BaySaddleHorse_Skeleton__Idle", "move_anim": "BaySaddleHorse_Skeleton__Gallop",
 	},
 	# --- Epic ---
 	"mount_celestial_griffin": {
 		"mount_id": "mount_celestial_griffin", "name": "Celestial Griffin", "rarity": "epic",
 		"acquisition": "Dungeon Boss / High-Level Achievement",
-		"speed_mult": 1.35, "sprint_mult": 1.62, "saddle_y": 1.15, "scale": 1.25,
-		"tint": Color(0.58, 0.76, 1.0),
-		"asset_path": "res://extracted_assets/FBX/Dragon.fbx",
-		"idle_anim": "DragonArmature|Dragon_Flying", "move_anim": "DragonArmature|Dragon_Flying",
+		"speed_mult": 1.35, "sprint_mult": 1.62, "saddle_y": 1.20, "scale": 1.05,
+		"tint": Color(0.76, 0.86, 1.0),
+		"asset_path": "res://assets/creatures/fantasy_forge/creature_highland_gryphon.glb",
+		"idle_anim": "HighlandGryphon_Skeleton__Idle", "move_anim": "HighlandGryphon_Skeleton__Flight",
 	},
 	"mount_shadow_panther": {
 		"mount_id": "mount_shadow_panther", "name": "Shadow Panther", "rarity": "epic",
@@ -103,10 +103,10 @@ const MOUNTS := {
 	"mount_ancient_guardian_beast": {
 		"mount_id": "mount_ancient_guardian_beast", "name": "Ancient Guardian Beast", "rarity": "epic",
 		"acquisition": "Ancient Forest World Event",
-		"speed_mult": 1.35, "sprint_mult": 1.62, "saddle_y": 0.90, "scale": 1.35,
-		"tint": Color(0.45, 0.78, 0.52),
-		"asset_path": "res://extracted_assets/Easy Animated Enemy Pack - Jan 2019/FBX/Spider.fbx",
-		"idle_anim": "HumanArmature|Spider_Idle", "move_anim": "HumanArmature|Spider_Walk",
+		"speed_mult": 1.35, "sprint_mult": 1.62, "saddle_y": 1.25, "scale": 0.95,
+		"tint": Color(0.65, 0.88, 0.68),
+		"asset_path": "res://assets/creatures/fantasy_forge/creature_knotted_ent.glb",
+		"idle_anim": "Oldroot thirty-bone living wood rig__Idle", "move_anim": "Oldroot thirty-bone living wood rig__SlowStride",
 	},
 	# --- Legendary ---
 	"mount_ethereal_dragon": {

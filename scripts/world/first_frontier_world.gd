@@ -19,6 +19,7 @@ func _ready() -> void:
 	_build_gathering_nodes()
 	_build_exploration_landmarks()
 	_build_kaykit_forest_biome()
+	_build_stylized_nature_details()
 	_build_zone_npcs()
 	_build_travel_portals()
 	_spawner = WorldMonsterSpawner.new()
@@ -419,3 +420,76 @@ func _build_kaykit_forest_biome() -> void:
 			col.position = Vector3(0.0, 1.6, 0.0)
 			body.add_child(col)
 			forest_root.add_child(body)
+
+
+func _build_stylized_nature_details() -> void:
+	const SN := "res://assets/environment/stylized_nature/glTF/"
+	var nature_root := Node3D.new()
+	nature_root.name = "StylizedNatureMegaKitBiome"
+	add_child(nature_root)
+
+	var cache: Dictionary = {}
+	var placements: Array[Dictionary] = [
+		# Beginner Meadow (flowers, clovers, flowering bushes, stepping stones)
+		{"p": SN + "Flower_3_Group.gltf", "pos": Vector3(-19.5, 0.0, 22.5), "scl": 1.15, "col": false},
+		{"p": SN + "Flower_4_Group.gltf", "pos": Vector3(-23.0, 0.0, 20.5), "scl": 1.1, "col": false},
+		{"p": SN + "Clover_1.gltf", "pos": Vector3(-18.0, 0.0, 26.0), "scl": 1.2, "col": false},
+		{"p": SN + "Clover_2.gltf", "pos": Vector3(-25.5, 0.0, 24.0), "scl": 1.2, "col": false},
+		{"p": SN + "Bush_Common_Flowers.gltf", "pos": Vector3(-27.5, 0.0, 21.5), "scl": 1.1, "col": false},
+		{"p": SN + "Grass_Common_Short.gltf", "pos": Vector3(-20.5, 0.0, 29.0), "scl": 1.15, "col": false},
+		{"p": SN + "RockPath_Round_Small_1.gltf", "pos": Vector3(-14.5, 0.01, 20.0), "scl": 1.0, "col": false},
+		# Whispering Fields (east frontier trees, tall wispy grass, boulders)
+		{"p": SN + "CommonTree_1.gltf", "pos": Vector3(28.0, 0.0, 14.0), "scl": 1.35, "col": true},
+		{"p": SN + "CommonTree_3.gltf", "pos": Vector3(31.0, 0.0, 4.0), "scl": 1.4, "col": true},
+		{"p": SN + "Grass_Common_Tall.gltf", "pos": Vector3(24.0, 0.0, 10.5), "scl": 1.2, "col": false},
+		{"p": SN + "Grass_Wispy_Tall.gltf", "pos": Vector3(26.5, 0.0, 7.5), "scl": 1.25, "col": false},
+		{"p": SN + "Rock_Medium_1.gltf", "pos": Vector3(29.5, 0.0, 9.5), "scl": 1.1, "col": true},
+		{"p": SN + "Pebble_Round_2.gltf", "pos": Vector3(22.0, 0.0, 13.5), "scl": 1.1, "col": false},
+		# Forest Outskirts (pines, ferns, forest mushrooms)
+		{"p": SN + "Pine_1.gltf", "pos": Vector3(-29.5, 0.0, -7.0), "scl": 1.45, "col": true},
+		{"p": SN + "Pine_3.gltf", "pos": Vector3(-31.5, 0.0, -16.5), "scl": 1.5, "col": true},
+		{"p": SN + "Fern_1.gltf", "pos": Vector3(-24.0, 0.0, -10.5), "scl": 1.2, "col": false},
+		{"p": SN + "Plant_1_Big.gltf", "pos": Vector3(-26.0, 0.0, -15.0), "scl": 1.15, "col": false},
+		{"p": SN + "Mushroom_Common.gltf", "pos": Vector3(-28.0, 0.0, -11.5), "scl": 1.35, "col": false},
+		{"p": SN + "Rock_Medium_2.gltf", "pos": Vector3(-30.5, 0.0, -12.5), "scl": 1.15, "col": true},
+		# Ancient Forest (twisted ancient trees, dead trees, shelf mushrooms, moss rocks)
+		{"p": SN + "TwistedTree_1.gltf", "pos": Vector3(-22.0, 0.0, -39.0), "scl": 1.65, "col": true},
+		{"p": SN + "TwistedTree_3.gltf", "pos": Vector3(4.0, 0.0, -39.0), "scl": 1.7, "col": true},
+		{"p": SN + "DeadTree_2.gltf", "pos": Vector3(-14.0, 0.0, -45.0), "scl": 1.5, "col": true},
+		{"p": SN + "DeadTree_4.gltf", "pos": Vector3(13.5, 0.0, -41.0), "scl": 1.55, "col": true},
+		{"p": SN + "Mushroom_Laetiporus.gltf", "pos": Vector3(-19.5, 0.0, -36.5), "scl": 1.4, "col": false},
+		{"p": SN + "Rock_Medium_3.gltf", "pos": Vector3(10.0, 0.0, -37.5), "scl": 1.25, "col": true},
+	]
+	for i in range(placements.size()):
+		var pl: Dictionary = placements[i]
+		var pos: Vector3 = pl["pos"]
+		if MonsterSpawnRegistry.is_in_safe_zone("first_frontier", pos):
+			continue
+		var path := str(pl["p"])
+		if not ResourceLoader.exists(path):
+			continue
+		var sc: PackedScene = cache.get(path, null) as PackedScene
+		if sc == null:
+			sc = load(path) as PackedScene
+			if sc != null:
+				cache[path] = sc
+		if sc == null:
+			continue
+		var inst := sc.instantiate() as Node3D
+		if inst == null:
+			continue
+		inst.position = pos
+		inst.rotation.y = float(i) * 0.93
+		inst.scale = Vector3.ONE * float(pl["scl"])
+		nature_root.add_child(inst)
+		if bool(pl["col"]):
+			var body := StaticBody3D.new()
+			body.position = pos
+			var col := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.6
+			cyl.height = 3.0
+			col.shape = cyl
+			col.position = Vector3(0.0, 1.5, 0.0)
+			body.add_child(col)
+			nature_root.add_child(body)

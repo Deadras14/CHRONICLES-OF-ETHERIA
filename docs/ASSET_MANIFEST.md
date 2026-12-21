@@ -1,7 +1,11 @@
-# CHRONICLES OF ETHERIA — CC0 ASSET INTEGRATION MANIFEST
+# CHRONICLES OF ETHERIA — CC0 & OPEN ASSET INTEGRATION MANIFEST
 
 | Asset Pack | License | Preserved License File | Destination Folder | Active Game Integration |
 |---|---|---|---|---|
 | **DarkMagicFXFree** | CC0 | `assets/vfx/dark_magic/DarkMagicFX/license.txt` | `res://assets/vfx/dark_magic/` | `DarkMagicVfxRegistry` → Mage Void/Dark skills, Thief Shadow/Eclipse skills, Dungeon & World Boss telegraphs |
 | **Dungeon & Ruins Free** | CC0 1.0 | `assets/environment/dungeon_ruins/License.txt` | `res://assets/environment/dungeon_ruins/` | `ForgottenCatacombs._build_dungeon_ruins_details()` (arches, pillars, torches, cell doors, bars, webs, skulls, rubble, vaults, treasure chest) |
 | **KayKit Forest Nature Pack 1.0 FREE** | CC0 | `assets/environment/forest_nature/License.txt` | `res://assets/environment/forest_nature/` | `FirstFrontierWorld._build_kaykit_forest_biome()` (Beginner Meadow, Forest Outskirts, Ancient Forest; Asteria town preserved as safe zone) |
+| **Stylized Nature MegaKit (Standard)** | CC0 1.0 | `assets/environment/stylized_nature/License_Standard.txt` | `res://assets/environment/stylized_nature/` | `FirstFrontierWorld._build_stylized_nature_details()` (flowers, clovers, bushes, tall grass, pines, ferns, mushrooms, twisted/dead trees, rocks across all 4 open-world zones) |
+| **FantasyForge Blender Sources** | CC0 1.0 | `assets/creatures/fantasy_forge/LICENSE.txt` & `source_assets/fantasy_forge/LICENSE.txt` | `res://assets/creatures/fantasy_forge/` (converted `.glb`) + `assets/FantasyForge_Blender_Sources.zip` (retained source archive) | `MountCatalog` → Animated `creature_bay_saddle_horse.glb` (Meadow/Storm Runner), `ashen_direwolf.glb` (Highland/Silvermane/Frostmane Wolf), `creature_highland_gryphon.glb` (Celestial Griffin), `creature_knotted_ent.glb` (Ancient Guardian Beast) |
+| **Universal Animation Library 2 (Standard)** | CC0 | `assets/animations/ual2/License.txt` | `res://assets/animations/ual2/` | `UAL2AnimationRegistry` → Non-root-motion `UAL2_Standard.glb` (65 bones, 43 verified clips) + `Mannequin_F.glb` (65-bone female rig) mapped across Warrior, Mage, Archer, Thief, and Cleric combat/mobility/gathering actions |
+| **Kenney UI Pack 2.0** | CC0 | `assets/ui/kenney_ui/License.txt` | `res://assets/ui/kenney_ui/` | `KenneyUIBridge` → Dark-fantasy tinted 9-slice buttons, rounded badges, and directional arrows harmonized with `EtheriaAuthTheme` |

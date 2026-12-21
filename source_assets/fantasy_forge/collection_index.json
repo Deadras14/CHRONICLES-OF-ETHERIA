@@ -1,0 +1,2503 @@
+{
+  "asset_count": 144,
+  "clip_count": 479,
+  "license": "CC0-1.0",
+  "license_file": "LICENSE.txt",
+  "assets": [
+    {
+      "id": "aether_geode",
+      "title": "Эфирная жеода",
+      "category": "Дикая природа",
+      "clips": [
+        "Resonance",
+        "Awaken"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.2593,
+        1.2939,
+        1.3199
+      ]
+    },
+    {
+      "id": "alchemy_cantilever_field_case",
+      "title": "Раскладной полевой ящик алхимика",
+      "category": "Снаряжение",
+      "clips": [
+        "Unfold",
+        "Fold",
+        "LidOpen",
+        "LidClose"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.5093,
+        0.48,
+        0.6526
+      ]
+    },
+    {
+      "id": "ancient_oak",
+      "title": "Древний дуб-страж",
+      "category": "Дикая природа",
+      "clips": [
+        "Wind",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        4.7506,
+        5.2272,
+        4.8295
+      ]
+    },
+    {
+      "id": "aquatic_01_spectral_jellyfish",
+      "title": "Призрачная медуза",
+      "category": "Водные существа",
+      "clips": [
+        "Idle",
+        "Swim",
+        "Contract"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.9558,
+        0.9558,
+        1.066
+      ]
+    },
+    {
+      "id": "aquatic_02_abyssal_leech",
+      "title": "Бездонная пиявка",
+      "category": "Водные существа",
+      "clips": [
+        "Crawl",
+        "Rear",
+        "Bite"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.2867,
+        1.372,
+        0.1922
+      ]
+    },
+    {
+      "id": "arched_oak_door",
+      "title": "Дубовая дверь хранителя",
+      "category": "Архитектура",
+      "clips": [
+        "Open",
+        "Close"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.43,
+        0.732,
+        3.1893
+      ]
+    },
+    {
+      "id": "armored_cave_crab",
+      "title": "Панцирный пещерный краб",
+      "category": "Пещерные существа",
+      "clips": [
+        "Walk",
+        "Idle",
+        "Threaten"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.82,
+        1.4874,
+        0.6675
+      ]
+    },
+    {
+      "id": "armored_centipede",
+      "title": "Туннельная многоножка",
+      "category": "Насекомые",
+      "clips": [
+        "Walk",
+        "Coil",
+        "Threaten"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.9623,
+        3.3612,
+        0.3765
+      ]
+    },
+    {
+      "id": "ashen_direwolf",
+      "title": "Пепельный лютоволк",
+      "category": "Крупные звери",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Howl"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.6014,
+        2.5351,
+        1.4979
+      ]
+    },
+    {
+      "id": "auric_scarab",
+      "title": "Золотой скарабей-автомат",
+      "category": "Механические существа",
+      "clips": [
+        "Deploy",
+        "Flight",
+        "Idle",
+        "Walk"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.4391,
+        1.285,
+        0.7125
+      ]
+    },
+    {
+      "id": "basalt_sentinel",
+      "title": "Базальтовый страж",
+      "category": "Стражи",
+      "clips": [
+        "Stride",
+        "Idle",
+        "Slam"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.6,
+        0.61,
+        2.38
+      ]
+    },
+    {
+      "id": "blacksmith_bellows",
+      "title": "Большие кузнечные мехи",
+      "category": "Архитектура",
+      "clips": [
+        "Pump",
+        "Idle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.42,
+        2.7323,
+        2.0383
+      ]
+    },
+    {
+      "id": "building_border_watchtower",
+      "title": "Пограничная дозорная башня",
+      "category": "Здания",
+      "clips": [
+        "HatchOpen",
+        "HatchClose",
+        "DoorOpen",
+        "DoorClose",
+        "WatchBell",
+        "BannerWind"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        6.05,
+        6.05,
+        9.65
+      ]
+    },
+    {
+      "id": "building_coastal_lighthouse",
+      "title": "Маяк прибрежных хранителей",
+      "category": "Здания",
+      "clips": [
+        "DoorOpen",
+        "DoorClose",
+        "ShuttersOpen",
+        "ShuttersClose",
+        "BeaconRotate",
+        "LanternDoorOpen",
+        "FogBell"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        8.0644,
+        8.89,
+        11.39
+      ]
+    },
+    {
+      "id": "building_dwarven_mine_gate",
+      "title": "Дварфские ворота шахты",
+      "category": "Здания",
+      "clips": [
+        "OpenDoors",
+        "CloseDoors",
+        "RaiseGrate",
+        "LowerGrate",
+        "Ventilate",
+        "CloseVent"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        7.6251,
+        6.541,
+        6.54
+      ]
+    },
+    {
+      "id": "building_elven_glasshouse",
+      "title": "Эльфийская стеклянная оранжерея",
+      "category": "Здания",
+      "clips": [
+        "OpenDoors",
+        "CloseDoors",
+        "Ventilate",
+        "CloseVents",
+        "Breeze"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        5.96,
+        5.1615,
+        4.8
+      ]
+    },
+    {
+      "id": "building_forest_abbey_chapel",
+      "title": "Лесная часовня аббатства",
+      "category": "Здания",
+      "clips": [
+        "DoorsOpen",
+        "DoorsClose",
+        "ShuttersOpen",
+        "ShuttersClose",
+        "AbbeyBell",
+        "AltarReveal",
+        "AltarConceal"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        7.3,
+        10.0,
+        10.0
+      ]
+    },
+    {
+      "id": "building_moonlit_mausoleum",
+      "title": "Мавзолей лунного света",
+      "category": "Здания",
+      "clips": [
+        "CryptOpen",
+        "CryptClose",
+        "DoorOpen",
+        "DoorClose",
+        "SarcophagusOpen",
+        "SarcophagusClose",
+        "LampSway"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        5.86,
+        7.58,
+        7.26
+      ]
+    },
+    {
+      "id": "building_rivergate_stone_bridge",
+      "title": "Каменный мост Речных врат",
+      "category": "Здания",
+      "clips": [
+        "BridgeOpen",
+        "BridgeClose",
+        "TrafficBarrierOpen",
+        "TrafficBarrierClose",
+        "DeckLock",
+        "WarningBell"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        23.0,
+        7.38,
+        7.01
+      ]
+    },
+    {
+      "id": "building_riverside_boathouse",
+      "title": "Речная лодочная мастерская",
+      "category": "Здания",
+      "clips": [
+        "GateOpen",
+        "GateClose",
+        "ShuttersOpen",
+        "ShuttersClose",
+        "HoistCycle",
+        "TrolleyTravel",
+        "GangwayDeploy"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        11.18,
+        11.45,
+        11.085
+      ]
+    },
+    {
+      "id": "building_riverside_watermill",
+      "title": "Речной мельничный дом",
+      "category": "Здания",
+      "clips": [
+        "DoorsOpen",
+        "DoorsClose",
+        "ShuttersCycle",
+        "MillOperate",
+        "HopperOpen",
+        "HopperClose",
+        "SluiceCycle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        7.766,
+        10.37,
+        8.26
+      ]
+    },
+    {
+      "id": "building_wayfarer_stables",
+      "title": "Конюшня «Путник»",
+      "category": "Здания",
+      "clips": [
+        "OpenStalls",
+        "CloseStalls",
+        "UpperDoors",
+        "CloseUpperDoors",
+        "LoftHatch",
+        "CloseLoftHatch",
+        "SignWind"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        9.26,
+        8.23,
+        5.935
+      ]
+    },
+    {
+      "id": "building_wayfarer_tavern",
+      "title": "Таверна странника",
+      "category": "Здания",
+      "clips": [
+        "DoorOpen",
+        "DoorClose",
+        "ShuttersOpen",
+        "ShuttersClose",
+        "RoofInspect",
+        "SignWind"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        6.98,
+        9.2665,
+        8.305
+      ]
+    },
+    {
+      "id": "camp_battle_banner",
+      "title": "Походное знамя солнца",
+      "category": "Походный лагерь",
+      "clips": [
+        "Wind",
+        "Gust",
+        "Calm"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.4854,
+        0.6543,
+        3.28
+      ]
+    },
+    {
+      "id": "camp_canvas_pavilion",
+      "title": "Походный шатёр",
+      "category": "Походный лагерь",
+      "clips": [
+        "OpenEntry",
+        "CloseEntry",
+        "Wind"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.5218,
+        3.702,
+        2.5546
+      ]
+    },
+    {
+      "id": "camp_folding_chair",
+      "title": "Складной походный стул",
+      "category": "Походный лагерь",
+      "clips": [
+        "Fold",
+        "Unfold",
+        "Idle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.5076,
+        0.572,
+        0.9452
+      ]
+    },
+    {
+      "id": "camp_rope_hammock",
+      "title": "Караванный гамак",
+      "category": "Походный лагерь",
+      "clips": [
+        "Sway",
+        "Settle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.34,
+        1.13,
+        1.515
+      ]
+    },
+    {
+      "id": "cave_bat_familiar",
+      "title": "Пещерная летучая мышь",
+      "category": "Пещерные существа",
+      "clips": [
+        "Flight",
+        "FoldWings",
+        "HangIdle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.202,
+        0.2969,
+        1.0447
+      ]
+    },
+    {
+      "id": "chain_drawbridge",
+      "title": "Цепной подъёмный мост",
+      "category": "Архитектура",
+      "clips": [
+        "Raise",
+        "Lower"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.6,
+        3.945,
+        3.815
+      ]
+    },
+    {
+      "id": "clockwork_cargo_lift",
+      "title": "Гномий грузовой подъёмник",
+      "category": "Поселение",
+      "clips": [
+        "Lift",
+        "Lower",
+        "OpenGate"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.525,
+        1.53,
+        4.0417
+      ]
+    },
+    {
+      "id": "coastal_sloop",
+      "title": "Прибрежный парусный шлюп",
+      "category": "Транспорт",
+      "clips": [
+        "Bob",
+        "SailWind",
+        "Row",
+        "RudderTurn"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        6.0543,
+        6.5492,
+        6.7531
+      ]
+    },
+    {
+      "id": "counterweight_trebuchet",
+      "title": "Требушет регента",
+      "category": "Осада и ловушки",
+      "clips": [
+        "Fire",
+        "Reset"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.73,
+        5.2635,
+        3.794
+      ]
+    },
+    {
+      "id": "creature_bay_saddle_horse",
+      "title": "Гнедая верховая лошадь",
+      "category": "Верховые животные",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Trot",
+        "Gallop",
+        "Graze"
+      ],
+      "fps": 60,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.875,
+        3.0373,
+        2.1057
+      ]
+    },
+    {
+      "id": "creature_crypt_revenant",
+      "title": "Воин из древней крипты",
+      "category": "Враги",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Slash",
+        "Guard",
+        "Collapse",
+        "Rise"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.3462,
+        0.4103,
+        1.8476
+      ]
+    },
+    {
+      "id": "creature_emerald_serpent",
+      "title": "Изумрудная змея склепа",
+      "category": "Существа",
+      "clips": [
+        "Slither",
+        "Idle",
+        "Strike"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.338,
+        3.5,
+        0.2247
+      ]
+    },
+    {
+      "id": "creature_highland_gryphon",
+      "title": "Горный грифон",
+      "category": "Чудовища",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Takeoff",
+        "Flight",
+        "Land",
+        "Roar"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.6323,
+        4.7042,
+        2.3452
+      ]
+    },
+    {
+      "id": "creature_ironbound_mimic",
+      "title": "Железная пасть — мимик",
+      "category": "Чудовища",
+      "clips": [
+        "IdleDisguised",
+        "Awaken",
+        "Chomp",
+        "Scuttle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.4616,
+        1.9311,
+        2.1581
+      ]
+    },
+    {
+      "id": "creature_knotted_ent",
+      "title": "Древокорень — живой страж",
+      "category": "Чудовища",
+      "clips": [
+        "Idle",
+        "SlowStride",
+        "RootSlam",
+        "Awaken"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.6814,
+        0.9286,
+        3.3039
+      ]
+    },
+    {
+      "id": "creature_kraken_tendril",
+      "title": "Щупальце кракена",
+      "category": "Существа",
+      "clips": [
+        "Idle",
+        "Curl",
+        "Lash"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.5105,
+        0.5151,
+        2.45
+      ]
+    },
+    {
+      "id": "creature_moon_antler_stag",
+      "title": "Олень с лунными рогами",
+      "category": "Крупные существа",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Trot",
+        "Graze",
+        "Alert"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.2548,
+        2.6117,
+        2.9037
+      ]
+    },
+    {
+      "id": "creature_mossback_troll",
+      "title": "Мшистый тролль с дубиной",
+      "category": "Существа",
+      "clips": [
+        "Idle",
+        "Walk",
+        "ClubSmash",
+        "Roar",
+        "Stagger"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated adult forest-troll A-pose -> local Stable Fast 3D reconstruction -> visibility-aware projected surface atlas -> hand-authored 40-joint humanoid/jaw/cloth skeleton and anatomically masked smooth four-influence weights. New authored actual oral cavity, dentition, rooted volume moss and continuous oak-bough club; real skeletal locomotion and IK combat.",
+      "dimensions_m": [
+        2.632,
+        1.4226,
+        3.1994
+      ]
+    },
+    {
+      "id": "creature_raven_familiar",
+      "title": "Ворон-фамильяр",
+      "category": "Крупные существа",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Takeoff",
+        "Flight",
+        "Land",
+        "Call"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.5266,
+        1.2824,
+        0.8105
+      ]
+    },
+    {
+      "id": "creature_red_fox",
+      "title": "Рыжая лесная лиса",
+      "category": "Крупные звери",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Pounce",
+        "CurlSleep",
+        "Wake"
+      ],
+      "fps": 60,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.28,
+        1.8054,
+        0.6454
+      ]
+    },
+    {
+      "id": "dungeon_spike_trap",
+      "title": "Алхимическая ловушка с шипами",
+      "category": "Архитектура",
+      "clips": [
+        "Trigger",
+        "Reset",
+        "Arm"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.88,
+        1.954,
+        1.184
+      ]
+    },
+    {
+      "id": "elder_marsh_wyvern",
+      "title": "Древняя болотная виверна",
+      "category": "Чудовища",
+      "clips": [
+        "GroundIdle",
+        "Roar",
+        "Flight",
+        "Land"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        5.704,
+        5.5906,
+        2.2724
+      ]
+    },
+    {
+      "id": "equipment_01_oil_torch",
+      "title": "Масляный факел странника",
+      "category": "Снаряжение",
+      "clips": [
+        "Flicker",
+        "Extinguish",
+        "Ignite"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.156,
+        0.156,
+        0.845
+      ]
+    },
+    {
+      "id": "equipment_02_expedition_backpack",
+      "title": "Походный рюкзак следопыта",
+      "category": "Снаряжение",
+      "clips": [
+        "Open",
+        "Close",
+        "Pickup"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.53,
+        0.308,
+        0.674
+      ]
+    },
+    {
+      "id": "equipment_03_knight_bascinet",
+      "title": "Рыцарский шлем с забралом",
+      "category": "Снаряжение",
+      "clips": [
+        "Visor_Open",
+        "Visor_Close",
+        "Impact"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.2959,
+        0.3953,
+        0.4065
+      ]
+    },
+    {
+      "id": "equipment_04_brass_compass",
+      "title": "Звёздный компас навигатора",
+      "category": "Снаряжение",
+      "clips": [
+        "Open",
+        "Close",
+        "Seek_North"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.32,
+        0.4054,
+        0.3929
+      ]
+    },
+    {
+      "id": "equipment_05_potion_carousel",
+      "title": "Походная стойка зелий",
+      "category": "Снаряжение",
+      "clips": [
+        "Select_Next",
+        "Display_Spin",
+        "Remove_Bottle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.464,
+        0.464,
+        0.469
+      ]
+    },
+    {
+      "id": "equipment_06_hunting_recurve",
+      "title": "Составной охотничий лук",
+      "category": "Снаряжение",
+      "clips": [
+        "Draw",
+        "Loose",
+        "Relax"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.0632,
+        0.774,
+        1.337
+      ]
+    },
+    {
+      "id": "fieldcraft_01_ornate_padlock",
+      "title": "Узорный замок привратника",
+      "category": "Походные инструменты",
+      "clips": [
+        "Turn_Key",
+        "Unlock",
+        "Lock"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.18,
+        0.3117,
+        0.19
+      ]
+    },
+    {
+      "id": "fieldcraft_02_fishing_rod",
+      "title": "Удочка с катушкой",
+      "category": "Походные инструменты",
+      "clips": [
+        "Reel",
+        "Tension",
+        "Relax"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.238,
+        0.1471,
+        1.6809
+      ]
+    },
+    {
+      "id": "fieldcraft_03_spring_jaw_trap",
+      "title": "Железный капкан",
+      "category": "Походные инструменты",
+      "clips": [
+        "Trigger",
+        "Set",
+        "Test_Plate"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.782,
+        0.3777,
+        0.1185
+      ]
+    },
+    {
+      "id": "fieldcraft_04_arcane_parchment",
+      "title": "Разворачивающийся свиток",
+      "category": "Походные инструменты",
+      "clips": [
+        "Unroll",
+        "Roll",
+        "Read"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.53,
+        0.1449,
+        0.1501
+      ]
+    },
+    {
+      "id": "fieldcraft_05_clockwork_musicbox",
+      "title": "Музыкальная шкатулка",
+      "category": "Походные инструменты",
+      "clips": [
+        "Play",
+        "Open",
+        "Close"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.49,
+        0.462,
+        0.5306
+      ]
+    },
+    {
+      "id": "fieldcraft_06_tavern_tap_barrel",
+      "title": "Дубовая бочка с краном",
+      "category": "Походные инструменты",
+      "clips": [
+        "Pour",
+        "Close_Tap",
+        "Drip"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.494,
+        0.537,
+        0.5795
+      ]
+    },
+    {
+      "id": "fortress_portcullis",
+      "title": "Крепостная решётка",
+      "category": "Архитектура",
+      "clips": [
+        "Raise",
+        "Lower"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.58,
+        1.08,
+        3.59
+      ]
+    },
+    {
+      "id": "geared_fortress_gate",
+      "title": "Шестерёнчатые ворота",
+      "category": "Осада и ловушки",
+      "clips": [
+        "Open",
+        "Close",
+        "Crank"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.44,
+        1.22,
+        3.31
+      ]
+    },
+    {
+      "id": "geared_water_pump",
+      "title": "Латунный водяной насос",
+      "category": "Поселение",
+      "clips": [
+        "Pump",
+        "Prime"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.965,
+        1.19,
+        1.883
+      ]
+    },
+    {
+      "id": "giant_dragonfly",
+      "title": "Гигантская болотная стрекоза",
+      "category": "Насекомые",
+      "clips": [
+        "Flight",
+        "Land",
+        "Idle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.1543,
+        1.9356,
+        0.5429
+      ]
+    },
+    {
+      "id": "grain_millstones",
+      "title": "Парные мельничные жернова",
+      "category": "Осада и ловушки",
+      "clips": [
+        "Milling",
+        "Idle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.1588,
+        2.491,
+        2.72
+      ]
+    },
+    {
+      "id": "guild_screw_press",
+      "title": "Гильдейский винтовой пресс",
+      "category": "Поселение",
+      "clips": [
+        "Press",
+        "Release",
+        "SlideBed"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.45,
+        1.22,
+        2.51
+      ]
+    },
+    {
+      "id": "hamlet_windmill",
+      "title": "Ветряная зерновая мельница",
+      "category": "Поселение",
+      "clips": [
+        "Mill",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        4.24,
+        2.452,
+        5.18
+      ]
+    },
+    {
+      "id": "hearth_spinning_wheel",
+      "title": "Домашняя прялка",
+      "category": "Поселение",
+      "clips": [
+        "Spin",
+        "SlowSpin"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.529,
+        1.05,
+        1.7736
+      ]
+    },
+    {
+      "id": "idol_bronze_raven",
+      "title": "Бронзовый ворон Завета",
+      "category": "Скульптуры и хранители",
+      "clips": [
+        "Flap",
+        "Display",
+        "Watch"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.0948,
+        0.709,
+        1.085
+      ]
+    },
+    {
+      "id": "idol_crouching_gargoyle",
+      "title": "Соборная гаргулья",
+      "category": "Скульптуры и хранители",
+      "clips": [
+        "WingSpread",
+        "WingFold",
+        "StoneRoar"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.4926,
+        1.2663,
+        1.46
+      ]
+    },
+    {
+      "id": "idol_dragon_skull_reliquary",
+      "title": "Реликварий в черепе дракона",
+      "category": "Скульптуры и хранители",
+      "clips": [
+        "JawOpen",
+        "JawClose",
+        "RelicAwaken"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.22,
+        1.58,
+        1.1736
+      ]
+    },
+    {
+      "id": "idol_royal_sarcophagus",
+      "title": "Саркофаг спящего регента",
+      "category": "Скульптуры и хранители",
+      "clips": [
+        "OpenLid",
+        "CloseLid",
+        "Awaken"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.0045,
+        2.255,
+        0.9229
+      ]
+    },
+    {
+      "id": "ironwatch_knight",
+      "title": "Рыцарь Железной стражи",
+      "category": "Персонажи",
+      "clips": [
+        "Idle",
+        "Walk",
+        "SwordSwing",
+        "Guard"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.0347,
+        0.5191,
+        1.882
+      ]
+    },
+    {
+      "id": "kelp_cluster",
+      "title": "Заросли ламинарии",
+      "category": "Растительность",
+      "clips": [
+        "Current",
+        "Surge"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.0365,
+        1.048,
+        3.0071
+      ]
+    },
+    {
+      "id": "lantern_spider",
+      "title": "Механический паук-фонарь",
+      "category": "Механические существа",
+      "clips": [
+        "Alert",
+        "Walk",
+        "Idle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.4391,
+        1.0341,
+        0.7545
+      ]
+    },
+    {
+      "id": "market_wayfarer_stall",
+      "title": "Торговый прилавок путника",
+      "category": "Торговля",
+      "clips": [
+        "Breeze",
+        "OpenDrawers",
+        "CloseDrawers",
+        "ShuttersOpen",
+        "ShuttersClose"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.602,
+        1.561,
+        2.77
+      ]
+    },
+    {
+      "id": "marsh_moonwater_iris",
+      "title": "Ирисы лунной заводи",
+      "category": "Растительность",
+      "clips": [
+        "Breeze",
+        "Gust",
+        "Bloom"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.8539,
+        0.8859,
+        1.0287
+      ]
+    },
+    {
+      "id": "marsh_typha_cluster",
+      "title": "Заросли болотного рогоза",
+      "category": "Растительность",
+      "clips": [
+        "Breeze",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.1923,
+        0.9186,
+        1.7833
+      ]
+    },
+    {
+      "id": "masked_veil_mage",
+      "title": "Маг Слоновой вуали",
+      "category": "Персонажи",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Cast",
+        "Defend"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.9843,
+        0.5013,
+        2.151
+      ]
+    },
+    {
+      "id": "merchant_wagon",
+      "title": "Торговая повозка",
+      "category": "Поселение",
+      "clips": [
+        "Roll",
+        "Steer",
+        "OpenGate"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.55,
+        5.212,
+        1.773
+      ]
+    },
+    {
+      "id": "mill_waterwheel",
+      "title": "Водяное колесо мельницы",
+      "category": "Архитектура",
+      "clips": [
+        "Turn",
+        "Start"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.11,
+        2.69,
+        3.18
+      ]
+    },
+    {
+      "id": "mining_ore_tipcart",
+      "title": "Опрокидная рудная вагонетка",
+      "category": "Шахта",
+      "clips": [
+        "Tip",
+        "Reset",
+        "SafetyRelease",
+        "Roll"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.355,
+        2.47,
+        1.403
+      ]
+    },
+    {
+      "id": "mining_rail_turntable",
+      "title": "Шахтный поворотный железнодорожный круг",
+      "category": "Шахта",
+      "clips": [
+        "Turn90",
+        "Reset",
+        "Turn180",
+        "LockRelease"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        5.3,
+        5.3,
+        0.665
+      ]
+    },
+    {
+      "id": "mining_twin_roller_crusher",
+      "title": "Двухвалковая рудная дробилка",
+      "category": "Шахта",
+      "clips": [
+        "Crush",
+        "Reverse",
+        "OpenHopper",
+        "CloseHopper"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.5,
+        1.835,
+        3.0726
+      ]
+    },
+    {
+      "id": "mooncap_colony",
+      "title": "Колония лунных грибов",
+      "category": "Дикая природа",
+      "clips": [
+        "Wind",
+        "Gust",
+        "Spore_drift"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.1,
+        0.9,
+        1.149
+      ]
+    },
+    {
+      "id": "nautical_01_anchor_windlass",
+      "title": "Якорная лебёдка",
+      "category": "Морские приборы",
+      "clips": [
+        "Retrieve",
+        "Pay_Out"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.37,
+        0.65,
+        0.918
+      ]
+    },
+    {
+      "id": "nautical_02_ship_wheel",
+      "title": "Дубовый корабельный штурвал",
+      "category": "Морские приборы",
+      "clips": [
+        "Turn_Port",
+        "Turn_Starboard",
+        "Centre"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.052,
+        0.625,
+        1.526
+      ]
+    },
+    {
+      "id": "nautical_03_navigator_sextant",
+      "title": "Латунный секстант",
+      "category": "Морские приборы",
+      "clips": [
+        "Measure",
+        "Reset",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.3868,
+        0.1435,
+        0.4035
+      ]
+    },
+    {
+      "id": "nautical_04_telescoping_spyglass",
+      "title": "Подзорная труба капитана",
+      "category": "Морские приборы",
+      "clips": [
+        "Extend",
+        "Collapse",
+        "Lens_Cap"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.24,
+        0.4332,
+        0.9909
+      ]
+    },
+    {
+      "id": "nautical_05_captains_lockbox",
+      "title": "Капитанский сейф для бумаг",
+      "category": "Морские приборы",
+      "clips": [
+        "Unlatch",
+        "Open",
+        "Close"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.54,
+        0.385,
+        0.351
+      ]
+    },
+    {
+      "id": "nautical_06_bronze_watch_bell",
+      "title": "Бронзовая корабельная рында",
+      "category": "Морские приборы",
+      "clips": [
+        "Ring",
+        "Toll",
+        "Settle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.73,
+        0.424,
+        0.8675
+      ]
+    },
+    {
+      "id": "neural_01_gryphon_guardian",
+      "title": "Каменный грифон-хранитель",
+      "category": "Нейросетевые скульптуры",
+      "clips": [
+        "Awaken",
+        "Hover",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated reference -> local Stability AI Stable Fast 3D reconstruction -> visibility-aware reference colour projection into existing UVs -> Blender normalization and authored animation rig. Neural geometry and inferred back retained.",
+      "dimensions_m": [
+        1.3006,
+        1.1993,
+        2.2
+      ]
+    },
+    {
+      "id": "neural_02_dwarven_bust",
+      "title": "Каменный король глубин",
+      "category": "Нейросетевые скульптуры",
+      "clips": [
+        "Awaken",
+        "Hover",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated reference -> local Stability AI Stable Fast 3D reconstruction -> visibility-aware reference colour projection into existing UVs -> Blender normalization and authored animation rig. Neural geometry and inferred back retained.",
+      "dimensions_m": [
+        1.4594,
+        1.1273,
+        1.65
+      ]
+    },
+    {
+      "id": "neural_03_dragon_reliquary",
+      "title": "Дракон изумрудной реликвии",
+      "category": "Нейросетевые скульптуры",
+      "clips": [
+        "Awaken",
+        "Hover",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated reference -> local Stability AI Stable Fast 3D reconstruction -> visibility-aware reference colour projection into existing UVs -> Blender normalization and authored animation rig. Neural geometry and inferred back retained.",
+      "dimensions_m": [
+        1.5366,
+        1.413,
+        1.8
+      ]
+    },
+    {
+      "id": "neural_04_dwarven_anvil",
+      "title": "Наковальня с рабочим молотом",
+      "category": "Нейросетевые механизмы",
+      "clips": [
+        "Strike",
+        "Flurry",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated reference -> local Stable Fast 3D geometry -> visible-front colour projection into existing UVs -> authored Blender working mechanism. Hidden and fine geometry are approximate.",
+      "dimensions_m": [
+        0.912,
+        0.8589,
+        1.2629
+      ]
+    },
+    {
+      "id": "neural_05_astral_clock",
+      "title": "Астральные часы",
+      "category": "Нейросетевые механизмы",
+      "clips": [
+        "Timekeeping",
+        "WindUp",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated reference -> local Stable Fast 3D geometry -> visible-front colour projection into existing UVs -> authored Blender working mechanism. Hidden and fine geometry are approximate.",
+      "dimensions_m": [
+        0.856,
+        0.6092,
+        0.95
+      ]
+    },
+    {
+      "id": "neural_06_orc_mercenary",
+      "title": "Горат — орк-наёмник",
+      "category": "Нейросетевые персонажи",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Punch",
+        "Threaten"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated adult A-pose reference -> local Stable Fast 3D reconstruction -> visibility-aware front texture projection -> UV-preserving weld and surface refinement -> authored 30-bone humanoid skeleton, anatomically masked normalized skin weights and real locomotion/combat poses.",
+      "dimensions_m": [
+        1.1846,
+        0.5316,
+        1.9481
+      ]
+    },
+    {
+      "id": "neural_07_ranger_heroine",
+      "title": "Лесная следопытница",
+      "category": "Нейросетевые персонажи",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Aim",
+        "Shoot"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated adult clothed A-pose reference -> local Stable Fast 3D reconstruction -> visibility-aware front texture projection -> UV-preserving weld and surface refinement -> authored 30-bone humanoid skeleton and anatomically masked normalized skin weights. Existing Greenwood hunting bow reused with real drawing/release mechanism and string-hand IK.",
+      "dimensions_m": [
+        1.4165,
+        0.6498,
+        1.7497
+      ]
+    },
+    {
+      "id": "neural_08_dwarf_forgemaster",
+      "title": "Броган, дварф-кузнец",
+      "category": "Нейросетевые персонажи",
+      "clips": [
+        "Idle",
+        "Walk",
+        "HammerStrike",
+        "Salute"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated adult A-pose reference -> local Stable Fast 3D reconstruction -> visibility-aware front texture projection -> UV-preserving weld and surface refinement -> authored 30-bone humanoid skeleton, anatomically masked normalized skin weights and real locomotion/combat poses.",
+      "dimensions_m": [
+        0.956,
+        0.5536,
+        1.3997
+      ]
+    },
+    {
+      "id": "neural_09_wayfarer_merchant",
+      "title": "Тобин, странствующий торговец",
+      "category": "Нейросетевые персонажи",
+      "clips": [
+        "Idle",
+        "Walk",
+        "Offer",
+        "Welcome"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated adult A-pose reference -> local Stable Fast 3D reconstruction -> visibility-aware front texture projection -> UV-preserving weld and surface refinement -> authored 33-joint humanoid/coat skeleton, anatomically masked skin weights and surface-matched open-palm gestures. Original market-stall apple geometry reused with explicit credit.",
+      "dimensions_m": [
+        0.9926,
+        0.4872,
+        1.8494
+      ]
+    },
+    {
+      "id": "neural_10_elven_alchemist",
+      "title": "Эльфийский полевой алхимик",
+      "category": "Нейросетевые персонажи",
+      "clips": [
+        "Idle",
+        "Walk",
+        "InspectVial",
+        "Pour",
+        "Salute"
+      ],
+      "fps": 30,
+      "provenance": "AI-generated adult elf reference -> local Stable Fast 3D reconstruction -> visible-front projection and inferred clothing/skin palette -> authored39-joint humanoid, smooth anatomical weights and contact-solved hand actions. Original hollow vessels, removable tethered cork, gravity-level liquid morph and conserved receiving volume are authored3D additions.",
+      "dimensions_m": [
+        0.9425,
+        0.4696,
+        1.8796
+      ]
+    },
+    {
+      "id": "northern_spruce",
+      "title": "Ель северного ветра",
+      "category": "Растительность",
+      "clips": [
+        "Wind",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.4462,
+        3.596,
+        6.1844
+      ]
+    },
+    {
+      "id": "oasis_royal_date_palm",
+      "title": "Финиковая пальма оазиса",
+      "category": "Растительность",
+      "clips": [
+        "Breeze",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        5.1698,
+        5.7466,
+        6.3368
+      ]
+    },
+    {
+      "id": "observatory_brass_refractor",
+      "title": "Латунный телескоп обсерватории",
+      "category": "Снаряжение",
+      "clips": [
+        "Pan",
+        "Elevate",
+        "Focus",
+        "CapOpen",
+        "CapClose"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.2593,
+        1.5181,
+        1.9663
+      ]
+    },
+    {
+      "id": "obsidian_scorpion",
+      "title": "Обсидиановый скорпион",
+      "category": "Механические существа",
+      "clips": [
+        "Threaten",
+        "Idle",
+        "Sting",
+        "Walk"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.4391,
+        2.0546,
+        1.4668
+      ]
+    },
+    {
+      "id": "pendulum_axe_arch",
+      "title": "Маятниковый топор палача",
+      "category": "Осада и ловушки",
+      "clips": [
+        "Swing",
+        "Trigger"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.53,
+        1.065,
+        3.6391
+      ]
+    },
+    {
+      "id": "relic_alchemy_still",
+      "title": "Алхимический перегонный аппарат",
+      "category": "Реликвии",
+      "clips": [
+        "Distill",
+        "PressureRelease"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.34,
+        0.76,
+        1.135
+      ]
+    },
+    {
+      "id": "relic_celestial_orrery",
+      "title": "Небесная армиллярная сфера",
+      "category": "Реликвии",
+      "clips": [
+        "CelestialCycle",
+        "Alignment"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.39,
+        1.2135,
+        1.835
+      ]
+    },
+    {
+      "id": "relic_chronicle_hourglass",
+      "title": "Песочные часы хроник",
+      "category": "Реликвии",
+      "clips": [
+        "SandFall",
+        "Invert",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.66,
+        0.66,
+        1.198
+      ]
+    },
+    {
+      "id": "relic_ironbound_chest",
+      "title": "Окованный сундук картографа",
+      "category": "Реликвии",
+      "clips": [
+        "Open",
+        "Close",
+        "LockedRattle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.63,
+        1.03,
+        1.2779
+      ]
+    },
+    {
+      "id": "relic_moonwell_portal",
+      "title": "Рунные врата лунного колодца",
+      "category": "Реликвии",
+      "clips": [
+        "PortalIdle",
+        "Activate",
+        "Deactivate"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.67,
+        1.015,
+        2.647
+      ]
+    },
+    {
+      "id": "relic_ritual_brazier",
+      "title": "Ритуальная жаровня",
+      "category": "Реликвии",
+      "clips": [
+        "FireLoop",
+        "Ignite",
+        "Extinguish"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.9,
+        0.892,
+        1.323
+      ]
+    },
+    {
+      "id": "relic_sun_iris",
+      "title": "Солнечный ирис-реликварий",
+      "category": "Реликвии",
+      "clips": [
+        "OpenIris",
+        "SealIris",
+        "RelicHover"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.91,
+        0.91,
+        0.6455
+      ]
+    },
+    {
+      "id": "relic_thorn_grimoire",
+      "title": "Гримуар тернового Завета",
+      "category": "Реликвии",
+      "clips": [
+        "Open",
+        "Close",
+        "ReadAndTurn"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.783,
+        0.56,
+        0.269
+      ]
+    },
+    {
+      "id": "relic_watch_lantern",
+      "title": "Шестигранный фонарь дозорного",
+      "category": "Реликвии",
+      "clips": [
+        "Swing",
+        "Firelight",
+        "Extinguish"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.58,
+        0.5023,
+        1.242
+      ]
+    },
+    {
+      "id": "rotating_training_dummy",
+      "title": "Вращающийся тренировочный манекен",
+      "category": "Осада и ловушки",
+      "clips": [
+        "Spin",
+        "Hit",
+        "Idle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.2096,
+        1.37,
+        2.6308
+      ]
+    },
+    {
+      "id": "royal_fern",
+      "title": "Королевский папоротник",
+      "category": "Дикая природа",
+      "clips": [
+        "Wind",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.309,
+        1.706,
+        0.9982
+      ]
+    },
+    {
+      "id": "sanctum_chamber_organ",
+      "title": "Камерный орган аббатства",
+      "category": "Святилище",
+      "clips": [
+        "PlayChorale",
+        "CloseFallboard",
+        "OpenFallboard"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.035,
+        0.933,
+        2.1333
+      ]
+    },
+    {
+      "id": "sanctum_crystal_fountain",
+      "title": "Лунный кристальный фонтан",
+      "category": "Святилище",
+      "clips": [
+        "WaterFlow",
+        "Awaken",
+        "Dormant"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.6,
+        1.6,
+        1.712
+      ]
+    },
+    {
+      "id": "sanctum_folding_lectern",
+      "title": "Складной пюпитр паломника",
+      "category": "Святилище",
+      "clips": [
+        "FoldStand",
+        "UnfoldStand",
+        "OpenBookSupport"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.8036,
+        0.6076,
+        1.2421
+      ]
+    },
+    {
+      "id": "sanctum_shattered_obelisk",
+      "title": "Расколотый обелиск Завета",
+      "category": "Святилище",
+      "clips": [
+        "Levitate",
+        "Awaken",
+        "Converge"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.036,
+        1.0182,
+        2.33
+      ]
+    },
+    {
+      "id": "sanctum_sixfold_puzzle",
+      "title": "Шестигранный куб-головоломка",
+      "category": "Святилище",
+      "clips": [
+        "SolveRows",
+        "Unlock",
+        "Seal"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.86,
+        0.86,
+        1.076
+      ]
+    },
+    {
+      "id": "sanctum_temple_gong",
+      "title": "Бронзовый храмовый гонг",
+      "category": "Святилище",
+      "clips": [
+        "Strike",
+        "Resonate"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.348,
+        0.7,
+        2.257
+      ]
+    },
+    {
+      "id": "siege_bronze_bombard",
+      "title": "Дварфская бронзовая бомбарда",
+      "category": "Осада и ловушки",
+      "clips": [
+        "Fire",
+        "Elevate",
+        "Roll"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.352,
+        3.9166,
+        1.6996
+      ]
+    },
+    {
+      "id": "suspended_dungeon_cage",
+      "title": "Подвесная темничная клетка",
+      "category": "Осада и ловушки",
+      "clips": [
+        "Sway",
+        "OpenDoor",
+        "CloseDoor"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.01,
+        1.5215,
+        3.53
+      ]
+    },
+    {
+      "id": "tavern_apothecary_cabinet",
+      "title": "Запирающийся шкаф аптекаря",
+      "category": "Таверна и мастерская",
+      "clips": [
+        "OpenDoors",
+        "CloseDoors",
+        "LockedRattle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.14,
+        0.612,
+        1.715
+      ]
+    },
+    {
+      "id": "tavern_court_lute",
+      "title": "Придворная лютня",
+      "category": "Таверна и мастерская",
+      "clips": [
+        "Strum",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.4601,
+        0.2619,
+        1.3951
+      ]
+    },
+    {
+      "id": "tavern_enchanted_chess",
+      "title": "Зачарованные королевские шахматы",
+      "category": "Таверна и мастерская",
+      "clips": [
+        "WhitePawnE4",
+        "BlackKnightC6",
+        "KingWarning"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.93,
+        0.93,
+        0.2906
+      ]
+    },
+    {
+      "id": "tavern_merchants_balance",
+      "title": "Латунные торговые весы",
+      "category": "Таверна и мастерская",
+      "clips": [
+        "BalanceSway",
+        "WeighAndSettle"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.244,
+        0.52,
+        0.8
+      ]
+    },
+    {
+      "id": "tavern_silverleaf_harp",
+      "title": "Камерная серебряная арфа",
+      "category": "Таверна и мастерская",
+      "clips": [
+        "Arpeggio",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.925,
+        0.308,
+        1.3584
+      ]
+    },
+    {
+      "id": "tavern_witches_cauldron",
+      "title": "Железный котёл ведьмы",
+      "category": "Таверна и мастерская",
+      "clips": [
+        "HandleSway",
+        "BubbleLoop",
+        "LiftLid",
+        "CloseLid"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.7652,
+        0.7315,
+        0.9638
+      ]
+    },
+    {
+      "id": "thornberry_bramble",
+      "title": "Колючий ягодный куст",
+      "category": "Растительность",
+      "clips": [
+        "Wind",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.6336,
+        2.4533,
+        1.5052
+      ]
+    },
+    {
+      "id": "thornroot_vine",
+      "title": "Шипастая живая лоза",
+      "category": "Дикая природа",
+      "clips": [
+        "Coil",
+        "Strike"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.5633,
+        0.4413,
+        2.1312
+      ]
+    },
+    {
+      "id": "torsion_ballista",
+      "title": "Торсионная баллиста",
+      "category": "Архитектура",
+      "clips": [
+        "Fire",
+        "Reload",
+        "Aim"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        3.3554,
+        2.558,
+        2.055
+      ]
+    },
+    {
+      "id": "treadle_grindstone",
+      "title": "Ножной точильный станок",
+      "category": "Поселение",
+      "clips": [
+        "Sharpen",
+        "SpinDown"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.33,
+        1.1793,
+        1.9015
+      ]
+    },
+    {
+      "id": "treadle_weaving_loom",
+      "title": "Ножной ткацкий станок",
+      "category": "Поселение",
+      "clips": [
+        "Weave",
+        "Beat"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.65,
+        1.66,
+        1.72
+      ]
+    },
+    {
+      "id": "water_garden_white_lily",
+      "title": "Белая водяная лилия",
+      "category": "Растительность",
+      "clips": [
+        "Float",
+        "Breeze",
+        "Bloom",
+        "Close"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        1.2979,
+        1.4113,
+        0.2941
+      ]
+    },
+    {
+      "id": "weapons_01_royal_longsword",
+      "title": "Королевский длинный меч",
+      "category": "Оружие",
+      "clips": [
+        "Attack",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.4357,
+        0.1092,
+        1.325
+      ]
+    },
+    {
+      "id": "weapons_02_frost_rune_axe",
+      "title": "Морозный рунный топор",
+      "category": "Оружие",
+      "clips": [
+        "Attack",
+        "Inspect",
+        "Heavy_Cleave"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.5623,
+        0.1165,
+        0.9238
+      ]
+    },
+    {
+      "id": "weapons_03_dwarven_warhammer",
+      "title": "Гномий боевой молот",
+      "category": "Оружие",
+      "clips": [
+        "Attack",
+        "Inspect",
+        "Ground_Slam"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.644,
+        0.215,
+        0.955
+      ]
+    },
+    {
+      "id": "weapons_04_eclipse_dagger",
+      "title": "Ритуальный кинжал затмения",
+      "category": "Оружие",
+      "clips": [
+        "Stab",
+        "Draw",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.219,
+        0.0684,
+        0.6119
+      ]
+    },
+    {
+      "id": "weapons_05_siege_crossbow",
+      "title": "Осадный арбалет",
+      "category": "Оружие",
+      "clips": [
+        "Fire",
+        "Reload"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.9949,
+        1.154,
+        0.1754
+      ]
+    },
+    {
+      "id": "weapons_06_sunwarden_shield",
+      "title": "Каплевидный щит хранителя",
+      "category": "Оружие",
+      "clips": [
+        "Block",
+        "Hit_Recoil",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.68,
+        0.267,
+        0.99
+      ]
+    },
+    {
+      "id": "weapons_07_astromancer_staff",
+      "title": "Посох астроманта",
+      "category": "Оружие",
+      "clips": [
+        "Idle_Orbit",
+        "Channel",
+        "Cast"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.41,
+        0.362,
+        1.845
+      ]
+    },
+    {
+      "id": "weapons_08_penitent_flail",
+      "title": "Железный цеп",
+      "category": "Оружие",
+      "clips": [
+        "Idle_Pendulum",
+        "Swing",
+        "Inspect"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        0.6848,
+        0.346,
+        0.656
+      ]
+    },
+    {
+      "id": "weeping_willow",
+      "title": "Плакучая речная ива",
+      "category": "Растительность",
+      "clips": [
+        "Wind",
+        "Gust"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        5.0908,
+        4.9056,
+        5.2788
+      ]
+    },
+    {
+      "id": "winch_stone_well",
+      "title": "Каменный колодец с воротом",
+      "category": "Архитектура",
+      "clips": [
+        "DrawWater",
+        "LowerBucket"
+      ],
+      "fps": 30,
+      "provenance": "Original procedural geometry and textures; no downloaded models",
+      "dimensions_m": [
+        2.79,
+        1.9588,
+        3.31
+      ]
+    }
+  ]
+}
