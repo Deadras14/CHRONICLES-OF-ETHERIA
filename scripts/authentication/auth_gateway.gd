@@ -34,11 +34,18 @@ var selected_character: Dictionary = {}
 var _tls_options: TLSOptions
 var _auto_detect: bool = true
 var _local_server_pid: int = -1
+var _server_watchdog_timer: Timer
 
 
 func _ready() -> void:
 	configure_from_environment()
 	_ensure_local_auth_server_running()
+	if DisplayServer.get_name() != "headless":
+		_server_watchdog_timer = Timer.new()
+		_server_watchdog_timer.wait_time = 8.0
+		_server_watchdog_timer.autostart = true
+		_server_watchdog_timer.timeout.connect(_ensure_local_auth_server_running)
+		add_child(_server_watchdog_timer)
 
 
 func _exit_tree() -> void:
@@ -55,14 +62,16 @@ func _ensure_local_auth_server_running() -> void:
 	var manage_script := ProjectSettings.globalize_path("res://deploy/scripts/manage_services.sh")
 	var bin_path := ProjectSettings.globalize_path("res://backend/backend")
 	var backend_out: Array = []
-	var backend_running := OS.execute("pgrep", ["-f", "backend/backend"], backend_out, false) == 0 and not str(backend_out[0]).strip_edges().is_empty()
+	var backend_running := OS.execute("/usr/bin/pgrep", ["-f", "backend/backend"], backend_out, false) == 0 and not str(backend_out[0]).strip_edges().is_empty()
 	var gs_out: Array = []
-	var gs_running := OS.execute("pgrep", ["-f", "dedicated_server.tscn"], gs_out, false) == 0 and not str(gs_out[0]).strip_edges().is_empty()
+	var gs_running := OS.execute("/usr/bin/pgrep", ["-f", "dedicated_server.tscn"], gs_out, false) == 0 and not str(gs_out[0]).strip_edges().is_empty()
 	if backend_running and gs_running:
 		return
 
 	if FileAccess.file_exists(manage_script) and FileAccess.file_exists(bin_path):
 		var godot_bin := OS.get_executable_path()
+		if not godot_bin.to_lower().contains("godot") and FileAccess.file_exists("/Applications/Godot.app/Contents/MacOS/Godot"):
+			godot_bin = "/Applications/Godot.app/Contents/MacOS/Godot"
 		OS.create_process("/bin/bash", ["-c", "GODOT_BIN=\"$1\" \"$2\" start", "bash", godot_bin, manage_script], false)
 		return
 
