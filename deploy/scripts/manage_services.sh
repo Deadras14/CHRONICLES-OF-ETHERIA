@@ -43,7 +43,7 @@ start_gameserver() {
   echo "Starting Chronicles of Etheria dedicated headless game server..."
   (
     cd "$ROOT_DIR"
-    "$GODOT_BIN" --headless --path "$ROOT_DIR" res://scenes/server/server_main.tscn \
+    "$GODOT_BIN" --headless --path "$ROOT_DIR" res://scenes/server/dedicated_server.tscn \
       >>"$LOG_DIR/gameserver.stdout.log" 2>>"$LOG_DIR/gameserver.stderr.log" &
     echo $! >"$GAME_PID"
   )

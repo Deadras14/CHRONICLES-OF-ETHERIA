@@ -12,8 +12,13 @@
 		<string>--headless</string>
 		<string>--path</string>
 		<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA</string>
-		<string>res://scenes/server/server_main.tscn</string>
+		<string>res://scenes/server/dedicated_server.tscn</string>
 	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key>
+		<string>/Users/emerson</string>
+	</dict>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>
