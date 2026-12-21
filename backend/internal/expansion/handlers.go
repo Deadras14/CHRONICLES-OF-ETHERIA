@@ -28,6 +28,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/expansion/stats", s.statsHandler)
 	mux.HandleFunc("/api/expansion/stats/allocate", s.statsAllocateHandler)
 	mux.HandleFunc("/api/expansion/stats/auto", s.statsAutoHandler)
+	s.RegisterResetRoutes(mux)
 	mux.HandleFunc("/api/expansion/pets", s.petsHandler)
 	mux.HandleFunc("/api/expansion/pets/grant_drop", s.petDropHandler)
 	mux.HandleFunc("/api/expansion/pets/hatch", s.petHatchHandler)

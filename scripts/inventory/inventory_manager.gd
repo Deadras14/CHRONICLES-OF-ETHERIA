@@ -580,7 +580,7 @@ func _update_equipped_weapon_meshes() -> void:
 				if child is MeshInstance3D:
 					(child as MeshInstance3D).visible = wanted_meshes.has(String(child.name))
 
-	EquipmentVfxController.apply_equipment_vfx(model, _equipped)
+	EquipmentAppearanceManager.apply_equipped_appearance(model, _equipped)
 
 
 func _persist_to_gateway() -> void:

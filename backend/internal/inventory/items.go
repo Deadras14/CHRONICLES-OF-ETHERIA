@@ -109,6 +109,14 @@ var ItemCatalog = map[string]ItemDef{
 		ID: "mat_iron_ore", Name: "Highland Iron Ore", Category: "material", Rarity: "common",
 		MinLevel: 1, MaxStack: 50,
 	},
+	"item_stat_reset_scroll": {
+		ID: "item_stat_reset_scroll", Name: "Stat Reset Scroll", Category: "consumable", Rarity: "epic",
+		MinLevel: 1, MaxStack: 20,
+	},
+	"item_skill_reset_scroll": {
+		ID: "item_skill_reset_scroll", Name: "Skill Reset Scroll", Category: "consumable", Rarity: "epic",
+		MinLevel: 1, MaxStack: 20,
+	},
 	"mat_copper_ore": {
 		ID: "mat_copper_ore", Name: "Frontier Copper Ore", Category: "material", Rarity: "common",
 		MinLevel: 1, MaxStack: 50,

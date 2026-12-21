@@ -121,20 +121,30 @@ static func compute_full_breakdown(
 	for k in PRIMARY_KEYS:
 		total_primary[k] = int(base_primary[k]) + int(equip_primary[k]) + int(enh_primary[k]) + int(set_primary[k]) + int(buff_primary[k])
 
-	# Derive base combat stats from total primary + level
+	# Derive base combat stats using the EXACT SAME authoritative class growth curve as StatCalculator
+	# so Character Profile and Gameplay HUD are 100% synchronized at every level (Lv1 through Lv100).
 	var lv := clampi(base_level, 1, 100)
+	var lv_bonus := lv - 1
+	var growth: Dictionary = StatCalculator.CLASS_GROWTH.get(cid, StatCalculator.CLASS_GROWTH["warrior"])
+	var alloc_str := int(allocated_primary.get("str", 0))
+	var alloc_agi := int(allocated_primary.get("agi", 0))
+	var alloc_vit := int(allocated_primary.get("vit", 0))
+	var alloc_int := int(allocated_primary.get("int", 0))
+	var alloc_dex := int(allocated_primary.get("dex", 0))
+	var alloc_luk := int(allocated_primary.get("luk", 0))
+
 	var base_combat := {
-		"hp": 120 + (lv - 1) * 16 + int(total_primary["vit"]) * 12,
-		"sp": 60 + (lv - 1) * 6 + int(total_primary["int"]) * 8,
-		"attack": 12 + (lv - 1) * 2 + int(total_primary["str"]) * 3 + int(total_primary["dex"]),
-		"magic_attack": 12 + (lv - 1) * 2 + int(total_primary["int"]) * 3,
-		"defense": 8 + (lv - 1) * 2 + int(total_primary["vit"]) * 2,
-		"magic_defense": 8 + (lv - 1) + int(total_primary["int"]) + int(total_primary["vit"]),
-		"accuracy": 85 + int(total_primary["dex"]) * 2,
+		"hp": maxi(int(raw_base.get("hp", 100)) + lv_bonus * int(growth["hp_per_lv"]) + alloc_vit * 18 + alloc_str * 2, 1),
+		"sp": maxi(int(raw_base.get("sp", 50)) + lv_bonus * int(growth["sp_per_lv"]) + alloc_int * 14 + alloc_dex * 2, 10),
+		"attack": maxi(int(raw_base.get("str", 8)) + lv_bonus * int(growth.get("atk_per_lv", 3)) + alloc_str * 3 + alloc_dex, 1),
+		"magic_attack": maxi(int(raw_base.get("int", 8)) + lv_bonus * int(growth.get("matk_per_lv", 3)) + alloc_int * 3 + alloc_dex, 1),
+		"defense": maxi(int(raw_base.get("vit", 8)) + lv_bonus * int(growth.get("def_per_lv", 2)) + alloc_vit * 2 + int(floor(float(alloc_agi) / 2.0)), 0),
+		"magic_defense": maxi(int(raw_base.get("int", 8)) + int(floor(float(raw_base.get("vit", 8)) / 2.0)) + lv_bonus * int(growth.get("mdef_per_lv", 2)) + alloc_int + alloc_vit, 0),
+		"accuracy": 85 + lv + int(total_primary["dex"]) * 2 + int(floor(float(total_primary["luk"]) / 2.0)),
 		"evasion": 10 + int(total_primary["agi"]) * 2,
-		"crit_rate": clampi(5 + int(total_primary["luk"]) / 2 + int(total_primary["dex"]) / 3, 1, 80),
+		"crit_rate": clampi(5 + int(floor(float(total_primary["dex"]) / 2.0)) + int(floor(float(total_primary["luk"]) / 2.0)), 1, 80),
 		"crit_damage": 150,
-		"attack_speed": 100 + int(total_primary["agi"]),
+		"attack_speed": clampi(100 + int(total_primary["agi"]) * 2 + int(floor(float(total_primary["dex"]) / 2.0)), 100, 195),
 		"move_speed": 6,
 	}
 

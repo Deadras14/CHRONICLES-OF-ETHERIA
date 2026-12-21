@@ -592,6 +592,7 @@ func open_exclusive_panel(panel_id: String) -> void:
 	match pid:
 		"character":
 			if _char_profile_panel != null:
+				sync_character_profile()
 				_char_profile_panel.open_profile(0)
 		"inventory":
 			toggle_inventory()
@@ -1436,6 +1437,7 @@ func _build_ui() -> void:
 	_raid_hud.bind_manager(_raid_mgr, 1, "Adventurer", "Warrior")
 	_char_profile_panel = CharacterProfilePanel.new()
 	root.add_child(_char_profile_panel)
+	KenneyUIBridge.apply_theme(root)
 	_mount_manager = MountManager.new()
 	_mount_manager.name = "MountManager"
 	add_child(_mount_manager)
@@ -1604,6 +1606,62 @@ func get_raid_manager() -> RaidInstanceManager:
 
 func get_character_profile_panel() -> CharacterProfilePanel:
 	return _char_profile_panel
+
+
+func sync_character_profile(world_model: Node3D = null) -> void:
+	if _char_profile_panel == null:
+		return
+	var gw := get_node_or_null("/root/AuthGateway")
+	var ch: Dictionary = {}
+	if gw != null and gw.get("selected_character") is Dictionary:
+		ch = (gw.get("selected_character") as Dictionary).duplicate(true)
+	var cid := int(ch.get("id", 0))
+	var lv := maxi(1, int(ch.get("level", _player.level if _player != null else 1)))
+	var cls := str(ch.get("class_id", ch.get("class", "warrior"))).to_lower()
+	var nm := str(ch.get("name", _name_label.text if _name_label != null and not _name_label.text.is_empty() else "Adventurer"))
+	var exp_cur := int(ch.get("experience", 0))
+	var exp_req := maxi(1, int(ch.get("exp_to_next", lv * lv * 100)))
+	var unspent_stat := int(ch.get("unspent_stat_points", maxi(0, (lv - 1) * 5)))
+	var unspent_skill := int(ch.get("unspent_skill_points", lv * 3))
+	if _skill_book_panel != null and _skill_book_panel.has_method("get_unspent_points"):
+		unspent_skill = int(_skill_book_panel.call("get_unspent_points"))
+	var profile_data := {
+		"id": cid,
+		"name": nm,
+		"title": str(ch.get("title", "Game Master" if str(ch.get("account_role", "")).to_upper() == "GAME_MASTER" else "Dawn Seeker")),
+		"class": cls,
+		"job_name": str(ch.get("job_title", cls.capitalize() + " (Job 1)")),
+		"base_level": lv,
+		"job_level": maxi(1, int(ch.get("job_level", 1))),
+		"base_exp": exp_cur,
+		"exp_to_next": exp_req,
+		"guild_name": str(ch.get("guild_name", "None")),
+		"stat_points": unspent_stat,
+		"skill_points": unspent_skill,
+		"gender": str(ch.get("gender", "male")),
+		"model_style": str(ch.get("model_style", "")),
+		"free_stat_resets_remaining": int(ch.get("free_stat_resets_remaining", 3)),
+		"stat_reset_scroll_count": int(ch.get("stat_reset_scroll_count", 0)),
+		"allocated_stats": {
+			"str": maxi(0, int(ch.get("stat_str", 5)) - 5),
+			"agi": maxi(0, int(ch.get("stat_agi", 5)) - 5),
+			"vit": maxi(0, int(ch.get("stat_vit", 5)) - 5),
+			"int": maxi(0, int(ch.get("stat_int", 5)) - 5),
+			"dex": maxi(0, int(ch.get("stat_dex", 5)) - 5),
+			"luk": maxi(0, int(ch.get("stat_luk", 5)) - 5),
+		},
+	}
+	var eq: Dictionary = {}
+	if _inventory_manager != null and _inventory_manager.has_method("get_equipped"):
+		eq = (_inventory_manager.call("get_equipped") as Dictionary).duplicate(true)
+	elif ch.get("equipped_items") is Dictionary:
+		eq = (ch.get("equipped_items") as Dictionary).duplicate(true)
+	var resolved_model := world_model
+	if resolved_model == null and _player != null and is_instance_valid(_player):
+		resolved_model = _player.get_node_or_null("VisualRoot") as Node3D
+		if resolved_model == null:
+			resolved_model = _player.get_node_or_null("PlayerPresentation") as Node3D
+	_char_profile_panel.bind_character(profile_data, eq, resolved_model)
 
 
 func get_tutorial_overlay() -> BeginnerTutorialOverlay:

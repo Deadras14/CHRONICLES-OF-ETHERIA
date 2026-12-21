@@ -61,6 +61,7 @@ var _audio: Node
 
 
 func _ready() -> void:
+	KenneyUIBridge.apply_theme(self)
 	_gateway = get_node_or_null("/root/AuthGateway")
 	_audio = get_node_or_null("/root/AudioManager")
 	_showcase_ctrl = ShowcaseController.new()

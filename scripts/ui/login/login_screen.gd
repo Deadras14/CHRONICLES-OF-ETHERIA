@@ -32,6 +32,7 @@ var _pending_user: String = ""
 
 
 func _ready() -> void:
+	KenneyUIBridge.apply_theme(self)
 	_build_ui()
 	_load_remembered_account()
 	_setup_auth_gateway()

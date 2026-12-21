@@ -33,6 +33,7 @@ var _created_character: Dictionary = {}
 
 
 func _ready() -> void:
+	KenneyUIBridge.apply_theme(self)
 	_gateway = get_node_or_null("/root/AuthGateway")
 	_classes = ClassCatalog.get_all_classes()
 	_build_ui()

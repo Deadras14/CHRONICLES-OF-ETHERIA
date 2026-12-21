@@ -75,6 +75,18 @@ static func _build_catalog() -> void:
 			"heal_hp": 45, "icon_path": "res://assets/ui/item_icons/potion_hp_minor.png",
 		},
 		{
+			"item_id": "item_stat_reset_scroll", "item_name": "Stat Reset Scroll",
+			"description": "Resets all allocated primary stats (STR/AGI/VIT/INT/DEX/LUK) to default and refunds unspent points after free resets are used. Obtainable via earned Gold (25,000G), dungeons, achievements, quests, or optional support.",
+			"category": "consumable", "rarity": "epic", "min_level": 1, "max_stack": 20,
+			"icon_path": "res://assets/ui/item_icons/stat_reset_scroll.png",
+		},
+		{
+			"item_id": "item_skill_reset_scroll", "item_name": "Skill Reset Scroll",
+			"description": "Resets all learned skill ranks and refunds authoritative Skill Points after free resets are used. Obtainable via earned Gold (25,000G), dungeons, achievements, quests, or optional support.",
+			"category": "consumable", "rarity": "epic", "min_level": 1, "max_stack": 20,
+			"icon_path": "res://assets/ui/item_icons/skill_reset_scroll.png",
+		},
+		{
 			"item_id": "potion_hp_lesser", "item_name": "Lesser HP Potion",
 			"description": "Restores 120 HP immediately.",
 			"category": "consumable", "rarity": "uncommon", "min_level": 5, "max_stack": 50,

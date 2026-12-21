@@ -1,17 +1,24 @@
 class_name SkillTreePanel
 extends Control
-## Visual Class Skill Tree UI supporting Basic Job (5), First Job (8), and
-## Second Job (7) tabs, prerequisite indicators, rank upgrades, reset, and detail panel.
+## Visual Class Skill Tree UI (Kenney UI Pack 2.0 Dark-Fantasy Theme) supporting
+## Basic Job (5), First Job (8), and Second Job (7) tabs, prerequisite indicators,
+## rank upgrades, 3 Free Skill Resets + Skill Reset Scroll confirmation flow, and detail panel.
 
+signal skill_reset_completed(funding_source: String, free_remaining: int, scrolls_remaining: int)
+
+const DEFAULT_FREE_SKILL_RESETS := 3
 
 var _stm: SkillTreeManager
 var _sc: SkillController
 var _class_id: String = "warrior"
 var _active_tier: String = "basic"
 var _selected_skill: SkillData
+var _free_skill_resets_remaining: int = DEFAULT_FREE_SKILL_RESETS
+var _skill_reset_scroll_count: int = 0
 
 var _panel: PanelContainer
 var _pts_lbl: Label
+var _reset_info_lbl: Label
 var _grid: GridContainer
 var _det_icon: TextureRect
 var _det_name: Label
@@ -19,6 +26,9 @@ var _det_meta: Label
 var _det_desc: Label
 var _upg_btn: Button
 var _feedback_lbl: Label
+var _reset_dialog_bg: ColorRect
+var _reset_dialog_body: Label
+var _reset_dialog_ok: Button
 
 
 func bind_managers(stm: SkillTreeManager, sc: SkillController, class_id: String) -> void:
@@ -36,7 +46,82 @@ func bind_managers(stm: SkillTreeManager, sc: SkillController, class_id: String)
 func _ready() -> void:
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	KenneyUIBridge.apply_theme(self)
 	_build_ui()
+
+
+func set_reset_state(free_remaining: int, scroll_count: int) -> void:
+	_free_skill_resets_remaining = clampi(free_remaining, 0, DEFAULT_FREE_SKILL_RESETS)
+	_skill_reset_scroll_count = maxi(0, scroll_count)
+	_update_reset_label()
+
+
+func get_free_skill_resets_remaining() -> int:
+	return _free_skill_resets_remaining
+
+
+func get_skill_reset_scroll_count() -> int:
+	return _skill_reset_scroll_count
+
+
+func execute_skill_reset() -> Dictionary:
+	var funding := ""
+	if _free_skill_resets_remaining > 0:
+		funding = "free_reset"
+		_free_skill_resets_remaining -= 1
+	elif _skill_reset_scroll_count > 0:
+		funding = "reset_scroll"
+		_skill_reset_scroll_count -= 1
+	else:
+		_on_feedback("No free skill resets remaining and no Skill Reset Scroll owned.", true)
+		if _reset_dialog_bg != null:
+			_reset_dialog_bg.visible = false
+		return {"ok": false, "reason": "No free skill resets or Skill Reset Scroll available."}
+
+	if _stm != null:
+		_stm.reset_skills()
+	var gw := get_node_or_null("/root/AuthGateway") if is_inside_tree() else null
+	if gw != null and gw.get("selected_character") is Dictionary:
+		var ch: Dictionary = gw.get("selected_character")
+		ch["free_skill_resets_remaining"] = _free_skill_resets_remaining
+		ch["skill_reset_scroll_count"] = _skill_reset_scroll_count
+	if _reset_dialog_bg != null:
+		_reset_dialog_bg.visible = false
+	_update_reset_label()
+	_on_feedback("Skills reset via %s! Free resets left: %d/%d." % [
+		"Free Skill Reset" if funding == "free_reset" else "Skill Reset Scroll",
+		_free_skill_resets_remaining, DEFAULT_FREE_SKILL_RESETS
+	], false)
+	skill_reset_completed.emit(funding, _free_skill_resets_remaining, _skill_reset_scroll_count)
+	return {
+		"ok": true,
+		"funding_source": funding,
+		"free_skill_resets_remaining": _free_skill_resets_remaining,
+		"skill_reset_scroll_count": _skill_reset_scroll_count,
+	}
+
+
+func _update_reset_label() -> void:
+	if _reset_info_lbl != null:
+		_reset_info_lbl.text = "Free Skill Resets Remaining: %d/%d  •  Skill Reset Scrolls: %d  (Earn via 25,000G, Dungeons, Quests, or Achievements)" % [
+			_free_skill_resets_remaining, DEFAULT_FREE_SKILL_RESETS, _skill_reset_scroll_count
+		]
+
+
+func _open_reset_confirmation() -> void:
+	if _reset_dialog_bg == null:
+		return
+	var lv := _stm.get_level() if _stm != null and _stm.has_method("get_level") else 1
+	var cost_text := ""
+	if _free_skill_resets_remaining > 0:
+		cost_text = "Cost: 1 Free Skill Reset (%d/%d remaining before reset)" % [_free_skill_resets_remaining, DEFAULT_FREE_SKILL_RESETS]
+	elif _skill_reset_scroll_count > 0:
+		cost_text = "Cost: 1 Skill Reset Scroll (%d in inventory)" % _skill_reset_scroll_count
+	else:
+		cost_text = "No Free Skill Resets or Skill Reset Scrolls available!\nObtain Skill Reset Scrolls via earned Gold (25,000G), dungeons, quests, or achievements.\n(Direct payment checkout is unavailable until payment provider credentials are configured.)"
+	_reset_dialog_body.text = "%s\n\nAll learned skill ranks will be reset and authoritative Skill Points refunded (3 SP per Base Level; Lv.%d).\nBase Level, Job Level, Primary Stats, Equipment, Inventory, Quests, Pets, and Mounts are preserved.\n\nWARNING: This action cannot be undone once confirmed." % [cost_text, lv]
+	_reset_dialog_ok.disabled = (_free_skill_resets_remaining <= 0 and _skill_reset_scroll_count <= 0)
+	_reset_dialog_bg.visible = true
 
 
 func _build_ui() -> void:
@@ -50,8 +135,8 @@ func _build_ui() -> void:
 	add_child(center)
 
 	_panel = PanelContainer.new()
-	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1020, 600), get_viewport_rect().size)
-	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1020, 620), get_viewport_rect().size)
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD))
 	center.add_child(_panel)
 
 	var vbox := VBoxContainer.new()
@@ -84,20 +169,28 @@ func _build_ui() -> void:
 	hdr.add_child(_pts_lbl)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "RESET"
-	EtheriaAuthTheme.style_secondary_button(reset_btn)
-	reset_btn.custom_minimum_size = Vector2(86, 32)
-	reset_btn.pressed.connect(func() -> void:
-		if _stm != null: _stm.reset_skills()
-	)
+	reset_btn.text = "RESET SKILLS"
+	KenneyUIBridge.style_button(reset_btn, "danger")
+	reset_btn.custom_minimum_size = Vector2(124, 32)
+	reset_btn.pressed.connect(_open_reset_confirmation)
 	hdr.add_child(reset_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "CLOSE (V)"
-	EtheriaAuthTheme.style_secondary_button(close_btn)
+	KenneyUIBridge.style_button(close_btn, "default")
 	close_btn.custom_minimum_size = Vector2(105, 32)
-	close_btn.pressed.connect(func() -> void: visible = false)
+	close_btn.pressed.connect(func() -> void:
+		if _reset_dialog_bg != null:
+			_reset_dialog_bg.visible = false
+		visible = false
+	)
 	hdr.add_child(close_btn)
+
+	_reset_info_lbl = Label.new()
+	_reset_info_lbl.add_theme_font_size_override("font_size", 11)
+	_reset_info_lbl.add_theme_color_override("font_color", KenneyUIBridge.COL_GOLD)
+	vbox.add_child(_reset_info_lbl)
+	_update_reset_label()
 
 	# Job Tier Tabs
 	var tab_row := HBoxContainer.new()
@@ -112,9 +205,51 @@ func _build_ui() -> void:
 		var tb := Button.new()
 		tb.text = str(tdef["label"])
 		tb.custom_minimum_size = Vector2(165, 32)
-		EtheriaAuthTheme.style_secondary_button(tb)
+		KenneyUIBridge.style_button(tb, "violet")
 		tb.pressed.connect(func() -> void: select_tier(tid))
 		tab_row.add_child(tb)
+
+	# Confirmation Dialog Overlay for Skill Reset
+	_reset_dialog_bg = ColorRect.new()
+	_reset_dialog_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_reset_dialog_bg.color = Color(0.01, 0.02, 0.05, 0.80)
+	_reset_dialog_bg.visible = false
+	add_child(_reset_dialog_bg)
+	var rdlg := PanelContainer.new()
+	rdlg.set_anchors_preset(Control.PRESET_CENTER)
+	rdlg.offset_left = -260
+	rdlg.offset_right = 260
+	rdlg.offset_top = -155
+	rdlg.offset_bottom = 155
+	rdlg.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD_BRIGHT))
+	_reset_dialog_bg.add_child(rdlg)
+	var rdv := VBoxContainer.new()
+	rdv.add_theme_constant_override("separation", 12)
+	rdlg.add_child(rdv)
+	var rdt := Label.new()
+	rdt.text = "CONFIRM SKILL RESET"
+	rdt.add_theme_font_size_override("font_size", 18)
+	rdt.add_theme_color_override("font_color", KenneyUIBridge.COL_GOLD_BRIGHT)
+	rdv.add_child(rdt)
+	_reset_dialog_body = Label.new()
+	_reset_dialog_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reset_dialog_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_reset_dialog_body.add_theme_font_size_override("font_size", 13)
+	rdv.add_child(_reset_dialog_body)
+	var rdbtns := HBoxContainer.new()
+	rdbtns.alignment = BoxContainer.ALIGNMENT_END
+	rdbtns.add_theme_constant_override("separation", 10)
+	rdv.add_child(rdbtns)
+	var rdcancel := Button.new()
+	rdcancel.text = "CANCEL"
+	KenneyUIBridge.style_button(rdcancel, "default")
+	rdcancel.pressed.connect(func() -> void: _reset_dialog_bg.visible = false)
+	rdbtns.add_child(rdcancel)
+	_reset_dialog_ok = Button.new()
+	_reset_dialog_ok.text = "CONFIRM RESET"
+	KenneyUIBridge.style_button(_reset_dialog_ok, "danger")
+	_reset_dialog_ok.pressed.connect(func() -> void: execute_skill_reset())
+	rdbtns.add_child(_reset_dialog_ok)
 
 	vbox.add_child(EtheriaAuthTheme.make_gold_divider())
 

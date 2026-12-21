@@ -31,6 +31,7 @@ var _refresh_timer: Timer
 
 
 func _ready() -> void:
+	KenneyUIBridge.apply_theme(self)
 	_servers = RegionCatalog.load_fallback_servers()
 	_build_ui()
 	_populate_account_info()

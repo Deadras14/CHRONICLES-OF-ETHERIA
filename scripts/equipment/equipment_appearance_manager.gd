@@ -152,6 +152,79 @@ const ARMOR_PACK_CATALOG := {
 			{"bone": "chest", "pos": Vector3(0.0, -0.62, -0.18), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.40, 1.40, 1.40)},
 		],
 	},
+	# --- Authoritative GM Sovereign Legendary Set (verified Armor_Demo_Pack GLB attachments) ---
+	# Note: arm_sovereign_legs_legendary has no standalone leg GLB in Armor_Demo_Pack (no fake mesh created).
+	"arm_sovereign_helm_legendary": {
+		"item_id": "arm_sovereign_helm_legendary",
+		"name": "Sovereign Crown of Etheria",
+		"slot": "head",
+		"glb": "res://assets/equipment/armor_demo_pack/helmets/fire_demon_horned_helm_01.glb",
+		"rarity": "legendary",
+		"set_id": "set_dragon_knight",
+		"allowed_classes": ["warrior", "mage", "archer", "thief", "cleric"],
+		"job_tier": 2,
+		"stats": {"defense": 48, "magic_defense": 36, "hp": 320, "str": 14, "vit": 12},
+		"attachments": [
+			{"bone": "head", "pos": Vector3(0.0, 0.08, 0.02), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.88, 1.88, 1.88)},
+		],
+	},
+	"arm_sovereign_chest_legendary": {
+		"item_id": "arm_sovereign_chest_legendary",
+		"name": "Sovereign Aegis Cuirass",
+		"slot": "chest",
+		"glb": "res://assets/equipment/armor_demo_pack/chest/frost_blue_plate_chest_01.glb",
+		"rarity": "legendary",
+		"set_id": "set_dragon_knight",
+		"allowed_classes": ["warrior", "mage", "archer", "thief", "cleric"],
+		"job_tier": 2,
+		"stats": {"defense": 68, "magic_defense": 48, "hp": 480, "str": 16, "vit": 18},
+		"attachments": [
+			{"bone": "chest", "pos": Vector3(0.0, -0.36, 0.02), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.40, 1.34, 1.44)},
+		],
+	},
+	"arm_sovereign_gloves_legendary": {
+		"item_id": "arm_sovereign_gloves_legendary",
+		"name": "Sovereign Gauntlets of Valor",
+		"slot": "hands",
+		"glb": "res://assets/equipment/armor_demo_pack/gloves/fire_flame_gauntlet_01.glb",
+		"rarity": "legendary",
+		"set_id": "set_dragon_knight",
+		"allowed_classes": ["warrior", "mage", "archer", "thief", "cleric"],
+		"job_tier": 2,
+		"stats": {"attack": 42, "defense": 32, "str": 12, "crit_rate": 8},
+		"attachments": [
+			{"bone": "hand.r", "pos": Vector3(0.0, -0.10, 0.0), "rot_deg": Vector3(0.0, 0.0, 0.0), "scale": Vector3(1.28, 1.28, 1.28)},
+			{"bone": "hand.l", "pos": Vector3(0.0, -0.10, 0.0), "rot_deg": Vector3(0.0, 0.0, 0.0), "scale": Vector3(-1.28, 1.28, 1.28)},
+		],
+	},
+	"arm_sovereign_belt_legendary": {
+		"item_id": "arm_sovereign_belt_legendary",
+		"name": "Sovereign Waistguard of Stability",
+		"slot": "belt",
+		"glb": "res://assets/equipment/armor_demo_pack/belts/fire_ember_belt_01.glb",
+		"rarity": "legendary",
+		"set_id": "set_dragon_knight",
+		"allowed_classes": ["warrior", "mage", "archer", "thief", "cleric"],
+		"job_tier": 2,
+		"stats": {"hp": 220, "defense": 30, "str": 10, "vit": 10},
+		"attachments": [
+			{"bone": "hips", "pos": Vector3(0.0, 0.02, 0.0), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.54, 1.54, 1.54)},
+		],
+	},
+	"arm_sovereign_cape_legendary": {
+		"item_id": "arm_sovereign_cape_legendary",
+		"name": "Mantle of the Five Guardians",
+		"slot": "cape",
+		"glb": "res://assets/equipment/armor_demo_pack/capes/necromancer_purple_cape_01.glb",
+		"rarity": "legendary",
+		"set_id": "set_dragon_knight",
+		"allowed_classes": ["warrior", "mage", "archer", "thief", "cleric"],
+		"job_tier": 2,
+		"stats": {"defense": 28, "magic_defense": 34, "sp": 140, "agi": 10},
+		"attachments": [
+			{"bone": "chest", "pos": Vector3(0.0, -0.62, -0.20), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.44, 1.44, 1.44)},
+		],
+	},
 }
 
 const ENHANCEMENT_TIERS := {
