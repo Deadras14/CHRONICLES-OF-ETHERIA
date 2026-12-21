@@ -851,11 +851,16 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	_dates_label.text = "Created: %s" % created + ("\nLast Played: %s" % last_played.left(10) if not last_played.is_empty() else "")
 
 	var class_id := str(ch.get("class_id", "warrior"))
+	var preview_app := app.duplicate(true)
+	if ch.get("equipped_items") is Dictionary and not (ch.get("equipped_items") as Dictionary).is_empty():
+		preview_app["equipped_items"] = (ch.get("equipped_items") as Dictionary).duplicate(true)
+	if not str(ch.get("equipped_wings", "")).is_empty():
+		preview_app["equipped_wings"] = str(ch.get("equipped_wings", ""))
 	if not _initial_reveal_done:
 		_initial_reveal_done = true
-		_preview.play_character_reveal(class_id, app)
+		_preview.play_character_reveal(class_id, preview_app)
 	else:
-		_preview.play_class_selection(class_id, app, true)
+		_preview.play_class_selection(class_id, preview_app, true)
 	if not silent and _audio != null:
 		_audio.play_class_sfx(class_id)
 	_populate_skill_showcase(class_id)

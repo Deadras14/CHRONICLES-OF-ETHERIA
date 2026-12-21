@@ -211,7 +211,31 @@ func show_character(class_id: String, appearance: Dictionary) -> void:
 				var sel_eq: Variant = (sel_char as Dictionary).get("equipped_items", {})
 				if sel_eq is Dictionary:
 					eq_items = sel_eq as Dictionary
+	if not eq_items.is_empty():
+		EquipmentAppearanceManager.apply_equipped_appearance(_current_model, eq_items)
 	EquipmentVfxController.apply_equipment_vfx(_current_model, eq_items)
+	var wings_path := str(appearance.get("equipped_wings", ""))
+	if wings_path.is_empty():
+		var gw_w := get_node_or_null("/root/AuthGateway")
+		if gw_w != null and gw_w.get("selected_character") is Dictionary:
+			var sc_w: Dictionary = gw_w.get("selected_character")
+			if str(sc_w.get("class_id", "")).to_lower() == class_id.to_lower():
+				wings_path = str(sc_w.get("equipped_wings", ""))
+	if not wings_path.is_empty() and ResourceLoader.exists(wings_path) and _current_model != null:
+		var wsc := load(wings_path) as PackedScene
+		var skel := _current_model.find_child("Skeleton3D", true, false) as Skeleton3D
+		if wsc != null and skel != null:
+			var chest_idx := skel.find_bone("chest")
+			if chest_idx >= 0:
+				var ba := BoneAttachment3D.new()
+				ba.name = "PreviewCosmeticWings"
+				ba.bone_name = skel.get_bone_name(chest_idx)
+				skel.add_child(ba)
+				var winst := wsc.instantiate() as Node3D
+				if winst != null:
+					winst.scale = Vector3.ONE * 1.9
+					winst.position = Vector3(0.0, 0.15, -0.25)
+					ba.add_child(winst)
 	_fit_camera_to_model(_current_model)
 
 

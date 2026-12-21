@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,8 @@ type CharacterRecord struct {
 	CurrentRegion string         `json:"current_region"`
 	CreatedAt     string         `json:"created_at"`
 	LastPlayedAt  *string        `json:"last_played_at"`
+	EquippedItems map[string]any `json:"equipped_items,omitempty"`
+	EquippedWings string         `json:"equipped_wings,omitempty"`
 }
 
 type CreateCharacterRequest struct {
@@ -177,6 +180,10 @@ func (s *Service) listCharacters(w http.ResponseWriter, r *http.Request, account
 			return
 		}
 		list = append(list, rec)
+	}
+	rows.Close()
+	for i := range list {
+		s.populateCharacterEquipmentAndWings(r.Context(), &list[i])
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"characters": list,
@@ -357,7 +364,47 @@ func (s *Service) getCharacter(w http.ResponseWriter, r *http.Request, accountID
 		writeJSONError(w, http.StatusInternalServerError, "could not load character")
 		return
 	}
+	s.populateCharacterEquipmentAndWings(r.Context(), &rec)
 	writeJSON(w, http.StatusOK, map[string]any{"character": rec})
+}
+
+
+func (s *Service) populateCharacterEquipmentAndWings(ctx context.Context, rec *CharacterRecord) {
+	if rec == nil || rec.ID <= 0 {
+		return
+	}
+	eq := map[string]any{}
+	eqRows, eqErr := s.DB.QueryContext(ctx,
+		`SELECT slot_name, item_id,
+		        GREATEST(enhancement_level, COALESCE(NULLIF(metadata->>'enhancement_level', '')::int, 0)),
+		        COALESCE(metadata->>'rarity', 'common')
+		 FROM character_equipment WHERE character_id = $1`,
+		rec.ID,
+	)
+	if eqErr == nil {
+		for eqRows.Next() {
+			var slotName, itemID, rar string
+			var enh int
+			if eqRows.Scan(&slotName, &itemID, &enh, &rar) == nil {
+				eq[slotName] = map[string]any{
+					"item_id":           itemID,
+					"enhancement_level": enh,
+					"rarity":            rar,
+				}
+			}
+		}
+		eqRows.Close()
+	}
+	rec.EquippedItems = eq
+	var wings string
+	_ = s.DB.QueryRowContext(ctx,
+		`SELECT COALESCE(cp.asset_ref, '')
+		 FROM equipped_cosmetics ec
+		 JOIN cosmetic_products cp ON cp.product_id = ec.product_id
+		 WHERE ec.character_id = $1 AND ec.slot = 'wings'`,
+		rec.ID,
+	).Scan(&wings)
+	rec.EquippedWings = wings
 }
 
 func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accountID, charID int) {
