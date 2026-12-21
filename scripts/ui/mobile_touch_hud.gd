@@ -343,7 +343,7 @@ func _build_ui() -> void:
 	atk_btn.add_theme_stylebox_override("pressed", asb)
 	atk_btn.pressed.connect(func() -> void:
 		if _sc != null:
-			_sc.activate_slot(0)
+			_sc.activate_basic_attack()
 	)
 	act_row.add_child(atk_btn)
 
@@ -474,4 +474,4 @@ func _process(delta: float) -> void:
 		var dist := _player.global_position.distance_to(_selected_target.global_position)
 		if dist <= 3.8:
 			_auto_cd = 1.0
-			_sc.activate_slot(0)
+			_sc.activate_basic_attack()

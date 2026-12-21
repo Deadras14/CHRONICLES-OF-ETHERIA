@@ -59,6 +59,17 @@ func setup(player: PlayerController, world: Node3D, class_id: String) -> Array[S
 	return _skills
 
 
+func activate_basic_attack() -> void:
+	if _player == null or _player.is_dead():
+		return
+	_on_player_attack_requested()
+	if not _is_valid_combat_target(_auto_attack_target) and _basic_attack_cooldown <= 0.01:
+		var anim := "Spellcasting" if _class_id in ["mage", "cleric"] else "1H_Melee_Attack_Chop"
+		if _player.get_presentation() != null:
+			_player.get_presentation().play_skill_action(anim, 0.06, 0.65)
+		_basic_attack_cooldown = BASIC_ATTACK_INTERVAL
+
+
 func _on_player_attack_requested() -> void:
 	if _player == null or _player.is_dead():
 		return

@@ -1478,13 +1478,14 @@ func _build_ui() -> void:
 	)
 	hotbar_wrap.add_child(mount_hud_btn)
 
-	# Bottom-right Combat Cluster: real class skill slots plus the class basic skill.
+	# Bottom-right Combat Cluster: real class skill slots plus separate basic attack button.
 	var combat_br := HBoxContainer.new()
 	combat_br.name = "BottomRightCombatCluster"
 	combat_br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	combat_br.offset_left = -520
-	combat_br.offset_top = -86
-	combat_br.offset_right = -18
+	combat_br.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	combat_br.offset_left = -480
+	combat_br.offset_top = -82
+	combat_br.offset_right = -16
 	combat_br.offset_bottom = -14
 	combat_br.alignment = BoxContainer.ALIGNMENT_END
 	combat_br.add_theme_constant_override("separation", 8)
@@ -1498,8 +1499,8 @@ func _build_ui() -> void:
 	_basic_atk_btn = Button.new()
 	_basic_atk_btn.name = "BasicAttackBtn"
 	_basic_atk_btn.text = ""
-	_basic_atk_btn.tooltip_text = "Basic Attack (Left Click / 1)"
-	_basic_atk_btn.custom_minimum_size = Vector2(72, 72)
+	_basic_atk_btn.tooltip_text = "Basic Attack (Auto-Attack)"
+	_basic_atk_btn.custom_minimum_size = Vector2(66, 66)
 	_basic_atk_btn.expand_icon = true
 	if ResourceLoader.exists("res://assets/ui/item_icons/attack_sword.png"):
 		_basic_atk_btn.icon = load("res://assets/ui/item_icons/attack_sword.png") as Texture2D
@@ -1508,7 +1509,7 @@ func _build_ui() -> void:
 	_basic_atk_btn.add_theme_stylebox_override("pressed", KenneyUIBridge.make_round_badge_style(Color(0.62, 0.46, 0.18, 0.98)))
 	_basic_atk_btn.pressed.connect(func() -> void:
 		if _skill_ctrl != null:
-			_skill_ctrl.activate_slot(0)
+			_skill_ctrl.activate_basic_attack()
 	)
 	combat_br.add_child(_basic_atk_btn)
 

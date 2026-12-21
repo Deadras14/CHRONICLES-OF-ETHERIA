@@ -33,13 +33,13 @@ func _build_ui(compact: bool, circular: bool = false) -> void:
 	for c in get_children():
 		c.queue_free()
 
-	custom_minimum_size = Vector2(72, 76) if circular else (Vector2(230, 52) if compact else Vector2(188, 66))
+	custom_minimum_size = Vector2(58, 64) if circular else (Vector2(230, 52) if compact else Vector2(188, 66))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.075, 0.14, 0.88)
 	sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(32 if circular else 8)
-	sb.set_content_margin_all(5 if circular else 6)
+	sb.set_corner_radius_all(29 if circular else 8)
+	sb.set_content_margin_all(4 if circular else 6)
 	add_theme_stylebox_override("panel", sb)
 
 	var hbox: BoxContainer = VBoxContainer.new() if circular else HBoxContainer.new()
@@ -49,7 +49,7 @@ func _build_ui(compact: bool, circular: bool = false) -> void:
 	add_child(hbox)
 
 	# Dominant square icon box with cooldown overlay & keybind badge
-	var icon_sz := 42 if circular else (40 if compact else 50)
+	var icon_sz := 38 if circular else (40 if compact else 50)
 	var icon_box := Control.new()
 	icon_box.custom_minimum_size = Vector2(icon_sz, icon_sz)
 	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
