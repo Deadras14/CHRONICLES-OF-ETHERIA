@@ -226,6 +226,21 @@ func api_request(method: int, path: String, body: Dictionary, on_done: Callable)
 	return err
 
 
+func merge_authoritative_character_state(character_data: Dictionary, world_data: Dictionary) -> Dictionary:
+	var merged := character_data.duplicate(true)
+	for key in [
+		"role", "account_role", "gold", "job_level", "job_title",
+		"stat_str", "stat_agi", "stat_vit", "stat_int", "stat_dex", "stat_luk",
+		"unspent_stat_points", "free_stat_resets_remaining", "free_skill_resets_remaining",
+		"equipped_items", "inventory_items", "equipped_wings", "owned_cosmetics",
+		"pets", "active_pet_species_id", "active_pet_level", "skill_tree",
+		"last_map_id", "world_x", "world_y", "world_z", "world_yaw", "level",
+	]:
+		if world_data.has(key):
+			merged[key] = world_data[key]
+	return merged
+
+
 func _load_dev_ca_cert() -> X509Certificate:
 	if not FileAccess.file_exists(DEV_TLS_CERT_PATH):
 		return null
@@ -515,18 +530,7 @@ func _on_enter_world_completed(result: int, response_code: int, _headers: Packed
 	var data := _parse_json_dict(body)
 	if response_code >= 200 and response_code < 300 and bool(data.get("authorized", false)):
 		# Merge authoritative server state (role, equipped_items, inventory_items, wings, pets, stats) into selected_character
-		var ch: Dictionary = selected_character.duplicate(true)
-		for k in [
-			"role", "account_role", "gold", "job_level", "job_title",
-			"stat_str", "stat_agi", "stat_vit", "stat_int", "stat_dex", "stat_luk",
-			"unspent_stat_points", "free_stat_resets_remaining", "free_skill_resets_remaining",
-			"equipped_items", "inventory_items", "equipped_wings", "owned_cosmetics",
-			"pets", "active_pet_species_id", "active_pet_level",
-			"last_map_id", "world_x", "world_y", "world_z", "world_yaw", "level",
-		]:
-			if data.has(k):
-				ch[k] = data[k]
-		selected_character = ch
+		selected_character = merge_authoritative_character_state(selected_character, data)
 		world_entry_verified.emit(true, data, "")
 		return
 	if response_code == 401:

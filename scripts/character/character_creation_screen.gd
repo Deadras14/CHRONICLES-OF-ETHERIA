@@ -472,6 +472,7 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 			_transition_to(SELECTION_SCENE_PATH)
 		return
 	if _gateway != null and not _created_character.is_empty():
+		_created_character = _gateway.merge_authoritative_character_state(_created_character, handoff_data)
 		_gateway.set("selected_character", _created_character)
 		var reg: Dictionary = _gateway.get("selected_region") if _gateway.get("selected_region") is Dictionary else {}
 		if bool(reg.get("has_endpoint", false)) and not str(reg.get("ip", "")).is_empty():

@@ -1068,7 +1068,8 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 		EtheriaAuthTheme.set_status_banner(_status_banner, err, "error")
 		return
 	if _selected_index >= 0 and _selected_index < _characters.size() and _gateway != null:
-		_gateway.set("selected_character", _characters[_selected_index])
+		var authoritative_character: Dictionary = _gateway.merge_authoritative_character_state(_characters[_selected_index], handoff_data)
+		_gateway.set("selected_character", authoritative_character)
 		var reg: Dictionary = _gateway.get("selected_region") if _gateway.get("selected_region") is Dictionary else {}
 		if bool(reg.get("has_endpoint", false)) and not str(reg.get("ip", "")).is_empty():
 			OS.set_environment("ETHERIA_SERVER_ADDRESS", str(reg["ip"]))
@@ -1077,7 +1078,7 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 		else:
 			OS.set_environment("ETHERIA_SERVER_ADDRESS", "")
 			OS.set_environment("ETHERIA_CONNECT", "0")
-		OS.set_environment("ETHERIA_PLAYER_NAME", str(handoff_data.get("name", "Adventurer")))
+		OS.set_environment("ETHERIA_PLAYER_NAME", str(authoritative_character.get("name", handoff_data.get("name", "Adventurer"))))
 	EtheriaAuthTheme.set_status_banner(_status_banner, "Entering world as %s..." % str(handoff_data.get("name", "")), "success")
 	if _audio != null:
 		_audio.fade_out_music(0.55)
@@ -1085,7 +1086,7 @@ func _on_world_entry_verified(success: bool, handoff_data: Dictionary, err: Stri
 	if is_inside_tree():
 		var loader := WorldLoadingScreen.new()
 		get_tree().root.add_child(loader)
-		var ch_data: Dictionary = _characters[_selected_index] if _selected_index >= 0 and _selected_index < _characters.size() else {}
+		var ch_data: Dictionary = _gateway.get("selected_character") if _gateway != null and _gateway.get("selected_character") is Dictionary else {}
 		loader.start_world_load(MAIN_SCENE_PATH, ch_data)
 		queue_free()
 

@@ -374,21 +374,27 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			_inventory_manager.apply_gm_legendary_loadout(auth_role)
 			if _world_hud.get_mount_manager() != null:
 				_world_hud.get_mount_manager().grant_mount("mount_ethereal_dragon", "gm_provision", true)
-			var pres := _player.get_node_or_null("Visual") as PlayerPresentation if _player != null else null
+			var pres := _player.get_presentation() if _player != null else null
 			if pres != null:
-				pres.equip_cosmetic_wings("res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb")
+				if not pres.equip_cosmetic_wings("res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb"):
+					push_warning("[GM_LOADOUT] Devil Wings asset could not be attached to the player model.")
 				var ch_gw := _selected_character()
 				ch_gw["equipped_wings"] = "res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb"
+			else:
+				push_warning("[GM_LOADOUT] Player presentation is unavailable; Devil Wings could not be attached.")
 			_spawn_active_pet({"species_id": "pet_gm_sovereign_dragon", "nickname": "Sovereign Aether Wyrm", "rarity": "gm_legendary", "level": 1})
 		else:
 			var wings_ref := str(char_data.get("equipped_wings", ""))
 			if not wings_ref.is_empty() and _player != null:
-				var pres := _player.get_node_or_null("Visual") as PlayerPresentation
+				var pres := _player.get_presentation() if _player != null else null
 				if pres != null:
-					pres.equip_cosmetic_wings(wings_ref)
+					if not pres.equip_cosmetic_wings(wings_ref):
+						push_warning("[COSMETIC] Equipped wings asset could not be attached: %s" % wings_ref)
 			var pet_id := str(char_data.get("active_pet_species_id", ""))
 			if not pet_id.is_empty():
 				_spawn_active_pet({"species_id": pet_id, "level": int(char_data.get("active_pet_level", 1))})
+		if _inventory_manager != null:
+			_inventory_manager.reload_from_server()
 		if world_node != null and not _inventory_manager.legendary_acquired.is_connected(_on_world_legendary_drop):
 			_inventory_manager.legendary_acquired.connect(_on_world_legendary_drop)
 	if _profession_manager != null:

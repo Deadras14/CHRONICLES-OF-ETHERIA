@@ -42,7 +42,6 @@ const CATEGORIES := [
 var _inv: InventoryManager
 var _gold: int = 0
 var _selected_slot: int = -1
-var _selected_equip_slot: String = ""
 var _filter_cat: String = "all"
 var _search_text: String = ""
 var _panel: PanelContainer

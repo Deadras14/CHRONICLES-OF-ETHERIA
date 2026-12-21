@@ -2,7 +2,13 @@
 
 Statuses: WORKING AND TESTED · IMPLEMENTED BUT NOT FULLY TESTED · PARTIALLY IMPLEMENTED · BLOCKED · NOT IMPLEMENTED
 
-Last updated: Stage 11 (pet and mount server wiring). Only facts observed in this session are recorded.
+Last updated: Stage 12 (authoritative character handoff into MainScene). Only facts observed in this session are recorded.
+
+## Stage 12 — preserve server loadout through world entry
+- Character selection and creation now merge the `enter_world` response (account role, inventory, equipment, wings, pets, stats, and location) into the selected character before loading MainScene. This fixes the old flow that discarded the server GM loadout response and passed the stale character-list dictionary into the scene.
+- MainScene applies the merged equipment and cosmetic data on spawn and refreshes inventory state from the server. Wings now use `PlayerController.get_presentation()` and report an asset/attachment failure in the Godot log.
+- Removed the unused `_selected_equip_slot` declaration from InventoryPanel.
+- Validation: Godot 4.8 headless editor scan completed with no parse errors. No live authenticated GM session was available in this stage.
 
 ## Stage 11 — pet and mount actions
 - Mount collection loads through authenticated `GET /api/mounts`; acquisition, active selection, and summon validation use the existing authenticated mount endpoints. The client only changes active/summoned state after a successful server response.
