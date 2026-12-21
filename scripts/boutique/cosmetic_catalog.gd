@@ -4,7 +4,7 @@ extends RefCounted
 ## PHP Gem packages, and Season 1 Reward Pass tiers. Zero combat stats.
 
 const CATEGORIES: Array[String] = [
-	"Featured", "Cosmetic Wings", "Outfits", "Weapon Skins", "Mounts", "Pets",
+	"Featured", "Support the Developer", "Cosmetic Wings", "Outfits", "Weapon Skins", "Mounts", "Pets",
 	"Wings and Auras", "Emotes", "Hairstyles and Appearance", "Wardrobe", "Bundles",
 ]
 
@@ -28,7 +28,11 @@ const PRODUCTS: Array[Dictionary] = [
 	{"product_id": "cos_emote_salute", "name": "Guardian's Salute Emote", "description": "Perform the ancient salute of the Five Guardians.", "category": "Emotes", "slot": "emote", "currency": "ether_coins", "price": 120, "classes": ["all"], "featured": false, "tint": Color(0.92, 0.77, 0.49)},
 	{"product_id": "cos_hair_silver_crown", "name": "Silver-Crest Appearance Style", "description": "Distinctive silver-ivory hair & hood trim.", "category": "Hairstyles and Appearance", "slot": "hair", "currency": "ether_gems", "price": 90, "classes": ["all"], "featured": false, "tint": Color(0.88, 0.90, 0.96)},
 	{"product_id": "cos_wardrobe_slot", "name": "Extra Wardrobe Preset Slot", "description": "Unlocks an additional saved appearance preset.", "category": "Wardrobe", "slot": "wardrobe_slot", "currency": "ether_gems", "price": 100, "classes": ["all"], "featured": false, "tint": Color(0.70, 0.60, 0.92)},
-	{"product_id": "cos_bundle_echoes", "name": "Echoes Pioneer Bundle", "description": "Includes Starlight Regalia + Dawnforged Weapon Illusion.", "category": "Bundles", "slot": "outfit", "currency": "ether_gems", "price": 400, "classes": ["all"], "featured": true, "tint": Color(0.95, 0.80, 0.40)},
+	{"product_id": "cos_bundle_echoes", "name": "Echoes Pioneer Bundle", "description": "Includes Starlight Regalia + Dawnforged Weapon Illusion. Purely cosmetic.", "category": "Bundles", "slot": "outfit", "currency": "ether_gems", "price": 400, "classes": ["all"], "featured": true, "tint": Color(0.95, 0.80, 0.40)},
+	{"product_id": "sup_bronze", "name": "Bronze Supporter", "description": "Voluntary developer support. Grants cosmetic 'Bronze Patron' title & badge. Zero combat advantage.", "category": "Support the Developer", "rarity": "Uncommon", "slot": "supporter_title", "currency": "ether_gems", "price": 60, "classes": ["all"], "featured": false, "tint": Color(0.80, 0.56, 0.34)},
+	{"product_id": "sup_silver", "name": "Silver Supporter", "description": "Voluntary developer support. Grants cosmetic 'Silver Patron' title & subtle silver aura. Zero combat advantage.", "category": "Support the Developer", "rarity": "Rare", "slot": "supporter_title", "currency": "ether_gems", "price": 130, "classes": ["all"], "featured": false, "tint": Color(0.82, 0.86, 0.94)},
+	{"product_id": "sup_gold", "name": "Gold Supporter", "description": "Voluntary developer support. Grants cosmetic 'Gold Patron' title & golden starlight aura. Zero combat advantage.", "category": "Support the Developer", "rarity": "Epic", "slot": "supporter_title", "currency": "ether_gems", "price": 350, "classes": ["all"], "featured": true, "tint": Color(0.98, 0.82, 0.32)},
+	{"product_id": "sup_founder", "name": "Founder Supporter", "description": "Voluntary developer support. Grants cosmetic 'Founder of Etheria' title, crest & aura. Zero combat advantage.", "category": "Support the Developer", "rarity": "Legendary", "slot": "supporter_title", "currency": "ether_gems", "price": 750, "classes": ["all"], "featured": true, "tint": Color(0.95, 0.76, 1.0)},
 ]
 
 const SEASON_TIERS: Array[Dictionary] = [

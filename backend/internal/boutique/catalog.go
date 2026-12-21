@@ -108,9 +108,34 @@ var ProductCatalog = map[string]CosmeticProduct{
 	},
 	"cos_bundle_echoes": {
 		ProductID: "cos_bundle_echoes", Name: "Echoes Pioneer Bundle",
-		Description: "Includes Starlight Regalia + Dawnforged Weapon Illusion.",
+		Description: "Includes Starlight Regalia + Dawnforged Weapon Illusion. Purely cosmetic.",
 		Category: "Bundles", Slot: "outfit", AssetRef: "bundle_echoes",
 		Currency: "ether_gems", Price: 400, Classes: []string{"all"}, Available: true, Featured: true,
+	},
+	// Optional Developer Support Packages (100% voluntary, cosmetic title/aura recognition only, zero gameplay power)
+	"sup_bronze": {
+		ProductID: "sup_bronze", Name: "Bronze Supporter",
+		Description: "Voluntary developer support tier. Grants the cosmetic 'Bronze Patron' title & badge. Zero gameplay advantage.",
+		Category: "Support the Developer", Rarity: "Uncommon", Slot: "supporter_title", AssetRef: "title_bronze_supporter",
+		Currency: "ether_gems", Price: 60, Classes: []string{"all"}, Available: true, Featured: false,
+	},
+	"sup_silver": {
+		ProductID: "sup_silver", Name: "Silver Supporter",
+		Description: "Voluntary developer support tier. Grants the cosmetic 'Silver Patron' title & subtle silver aura. Zero gameplay advantage.",
+		Category: "Support the Developer", Rarity: "Rare", Slot: "supporter_title", AssetRef: "title_silver_supporter",
+		Currency: "ether_gems", Price: 130, Classes: []string{"all"}, Available: true, Featured: false,
+	},
+	"sup_gold": {
+		ProductID: "sup_gold", Name: "Gold Supporter",
+		Description: "Voluntary developer support tier. Grants the cosmetic 'Gold Patron' title & golden starlight aura. Zero gameplay advantage.",
+		Category: "Support the Developer", Rarity: "Epic", Slot: "supporter_title", AssetRef: "title_gold_supporter",
+		Currency: "ether_gems", Price: 350, Classes: []string{"all"}, Available: true, Featured: true,
+	},
+	"sup_founder": {
+		ProductID: "sup_founder", Name: "Founder Supporter",
+		Description: "Voluntary developer support tier. Grants the cosmetic 'Founder of Etheria' title, recognition crest & cosmetic aura. Zero gameplay advantage.",
+		Category: "Support the Developer", Rarity: "Legendary", Slot: "supporter_title", AssetRef: "title_founder_supporter",
+		Currency: "ether_gems", Price: 750, Classes: []string{"all"}, Available: true, Featured: true,
 	},
 }
 

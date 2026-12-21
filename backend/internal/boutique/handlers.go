@@ -26,6 +26,7 @@ func NewService(db *sql.DB) *Service {
 }
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/api/f2p/policy", s.f2pPolicyHandler)
 	mux.HandleFunc("/api/boutique/wallet", s.walletHandler)
 	mux.HandleFunc("/api/boutique/catalog", s.catalogHandler)
 	mux.HandleFunc("/api/boutique/transactions", s.transactionsHandler)
