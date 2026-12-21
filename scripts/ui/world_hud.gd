@@ -1616,7 +1616,10 @@ func sync_character_profile(world_model: Node3D = null) -> void:
 	if gw != null and gw.get("selected_character") is Dictionary:
 		ch = (gw.get("selected_character") as Dictionary).duplicate(true)
 	var cid := int(ch.get("id", 0))
-	var lv := maxi(1, int(ch.get("level", _player.level if _player != null else 1)))
+	var lv := int(ch.get("level", 0))
+	if lv <= 0 and _quest_manager != null:
+		lv = _quest_manager.get_level()
+	lv = maxi(1, lv)
 	var cls := str(ch.get("class_id", ch.get("class", "warrior"))).to_lower()
 	var nm := str(ch.get("name", _name_label.text if _name_label != null and not _name_label.text.is_empty() else "Adventurer"))
 	var exp_cur := int(ch.get("experience", 0))
@@ -1658,9 +1661,9 @@ func sync_character_profile(world_model: Node3D = null) -> void:
 		eq = (ch.get("equipped_items") as Dictionary).duplicate(true)
 	var resolved_model := world_model
 	if resolved_model == null and _player != null and is_instance_valid(_player):
-		resolved_model = _player.get_node_or_null("VisualRoot") as Node3D
+		resolved_model = _player.get_node_or_null("Visual/Model") as Node3D
 		if resolved_model == null:
-			resolved_model = _player.get_node_or_null("PlayerPresentation") as Node3D
+			resolved_model = _player.get_node_or_null("Visual") as Node3D
 	_char_profile_panel.bind_character(profile_data, eq, resolved_model)
 
 

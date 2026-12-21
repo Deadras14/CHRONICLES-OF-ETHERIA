@@ -129,6 +129,21 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 	}
 	n, _ := res.RowsAffected()
 
+	// Idempotently equip all 12 class-compatible Legendary (+10) items in character_equipment
+	for _, it := range bundle.GrantedLegendaryItems {
+		metaB, _ := json.Marshal(map[string]any{
+			"enhancement_level": it.EnhancementLevel,
+			"rarity":            it.Rarity,
+			"source":            "gm_provision",
+		})
+		_, _ = s.DB.ExecContext(ctx,
+			`INSERT INTO character_equipment (character_id, slot_name, item_id, metadata)
+			 VALUES ($1, $2, $3, $4::jsonb)
+			 ON CONFLICT (character_id, slot_name) DO NOTHING`,
+			charID, it.Slot, it.ItemID, string(metaB),
+		)
+	}
+
 	// Idempotently provision Legendary pets (never duplicate existing pet species on this character)
 	type gmPet struct {
 		speciesID string

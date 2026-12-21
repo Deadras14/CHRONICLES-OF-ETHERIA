@@ -653,29 +653,39 @@ func _notification(what: int) -> void:
 func travel_to_map(dest_map_id: String) -> bool:
 	if _travel_in_flight:
 		return false
+	var target_id := dest_map_id.to_lower().strip_edges()
 	var lv := _quest_manager.get_level() if _quest_manager != null else 1
-	var chk := WorldRegionRegistry.can_travel_to(dest_map_id, lv)
+	var chk := WorldRegionRegistry.can_travel_to(target_id, lv)
 	if not bool(chk.get("ok", false)):
+		var reason := str(chk.get("reason", "Locked or unimplemented destination"))
+		push_warning("[TRAVEL] Blocked travel to '%s': %s" % [target_id, reason])
 		if _quest_manager != null:
-			_quest_manager.quest_feedback.emit("Travel blocked: %s" % str(chk.get("reason", "Locked")))
+			_quest_manager.quest_feedback.emit("Travel blocked (%s): %s" % [target_id, reason])
 		return false
 	_travel_in_flight = true
 	_save_last_location(true)
-	if dest_map_id == "forgotten_catacombs":
+	if target_id == "forgotten_catacombs":
 		if _quest_nav != null:
 			_quest_nav.notify_loading_started()
 		enter_dungeon("forgotten_catacombs")
 		_current_map_id = "forgotten_catacombs"
 		if _quest_nav != null:
 			_quest_nav.set_current_map_id(_current_map_id)
+		if _world_hud != null and _world_hud.get_mount_manager() != null:
+			_world_hud.get_mount_manager().set_current_map(_current_map_id)
 		_discovered_maps[_current_map_id] = true
 		_save_last_location(true)
 		_travel_in_flight = false
 		return true
+	# Leaving dungeon back to open-world zone cleanly restores World visibility & processing
+	if _active_dungeon != null:
+		exit_dungeon()
 	var m: Dictionary = chk["map"]
 	_current_map_id = str(m["map_id"])
 	if _quest_nav != null:
 		_quest_nav.set_current_map_id(_current_map_id)
+	if _world_hud != null and _world_hud.get_mount_manager() != null:
+		_world_hud.get_mount_manager().set_current_map(_current_map_id)
 	var am_tr := get_node_or_null("/root/AudioManager")
 	if am_tr != null and am_tr.has_method("play_map_music"):
 		am_tr.play_map_music(_current_map_id, 1.2)
@@ -686,6 +696,7 @@ func travel_to_map(dest_map_id: String) -> bool:
 		_player.velocity = Vector3.ZERO
 	if _world_hud != null:
 		_world_hud.set_location_text("Etheria: The First Frontier\n%s" % str(m["name"]))
+		_world_hud.sync_character_profile()
 	if _quest_manager != null:
 		_quest_manager.quest_feedback.emit("Arrived in %s (%s)" % [str(m["name"]), str(m["rec_level"])])
 	var gw := get_node_or_null("/root/AuthGateway")

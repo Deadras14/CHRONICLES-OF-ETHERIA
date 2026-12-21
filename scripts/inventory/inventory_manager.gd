@@ -490,9 +490,12 @@ func apply_gm_legendary_loadout(authoritative_role: String) -> bool:
 		}
 		changed = true
 	if changed:
+		_persist_to_gateway()
 		_sync_player_stats_and_visuals(true)
-		equipment_changed.emit(_equipped, get_computed_stats())
-		inventory_changed.emit(_slots, _equipped)
+		equipment_changed.emit()
+		inventory_changed.emit()
+	else:
+		_update_equipped_weapon_meshes()
 	return true
 
 
@@ -555,11 +558,13 @@ func _sync_player_stats_and_visuals(fill_vitals: bool = false) -> void:
 
 
 func _update_equipped_weapon_meshes() -> void:
-	if _player == null:
+	if _player == null or not is_instance_valid(_player):
 		return
 	var visual := _player.get_node_or_null("Visual")
-	var model := visual.get_node_or_null("Model") if visual != null else null
-	var skel := model.get_node_or_null("Rig/Skeleton3D") as Skeleton3D if model != null else null
+	var model: Node3D = visual.get_node_or_null("Model") as Node3D if visual != null else null
+	if model == null:
+		return
+	var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if skel == null:
 		return
 

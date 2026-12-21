@@ -165,7 +165,7 @@ const ARMOR_PACK_CATALOG := {
 		"job_tier": 2,
 		"stats": {"defense": 48, "magic_defense": 36, "hp": 320, "str": 14, "vit": 12},
 		"attachments": [
-			{"bone": "head", "pos": Vector3(0.0, 0.08, 0.02), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.88, 1.88, 1.88)},
+			{"bone": "head", "pos": Vector3(0.0, 0.28, 0.02), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(2.40, 2.40, 2.40)},
 		],
 	},
 	"arm_sovereign_chest_legendary": {
@@ -179,7 +179,7 @@ const ARMOR_PACK_CATALOG := {
 		"job_tier": 2,
 		"stats": {"defense": 68, "magic_defense": 48, "hp": 480, "str": 16, "vit": 18},
 		"attachments": [
-			{"bone": "chest", "pos": Vector3(0.0, -0.36, 0.02), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.40, 1.34, 1.44)},
+			{"bone": "chest", "pos": Vector3(0.0, -0.22, 0.05), "rot_deg": Vector3(0.0, 180.0, 0.0), "scale": Vector3(1.92, 1.78, 1.98)},
 		],
 	},
 	"arm_sovereign_gloves_legendary": {
@@ -278,6 +278,13 @@ static func apply_equipped_appearance(character_model: Node3D, equipped: Diction
 	var skel := _find_skeleton(character_model)
 	if skel == null:
 		return report
+
+	# Hide built-in Knight_Helmet when an actual 3D head armor piece is equipped (restored on clear)
+	var has_custom_helm := equipped.has("head") and not get_armor_def(str(equipped["head"].get("item_id", "")) if equipped["head"] is Dictionary else str(equipped["head"])).is_empty()
+	for m in character_model.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi != null and mi.name.to_lower().contains("helmet"):
+			mi.visible = not has_custom_helm
 
 	for slot_name in equipped.keys():
 		var entry: Variant = equipped[slot_name]
