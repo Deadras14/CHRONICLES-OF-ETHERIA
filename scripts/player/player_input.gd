@@ -15,7 +15,12 @@ var _has_auto_move_target: bool = false
 
 var _enabled: bool = false
 var _mouse_captured: bool = false
+const LMB_DRAG_THRESHOLD_PX := 7.0
+
 var _rmb_orbiting: bool = false
+var _lmb_down: bool = false
+var _lmb_press_pos: Vector2 = Vector2.ZERO
+var _lmb_dragging: bool = false
 var _camera_rig: PlayerCameraRig
 
 
@@ -130,6 +135,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var modal_open := _is_blocking_modal_open()
 
 	if modal_open or typing_text:
+		_lmb_down = false
+		_lmb_dragging = false
 		if _rmb_orbiting:
 			_rmb_orbiting = false
 			if not _mouse_captured and is_inside_tree() and DisplayServer.get_name() != "headless":
@@ -137,21 +144,33 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			if not modal_open and not typing_text and not (focus_owner is Button):
-				var click_res := _classify_world_left_click(mb.position)
-				if click_res == "interact":
-					interact_requested.emit()
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if not modal_open and not typing_text and not (focus_owner is Button):
+					_lmb_down = true
+					_lmb_press_pos = mb.position
+					_lmb_dragging = false
 					get_viewport().set_input_as_handled()
 					return
-				elif click_res == "locked":
-					get_viewport().set_input_as_handled()
-					return
-				elif click_res == "attack":
-					attack_requested.emit()
-					get_viewport().set_input_as_handled()
-					return
-		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			else:
+				var was_dragging := _lmb_dragging
+				var was_down := _lmb_down
+				_lmb_down = false
+				_lmb_dragging = false
+				if was_down and not was_dragging and not modal_open and not typing_text and not (focus_owner is Button):
+					var click_res := _classify_world_left_click(mb.position)
+					if click_res == "interact":
+						interact_requested.emit()
+						get_viewport().set_input_as_handled()
+						return
+					elif click_res == "locked" or click_res == "move":
+						get_viewport().set_input_as_handled()
+						return
+					elif click_res == "attack":
+						attack_requested.emit()
+						get_viewport().set_input_as_handled()
+						return
+		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			if mb.pressed and not modal_open and not typing_text:
 				_rmb_orbiting = true
 				if is_inside_tree() and DisplayServer.get_name() != "headless":
@@ -166,8 +185,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 	if event is InputEventMouseMotion:
-		if (_rmb_orbiting or is_mouse_captured()) and not modal_open and not typing_text:
-			var motion := event as InputEventMouseMotion
+		var motion := event as InputEventMouseMotion
+		if _lmb_down and not _lmb_dragging and motion.position.distance_to(_lmb_press_pos) > LMB_DRAG_THRESHOLD_PX:
+			_lmb_dragging = true
+		if (_lmb_dragging or _rmb_orbiting or is_mouse_captured()) and not modal_open and not typing_text:
 			if _camera_rig != null:
 				_camera_rig.orbit(motion.relative)
 			get_viewport().set_input_as_handled()

@@ -131,6 +131,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var sd := event as InputEventScreenDrag
 		if sd.index == _cam_touch_idx and rig.has_method("apply_look_delta"):
 			rig.apply_look_delta(sd.relative * (camera_sensitivity / 0.0065))
+			get_viewport().set_input_as_handled()
 
 
 func _build_ui() -> void:
