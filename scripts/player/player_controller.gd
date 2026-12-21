@@ -7,6 +7,8 @@ signal authority_mode_changed(mode: AuthorityMode)
 signal local_jump_requested()
 signal interaction_triggered(target: Interactable)
 signal attack_requested()
+signal dashed(direction: Vector3)
+signal blinked(from_pos: Vector3, to_pos: Vector3)
 signal died(source_type: String)
 signal respawned()
 
@@ -60,6 +62,16 @@ var _device_input_enabled: bool = true
 var _visual_yaw: float = 0.0
 var _target_visual_yaw: float = 0.0
 var _sprinting: bool = false
+@export var dash_distance: float = 4.5
+@export var dash_duration: float = 0.22
+@export var dash_cooldown: float = 3.0
+@export var blink_range: float = 7.0
+@export var blink_cooldown: float = 6.0
+@export var blink_mana_cost: int = 18
+var _dash_timer: float = 0.0
+var _dash_cd_timer: float = 0.0
+var _dash_dir: Vector3 = Vector3.ZERO
+var _blink_cd_timer: float = 0.0
 var _tick: int = 0
 var _display_name: String = "Wanderer"
 var _character_level: int = 1
@@ -87,6 +99,8 @@ func _ready() -> void:
 		_player_input.interact_requested.connect(_on_interact_requested)
 	if _player_input != null and not _player_input.attack_requested.is_connected(_on_attack_requested):
 		_player_input.attack_requested.connect(_on_attack_requested)
+	if _player_input != null and not _player_input.dash_requested.is_connected(_on_dash_requested):
+		_player_input.dash_requested.connect(_on_dash_requested)
 	if _interactor != null and not _interactor.interaction_triggered.is_connected(_on_interactor_triggered):
 		_interactor.interaction_triggered.connect(_on_interactor_triggered)
 	network_id = initial_network_id if initial_network_id > 0 else 0
@@ -350,7 +364,14 @@ func _simulate_input(command: PlayerInputState, delta: float) -> void:
 	var control_factor := 1.0 if is_on_floor() else air_control
 	var accel_rate := acceleration if wish_direction.length_squared() > 0.0001 else deceleration
 	var blend := clampf(accel_rate * control_factor * delta, 0.0, 1.0)
-	horizontal_velocity = horizontal_velocity.lerp(wish_direction * target_speed, blend)
+	_dash_cd_timer = maxf(_dash_cd_timer - delta, 0.0)
+	_blink_cd_timer = maxf(_blink_cd_timer - delta, 0.0)
+	if _dash_timer > 0.0:
+		_dash_timer = maxf(_dash_timer - delta, 0.0)
+		var dash_speed := dash_distance / maxf(dash_duration, 0.05)
+		horizontal_velocity = _dash_dir * dash_speed
+	else:
+		horizontal_velocity = horizontal_velocity.lerp(wish_direction * target_speed, blend)
 	velocity.x = horizontal_velocity.x
 	velocity.z = horizontal_velocity.z
 	if is_on_floor():
@@ -566,6 +587,74 @@ func get_interaction_origin() -> Marker3D:
 
 func get_interactor() -> PlayerInteractor:
 	return _interactor
+
+
+func trigger_dash(direction: Vector3 = Vector3.ZERO) -> Dictionary:
+	if _is_dead:
+		return {"ok": false, "reason": "Character is dead."}
+	if _dash_cd_timer > 0.01:
+		return {"ok": false, "reason": "Dash on cooldown.", "remaining": _dash_cd_timer}
+	var dir := direction
+	dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		dir = get_forward_direction()
+		dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		dir = Vector3.FORWARD
+	_dash_dir = dir.normalized()
+	_dash_timer = dash_duration
+	_dash_cd_timer = dash_cooldown
+	dashed.emit(_dash_dir)
+	return {"ok": true, "cooldown": dash_cooldown, "direction": _dash_dir}
+
+
+func trigger_arcane_blink(class_id: String = "", direction: Vector3 = Vector3.ZERO) -> Dictionary:
+	if _is_dead:
+		return {"ok": false, "reason": "Character is dead."}
+	var cls := class_id.to_lower().strip_edges() if not class_id.is_empty() else _character_class.to_lower().strip_edges()
+	if cls != "mage":
+		return {"ok": false, "reason": "Arcane Blink is exclusive to Mage."}
+	if _blink_cd_timer > 0.01:
+		return {"ok": false, "reason": "Arcane Blink on cooldown.", "remaining": _blink_cd_timer}
+	if _skill_points < blink_mana_cost:
+		return {"ok": false, "reason": "Insufficient Mana."}
+	var dir := direction
+	dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		dir = get_forward_direction()
+		dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		dir = Vector3.FORWARD
+	dir = dir.normalized()
+	var origin := global_position
+	var dest := origin + dir * blink_range
+	if is_inside_tree() and get_world_3d() != null and get_world_3d().direct_space_state != null:
+		var from_eye := origin + Vector3(0.0, 1.0, 0.0)
+		var to_eye := dest + Vector3(0.0, 1.0, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(from_eye, to_eye)
+		q.exclude = [get_rid()]
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var hp: Vector3 = hit.get("position", to_eye)
+			var safe_d := maxf(from_eye.distance_to(hp) - 0.65, 0.0)
+			dest = origin + dir * safe_d
+	_blink_cd_timer = blink_cooldown
+	set_vitals(_hit_points, _max_hit_points, _skill_points - blink_mana_cost, _max_skill_points)
+	global_position = dest
+	blinked.emit(origin, dest)
+	return {"ok": true, "destination": dest, "distance": origin.distance_to(dest), "cooldown": blink_cooldown}
+
+
+func get_dash_cooldown_remaining() -> float:
+	return _dash_cd_timer
+
+
+func get_blink_cooldown_remaining() -> float:
+	return _blink_cd_timer
+
+
+func _on_dash_requested() -> void:
+	trigger_dash()
 
 
 func try_interact() -> bool:

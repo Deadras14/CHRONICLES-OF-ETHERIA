@@ -67,6 +67,8 @@ const ANIM_MAP := {
 @export var hp_regen_pct_per_sec: float = 0.02
 @export var mp_regen_pct_per_sec: float = 0.03
 @export var nameplate_visible_distance: float = 28.0
+@export var patrol_radius: float = 4.5
+@export var investigate_range: float = 14.5
 
 var current_hp: int = 90
 static var _monster_scene_cache: Dictionary = {}
@@ -140,6 +142,8 @@ func configure(cfg: Dictionary) -> void:
 	_base_cooldown = attack_cooldown
 	aggro_range = float(cfg.get("aggro", 14.0 if is_boss else 10.5))
 	attack_range = float(cfg.get("range", 4.2 if is_boss else 2.2))
+	patrol_radius = float(cfg.get("patrol_radius", 5.5 if is_elite else 4.2))
+	investigate_range = aggro_range + 3.5
 	if cfg.has("skills") and cfg["skills"] is Array:
 		_skill_ids = (cfg["skills"] as Array).duplicate()
 	if cfg.has("tint") and cfg["tint"] is Color:
@@ -509,6 +513,9 @@ func _physics_process(delta: float) -> void:
 	if (monster_type == "bat" or monster_type == "wasp") and _model != null:
 		_patrol_phase += delta * 2.5
 		_model.position.y = (1.45 if monster_type == "bat" else 1.15) + sin(_patrol_phase) * 0.22
+	elif (monster_type == "slime" or monster_type == "frog") and _model != null:
+		_patrol_phase += delta * (5.2 if ai_state in ["PATROL", "WANDER", "CHASE"] else 2.4)
+		_model.position.y = absf(sin(_patrol_phase)) * (0.24 if ai_state in ["PATROL", "WANDER", "CHASE"] else 0.08)
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		ai_state = "IDLE"
@@ -587,30 +594,39 @@ func _physics_process(delta: float) -> void:
 			_play_anim("move", true)
 			move_and_slide()
 		else:
-			# Gentle local PATROL around spawn point
-			_patrol_wait -= delta
-			if _patrol_wait <= 0.0:
-				_patrol_wait = randf_range(2.2, 4.5)
-				var ang := randf() * TAU
-				_patrol_target = _spawn_pos + Vector3(cos(ang) * 2.2, 0.0, sin(ang) * 2.2)
-			var to_patrol := _patrol_target - global_position
-			to_patrol.y = 0.0
-			if _patrol_target != Vector3.ZERO and to_patrol.length() > 0.35:
-				ai_state = "PATROL"
-				var pdir := to_patrol.normalized()
-				rotation.y = lerp_angle(rotation.y, atan2(pdir.x, pdir.z), clampf(delta * 4.0, 0.0, 1.0))
-				velocity.x = pdir.x * (move_speed * 0.45)
-				velocity.z = pdir.z * (move_speed * 0.45)
-				_play_anim("move", true)
-				move_and_slide()
-			else:
-				ai_state = "IDLE"
+			# Active living world behavior: INVESTIGATE nearby presence, WANDER, or PATROL around spawn territory
+			if dist <= investigate_range and dist > aggro_range and home_dist <= patrol_radius + 2.5:
+				ai_state = "INVESTIGATE"
+				var look_dir := to_player.normalized()
+				rotation.y = lerp_angle(rotation.y, atan2(look_dir.x, look_dir.z), clampf(delta * 3.5, 0.0, 1.0))
 				velocity = Vector3.ZERO
-			if not _telegraph_active:
 				_play_anim("idle", true)
-				if _idle_sfx_cd <= 0.0:
-					_idle_sfx_cd = randf_range(6.5, 11.0)
-					_play_monster_sfx("idle", true)
+			else:
+				_patrol_wait -= delta
+				if _patrol_wait <= 0.0:
+					_patrol_wait = randf_range(2.0, 4.2)
+					var ang := randf() * TAU
+					var rad := randf_range(1.4, maxf(patrol_radius, 2.0))
+					_patrol_target = _spawn_pos + Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
+				var to_patrol := _patrol_target - global_position
+				to_patrol.y = 0.0
+				if _patrol_target != Vector3.ZERO and to_patrol.length() > 0.35:
+					ai_state = "WANDER" if monster_type in ["slime", "frog", "rat"] else "PATROL"
+					var pdir := to_patrol.normalized()
+					rotation.y = lerp_angle(rotation.y, atan2(pdir.x, pdir.z), clampf(delta * 4.0, 0.0, 1.0))
+					var eff_p := _effective_move_speed() * (0.48 if ai_state == "WANDER" else 0.55)
+					velocity.x = pdir.x * eff_p
+					velocity.z = pdir.z * eff_p
+					_play_anim("move", true)
+					move_and_slide()
+				else:
+					ai_state = "IDLE"
+					velocity = Vector3.ZERO
+					if not _telegraph_active:
+						_play_anim("idle", true)
+						if _idle_sfx_cd <= 0.0:
+							_idle_sfx_cd = randf_range(6.5, 11.0)
+							_play_monster_sfx("idle", true)
 
 
 func _has_line_of_sight(target_node: Node3D) -> bool:

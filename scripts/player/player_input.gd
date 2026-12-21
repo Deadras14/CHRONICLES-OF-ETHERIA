@@ -3,6 +3,7 @@ extends Node
 
 signal interact_requested()
 signal attack_requested()
+signal dash_requested()
 signal manual_movement_detected()
 
 var _auto_move_world_dir: Vector3 = Vector3.ZERO
@@ -139,6 +140,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"):
 		if not modal_open and not typing_text:
 			interact_requested.emit()
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("dash") or (event.is_action_pressed("jump") and Input.is_action_pressed("sprint")):
+		if not modal_open and not typing_text:
+			dash_requested.emit()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("attack"):
 		if typing_text or focus_owner is Button or modal_open:

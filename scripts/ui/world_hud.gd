@@ -453,6 +453,72 @@ func toggle_quest_journal() -> void:
 			_quest_journal.refresh()
 
 
+func close_all_panels() -> void:
+	for p in [
+		_inventory_panel, _world_map_panel, _skill_book_panel, _skill_tree_panel,
+		_settings_panel, _quest_journal, _social_panel, _boutique_panel,
+		_enhancement_panel, _profession_panel, _char_profile_panel,
+		_expansion_panel, _competitive_panel, _teleport_modal, _admin_panel
+	]:
+		if p != null and p is Control:
+			(p as Control).visible = false
+
+
+func has_open_panel() -> bool:
+	for p in [
+		_inventory_panel, _world_map_panel, _skill_book_panel, _skill_tree_panel,
+		_settings_panel, _quest_journal, _social_panel, _boutique_panel,
+		_enhancement_panel, _profession_panel, _char_profile_panel,
+		_expansion_panel, _competitive_panel, _teleport_modal, _admin_panel, _dialogue_modal
+	]:
+		if p != null and p is Control and (p as Control).visible:
+			return true
+	return false
+
+
+func open_exclusive_panel(panel_id: String) -> void:
+	close_nav_menu()
+	var pid := panel_id.to_lower().strip_edges()
+	var already_open := false
+	match pid:
+		"character": already_open = _char_profile_panel != null and _char_profile_panel.visible
+		"inventory": already_open = _inventory_panel != null and _inventory_panel.visible
+		"skills": already_open = _skill_tree_panel != null and _skill_tree_panel.visible
+		"quests": already_open = _quest_journal != null and _quest_journal.visible
+		"guild": already_open = _social_panel != null and _social_panel.visible
+		"pet": already_open = _expansion_panel != null and _expansion_panel.visible
+		"shop": already_open = _boutique_panel != null and _boutique_panel.visible
+		"rewards": already_open = _expansion_panel != null and _expansion_panel.visible
+		"settings": already_open = _settings_panel != null and _settings_panel.visible
+	close_all_panels()
+	if already_open:
+		return
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	match pid:
+		"character":
+			if _char_profile_panel != null:
+				_char_profile_panel.open_profile(0)
+		"inventory":
+			toggle_inventory()
+		"skills":
+			toggle_skill_tree()
+		"quests":
+			toggle_quest_journal()
+		"guild":
+			toggle_social()
+		"pet":
+			if _expansion_panel != null:
+				_expansion_panel.open_tab("pets")
+		"shop":
+			toggle_boutique()
+		"rewards":
+			if _expansion_panel != null:
+				_expansion_panel.open_tab("daily")
+		"settings":
+			toggle_settings()
+
+
 func toggle_nav_menu() -> void:
 	if _nav_drawer == null:
 		return
@@ -875,32 +941,23 @@ func _build_ui() -> void:
 	nav_scroll.add_child(nav_vbox)
 
 	var nav_sections := [
-		{"hdr": "CHARACTER", "items": [
-			{"label": "Character Select", "fn": func() -> void: close_nav_menu(); return_to_characters_requested.emit()},
-			{"label": "Inventory & Gear (I)", "fn": func() -> void: close_nav_menu(); toggle_inventory()},
-			{"label": "Enhance Forge (K)", "fn": func() -> void: close_nav_menu(); toggle_enhancement()},
-			{"label": "Skill Tree (T)", "fn": func() -> void: close_nav_menu(); toggle_skill_tree()},
-			{"label": "Jobs & Pets", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("jobs")},
-			{"label": "Daily & Shop", "fn": func() -> void: close_nav_menu(); if _expansion_panel != null: _expansion_panel.open_tab("daily")},
-			{"label": "Arena & Guild 5v5", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("arena")},
-			{"label": "World Boss & Raid", "fn": func() -> void: close_nav_menu(); if _raid_hud != null: _raid_hud.open_lobby()},
-			{"label": "Character & Gear", "fn": func() -> void: close_nav_menu(); if _char_profile_panel != null: _char_profile_panel.open_profile(0)},
-			{"label": "Beginner Guide", "fn": func() -> void: close_nav_menu(); if _tutorial_overlay != null: _tutorial_overlay.replay_tutorial()},
-			{"label": "Mail & Redeem", "fn": func() -> void: close_nav_menu(); if _competitive_panel != null: _competitive_panel.open_tab("mail")},
-			{"label": "Skills (V)", "fn": func() -> void: close_nav_menu(); toggle_skill_book()},
+		{"hdr": "CORE MENU", "items": [
+			{"label": "◆  CHARACTER", "fn": func() -> void: open_exclusive_panel("character")},
+			{"label": "◈  INVENTORY (I)", "fn": func() -> void: open_exclusive_panel("inventory")},
+			{"label": "✦  SKILLS (T)", "fn": func() -> void: open_exclusive_panel("skills")},
+			{"label": "❖  QUESTS (J)", "fn": func() -> void: open_exclusive_panel("quests")},
+			{"label": "⚔  GUILD & SOCIAL (O)", "fn": func() -> void: open_exclusive_panel("guild")},
+			{"label": "★  PET COMPANIONS", "fn": func() -> void: open_exclusive_panel("pet")},
+			{"label": "✧  SHOP & BOUTIQUE (B)", "fn": func() -> void: open_exclusive_panel("shop")},
+			{"label": "♛  REWARDS & DAILY", "fn": func() -> void: open_exclusive_panel("rewards")},
+			{"label": "⚙  SETTINGS [Esc]", "fn": func() -> void: open_exclusive_panel("settings")},
 		]},
-		{"hdr": "WORLD", "items": [
-			{"label": "World Map (M)", "fn": func() -> void: close_nav_menu(); toggle_world_map()},
-			{"label": "Quest Journal (J)", "fn": func() -> void: close_nav_menu(); toggle_quest_journal()},
-			{"label": "Professions (P)", "fn": func() -> void: close_nav_menu(); toggle_professions()},
-		]},
-		{"hdr": "SOCIAL", "items": [
-			{"label": "Friends & Party (O)", "fn": func() -> void: close_nav_menu(); toggle_social()},
-			{"label": "Chat [Enter]", "fn": func() -> void: close_nav_menu(); if _chat_panel != null: _chat_panel.focus_input()},
-		]},
-		{"hdr": "SYSTEM", "items": [
-			{"label": "Etherian Boutique (B)", "fn": func() -> void: close_nav_menu(); toggle_boutique()},
-			{"label": "Settings [Esc]", "fn": func() -> void: close_nav_menu(); toggle_settings()},
+		{"hdr": "WORLD & TOOLS", "items": [
+			{"label": "World Map (M)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_world_map()},
+			{"label": "Enhance Forge (K)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_enhancement()},
+			{"label": "Professions (P)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_professions()},
+			{"label": "Arena & Guild 5v5", "fn": func() -> void: close_nav_menu(); close_all_panels(); if _competitive_panel != null: _competitive_panel.open_tab("arena")},
+			{"label": "World Boss & Raid", "fn": func() -> void: close_nav_menu(); close_all_panels(); if _raid_hud != null: _raid_hud.open_lobby()},
 			{"label": "Hide HUD (H)", "fn": func() -> void: close_nav_menu(); toggle_complete_hud()},
 		]},
 	]

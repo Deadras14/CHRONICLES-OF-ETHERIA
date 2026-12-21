@@ -82,11 +82,12 @@ func _spawn_slot(sdef: Dictionary, is_respawn: bool = false) -> void:
 	if _slot_monsters.has(slot_id) and is_instance_valid(_slot_monsters[slot_id]):
 		return
 	var pos: Vector3 = sdef["pos"]
-	if Vector2(pos.x, pos.z).length() < 18.0:
-		pos = pos.normalized() * 19.0
+	if MonsterSpawnRegistry.is_in_safe_zone("first_frontier", pos):
+		pos = pos.normalized() * 19.5
 	if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(pos) < 1.8:
 		pos += Vector3(2.2, 0.0, 2.2)
 	var cfg := MonsterCatalog.get_scaled_config(str(sdef["monster_id"]), pos, slot_id, float(sdef.get("respawn", -1.0)))
+	cfg["patrol_radius"] = float(sdef.get("patrol_range", 4.5))
 	var m := DungeonMonster.new()
 	m.configure(cfg)
 	add_child(m)

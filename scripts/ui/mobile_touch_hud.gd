@@ -293,6 +293,16 @@ func _build_ui() -> void:
 	)
 	act_row.add_child(pot_btn)
 
+	var dash_btn := Button.new()
+	dash_btn.text = "DASH"
+	dash_btn.custom_minimum_size = Vector2(68, 48)
+	EtheriaAuthTheme.style_secondary_button(dash_btn)
+	dash_btn.pressed.connect(func() -> void:
+		if _player != null and is_instance_valid(_player):
+			_player.trigger_dash()
+	)
+	act_row.add_child(dash_btn)
+
 	var inter_btn := Button.new()
 	inter_btn.text = "USE (E)"
 	inter_btn.custom_minimum_size = Vector2(72, 48)
