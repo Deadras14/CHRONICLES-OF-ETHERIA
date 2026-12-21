@@ -100,6 +100,7 @@ var _raid_hud: RaidHud
 var _char_profile_panel: CharacterProfilePanel
 var _mount_manager: MountManager
 var _mount_panel: MountCollectionPanel
+var _marketplace_panel: MarketplacePanel
 var _tutorial_overlay: BeginnerTutorialOverlay
 var _nav_toggle_btn: Button
 var _nav_drawer: PanelContainer
@@ -459,7 +460,7 @@ func close_all_panels() -> void:
 	for p in [
 		_inventory_panel, _world_map_panel, _skill_book_panel, _skill_tree_panel,
 		_settings_panel, _quest_journal, _social_panel, _boutique_panel,
-		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel,
+		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel, _marketplace_panel,
 		_expansion_panel, _competitive_panel, _teleport_modal, _admin_panel
 	]:
 		if p != null and p is Control:
@@ -470,7 +471,7 @@ func has_open_panel() -> bool:
 	for p in [
 		_inventory_panel, _world_map_panel, _skill_book_panel, _skill_tree_panel,
 		_settings_panel, _quest_journal, _social_panel, _boutique_panel,
-		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel,
+		_enhancement_panel, _profession_panel, _char_profile_panel, _mount_panel, _marketplace_panel,
 		_expansion_panel, _competitive_panel, _teleport_modal, _admin_panel, _dialogue_modal
 	]:
 		if p != null and p is Control and (p as Control).visible:
@@ -490,6 +491,7 @@ func open_exclusive_panel(panel_id: String) -> void:
 		"guild": already_open = _social_panel != null and _social_panel.visible
 		"pet": already_open = _expansion_panel != null and _expansion_panel.visible
 		"mount": already_open = _mount_panel != null and _mount_panel.visible
+		"marketplace": already_open = _marketplace_panel != null and _marketplace_panel.visible
 		"shop": already_open = _boutique_panel != null and _boutique_panel.visible
 		"rewards": already_open = _expansion_panel != null and _expansion_panel.visible
 		"settings": already_open = _settings_panel != null and _settings_panel.visible
@@ -516,6 +518,9 @@ func open_exclusive_panel(panel_id: String) -> void:
 		"mount":
 			if _mount_panel != null:
 				_mount_panel.open_panel()
+		"marketplace":
+			if _marketplace_panel != null:
+				_marketplace_panel.open_panel()
 		"shop":
 			toggle_boutique()
 		"rewards":
@@ -531,6 +536,10 @@ func get_mount_manager() -> MountManager:
 
 func get_mount_panel() -> MountCollectionPanel:
 	return _mount_panel
+
+
+func get_marketplace_panel() -> MarketplacePanel:
+	return _marketplace_panel
 
 
 func toggle_nav_menu() -> void:
@@ -963,6 +972,7 @@ func _build_ui() -> void:
 			{"label": "⚔  GUILD & SOCIAL (O)", "fn": func() -> void: open_exclusive_panel("guild")},
 			{"label": "★  PET COMPANIONS", "fn": func() -> void: open_exclusive_panel("pet")},
 			{"label": "♞  MOUNTS", "fn": func() -> void: open_exclusive_panel("mount")},
+			{"label": "⚖  MARKETPLACE", "fn": func() -> void: open_exclusive_panel("marketplace")},
 			{"label": "✧  SHOP & BOUTIQUE (B)", "fn": func() -> void: open_exclusive_panel("shop")},
 			{"label": "♛  REWARDS & DAILY", "fn": func() -> void: open_exclusive_panel("rewards")},
 			{"label": "⚙  SETTINGS [Esc]", "fn": func() -> void: open_exclusive_panel("settings")},
@@ -1232,6 +1242,8 @@ func _build_ui() -> void:
 	_mount_panel = MountCollectionPanel.new()
 	_mount_panel.bind_mount_manager(_mount_manager)
 	root.add_child(_mount_panel)
+	_marketplace_panel = MarketplacePanel.new()
+	root.add_child(_marketplace_panel)
 	_tutorial_overlay = BeginnerTutorialOverlay.new()
 	_tutorial_overlay.visible = false
 	root.add_child(_tutorial_overlay)
@@ -1240,7 +1252,7 @@ func _build_ui() -> void:
 		_social_panel, _death_modal, _dialogue_modal, _world_map_panel,
 		_skill_book_panel, _skill_tree_panel, _settings_panel, _boutique_panel,
 		_teleport_modal, _admin_panel, _expansion_panel, _competitive_panel,
-		_char_profile_panel, _mount_panel, _inventory_panel, _quest_journal,
+		_char_profile_panel, _mount_panel, _marketplace_panel, _inventory_panel, _quest_journal,
 		_enhancement_panel, _profession_panel
 	]:
 		if modal_node != null and not modal_node.is_in_group("blocking_ui_modals"):

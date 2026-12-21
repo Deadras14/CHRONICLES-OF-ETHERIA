@@ -286,10 +286,9 @@ func _build_ui() -> void:
 	EtheriaAuthTheme.style_secondary_button(pot_btn)
 	pot_btn.pressed.connect(func() -> void:
 		if _player != null and is_instance_valid(_player):
-			var hp := _player.get_hit_points()
-			var mhp := _player.get_max_hit_points()
-			if hp < mhp:
-				_player.set_vitals(mini(hp + 35, mhp), mhp, _player.get_skill_points(), _player.get_max_skill_points())
+			var inv := get_tree().get_first_node_in_group("inventory_manager")
+			if inv != null and inv.has_method("use_quick_potion"):
+				inv.use_quick_potion("hp")
 	)
 	act_row.add_child(pot_btn)
 

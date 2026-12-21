@@ -26,6 +26,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	add_to_group("inventory_manager")
 	_rng.randomize()
 
 
@@ -388,6 +389,9 @@ func use_consumable(slot_idx: int) -> bool:
 	if _player == null:
 		inventory_feedback.emit("No active character to apply consumable.", true)
 		return false
+	if _player.is_dead():
+		inventory_feedback.emit("Cannot use potions while dead.", true)
+		return false
 
 	var need_hp := item.heal_hp > 0 and _player.get_hit_points() < _player.get_max_hit_points()
 	var need_sp := item.heal_sp > 0 and _player.get_skill_points() < _player.get_max_skill_points()
@@ -414,6 +418,21 @@ func use_consumable(slot_idx: int) -> bool:
 	remove_item_at(slot_idx, 1)
 	inventory_feedback.emit("Used %s." % item.item_name, false)
 	return true
+
+
+func use_quick_potion(kind: String) -> bool:
+	var k := kind.to_lower().strip_edges()
+	for idx in range(capacity):
+		var entry := get_slot(idx)
+		if entry.is_empty():
+			continue
+		var item := ItemCatalog.get_item(str(entry["item_id"]))
+		if item == null or item.category != "consumable":
+			continue
+		if (k == "hp" and item.heal_hp > 0) or (k == "mp" and item.heal_sp > 0):
+			return use_consumable(idx)
+	inventory_feedback.emit("No %s potion available in inventory." % k.to_upper(), true)
+	return false
 
 
 func get_computed_stats() -> Dictionary:
