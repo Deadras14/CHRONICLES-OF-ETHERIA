@@ -151,6 +151,26 @@ func refresh() -> void:
 			for f in friends:
 				_add_player_row(f, "friend")
 		"party":
+			var invites := _social.get_incoming_party_invites()
+			for invite in invites:
+				var invite_row := HBoxContainer.new()
+				invite_row.add_theme_constant_override("separation", 8)
+				_list_vbox.add_child(invite_row)
+				var invite_lbl := Label.new()
+				invite_lbl.text = "Party invite from %s" % str(invite.get("inviter_name", "Adventurer"))
+				invite_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				invite_row.add_child(invite_lbl)
+				var accept_btn := Button.new()
+				accept_btn.text = "ACCEPT"
+				EtheriaAuthTheme.style_primary_button(accept_btn)
+				var invite_id := str(invite.get("invite_id", ""))
+				accept_btn.pressed.connect(func() -> void: _social.accept_party_invite(invite_id))
+				invite_row.add_child(accept_btn)
+				var decline_btn := Button.new()
+				decline_btn.text = "DECLINE"
+				EtheriaAuthTheme.style_secondary_button(decline_btn)
+				decline_btn.pressed.connect(func() -> void: _social.decline_party_invite(invite_id))
+				invite_row.add_child(decline_btn)
 			var pty := _social.get_party_for_character()
 			if pty.is_empty():
 				var cbtn := Button.new()

@@ -31,6 +31,9 @@ var _chat_timestamps: Dictionary = {} # char_id -> Array[float]
 var _last_whisper_sender: String = ""
 var _reports: Array[Dictionary] = []
 var _seq: int = 1
+var _server_chat_cursor: int = 0
+var _server_poll_elapsed: float = 0.0
+var _server_snapshot_in_flight: bool = false
 
 
 func setup(char_data: Dictionary) -> void:
@@ -54,7 +57,7 @@ func setup(char_data: Dictionary) -> void:
 	social_updated.emit()
 
 
-func _server_post(action: String, payload: Dictionary) -> void:
+func _server_post(action: String, payload: Dictionary, on_success: Callable = Callable()) -> void:
 	var gw := get_node_or_null("/root/AuthGateway")
 	if gw == null or not gw.has_method("api_request") or str(gw.get("session_token")).is_empty():
 		return
@@ -66,15 +69,26 @@ func _server_post(action: String, payload: Dictionary) -> void:
 				social_feedback.emit(str(data.get("error", "Social action failed.")), true)
 				return
 			_load_server_snapshot()
+			if on_success.is_valid():
+				on_success.call(data)
 	)
+
+
+func _has_authenticated_social_backend() -> bool:
+	var gw := get_node_or_null("/root/AuthGateway")
+	return gw != null and gw.has_method("api_request") and not str(gw.get("session_token")).is_empty()
 
 
 func _load_server_snapshot() -> void:
 	var gw := get_node_or_null("/root/AuthGateway")
 	if gw == null or not gw.has_method("api_request") or str(gw.get("session_token")).is_empty():
 		return
-	gw.api_request(HTTPClient.METHOD_GET, "/api/social?character_id=%d" % get_self_id(), {},
+	if _server_snapshot_in_flight:
+		return
+	_server_snapshot_in_flight = true
+	gw.api_request(HTTPClient.METHOD_GET, "/api/social?character_id=%d&since_message_id=%d" % [get_self_id(), _server_chat_cursor], {},
 		func(ok: bool, _code: int, data: Dictionary) -> void:
+			_server_snapshot_in_flight = false
 			if not ok:
 				return
 			_friends[get_self_id()] = []
@@ -90,7 +104,29 @@ func _load_server_snapshot() -> void:
 				(_friends[get_self_id()] as Array).append(cid)
 			for req in data.get("incoming_friend_requests", []):
 				if req is Dictionary:
-					_friend_requests.append(req.duplicate(true))
+					var request: Dictionary = req.duplicate(true)
+					_friend_requests.append(request)
+					var sender_id := int(request.get("sender_id", 0))
+					if sender_id > 0:
+						_players_by_id[sender_id] = {
+							"character_id": sender_id,
+							"name": str(request.get("name", "Adventurer")),
+							"class_id": str(request.get("class_id", "warrior")),
+							"level": int(request.get("level", 1)),
+							"online": bool(request.get("online", false)),
+						}
+			_party_invites.clear()
+			for invite in data.get("incoming_party_invites", []):
+				if invite is Dictionary:
+					var inv: Dictionary = invite.duplicate(true)
+					_party_invites.append(inv)
+					var inviter_id := int(inv.get("inviter_id", 0))
+					if inviter_id > 0:
+						_players_by_id[inviter_id] = {
+							"character_id": inviter_id,
+							"name": str(inv.get("inviter_name", "Adventurer")),
+							"online": bool(inv.get("online", false)),
+						}
 			_parties.clear()
 			_char_to_party.clear()
 			var party_id := str(data.get("party_id", ""))
@@ -105,12 +141,21 @@ func _load_server_snapshot() -> void:
 							members.append(cid)
 							_char_to_party[cid] = party_id
 				_parties[party_id] = {"party_id": party_id, "leader_id": int(data.get("leader_id", 0)), "members": members}
+			for message in data.get("messages", []):
+				if message is Dictionary:
+					var msg: Dictionary = message.duplicate(true)
+					_server_chat_cursor = maxi(_server_chat_cursor, int(msg.get("message_id", 0)))
+					deliver_chat_message(msg)
 			party_updated.emit()
 			social_updated.emit()
 	)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_server_poll_elapsed += delta
+	if _server_poll_elapsed >= 2.0:
+		_server_poll_elapsed = 0.0
+		_load_server_snapshot()
 	var now := Time.get_unix_time_from_system()
 	var changed := false
 	for inv in _party_invites:
@@ -293,6 +338,15 @@ func get_incoming_friend_requests(actor_id: int = -1) -> Array[Dictionary]:
 	return out
 
 
+func get_incoming_party_invites(actor_id: int = -1) -> Array[Dictionary]:
+	var aid := get_self_id() if actor_id < 0 else actor_id
+	var out: Array[Dictionary] = []
+	for invite in _party_invites:
+		if int(invite.get("target_id", 0)) == aid and str(invite.get("status", "")) == "pending":
+			out.append(invite.duplicate(true))
+	return out
+
+
 func _add_friendship_pair(a: int, b: int) -> void:
 	var fa: Array = _friends.get(a, [])
 	if not fa.has(b):
@@ -352,7 +406,9 @@ func invite_to_party(target_id: int, inviter_id: int = -1) -> Dictionary:
 func accept_party_invite(invite_id: String, actor_id: int = -1) -> Dictionary:
 	var aid := get_self_id() if actor_id < 0 else actor_id
 	if aid == get_self_id():
-		_server_post("party_accept", {"invite_id": invite_id})
+		if _has_authenticated_social_backend():
+			_server_post("party_accept", {"invite_id": invite_id})
+			return {"ok": true, "pending": true}
 	if _char_to_party.has(aid):
 		return _fail("Leave your current party first.")
 	for inv in _party_invites:
@@ -379,7 +435,9 @@ func accept_party_invite(invite_id: String, actor_id: int = -1) -> Dictionary:
 func decline_party_invite(invite_id: String, actor_id: int = -1) -> void:
 	var aid := get_self_id() if actor_id < 0 else actor_id
 	if aid == get_self_id():
-		_server_post("party_decline", {"invite_id": invite_id})
+		if _has_authenticated_social_backend():
+			_server_post("party_decline", {"invite_id": invite_id})
+			return
 	for inv in _party_invites:
 		if str(inv["invite_id"]) == invite_id and int(inv["target_id"]) == aid and str(inv["status"]) == "pending":
 			inv["status"] = "declined"
@@ -498,8 +556,24 @@ func send_chat(channel: String, raw_content: String, target_name: String = "", s
 		return _fail("Message cannot be empty.")
 	if text.length() > MAX_CHAT_LEN:
 		text = text.substr(0, MAX_CHAT_LEN)
-	if sid == get_self_id():
-		_server_post("chat_send", {"channel": ch, "content": text, "target_name": target_name.strip_edges()})
+	if sid == get_self_id() and _has_authenticated_social_backend():
+		var sender := get_player_identity(sid)
+		var pending_msg := {
+			"channel": ch,
+			"sender_id": sid,
+			"sender_name": str(sender.get("name", "Adventurer")),
+			"target_id": int(find_player_by_name(target_name).get("character_id", 0)),
+			"party_id": str(_char_to_party.get(sid, "")),
+			"content": text,
+			"timestamp": Time.get_time_string_from_system().substr(0, 5),
+		}
+		_server_post("chat_send", {"channel": ch, "content": text, "target_name": target_name.strip_edges()},
+			func(data: Dictionary) -> void:
+				pending_msg["msg_id"] = "srv_%d" % int(data.get("message_id", 0))
+				pending_msg["content"] = str(data.get("content", text))
+				deliver_chat_message(pending_msg)
+		)
+		return {"ok": true, "pending": true}
 
 	# Rate limiting
 	var now := Time.get_unix_time_from_system()

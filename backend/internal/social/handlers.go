@@ -171,9 +171,37 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 		}
 	}
 
+	partyInvites := []map[string]any{}
+	irows, err := s.DB.QueryContext(r.Context(), `
+		SELECT pi.invite_id, pi.party_id, pi.inviter_character_id, c.name,
+		       EXTRACT(EPOCH FROM pi.expires_at)::bigint,
+	       (c.last_played_at IS NOT NULL AND c.last_played_at > NOW() - INTERVAL '5 minutes')
+		FROM party_invitations pi
+		JOIN characters c ON c.id = pi.inviter_character_id
+		WHERE pi.target_character_id = $1 AND pi.status = 'pending' AND pi.expires_at > NOW()
+		ORDER BY pi.created_at ASC
+	`, charID)
+	if err == nil {
+		defer irows.Close()
+		for irows.Next() {
+			var inviteID, pid, inviterName string
+			var inviterID int
+			var expiresAt int64
+			var online bool
+			if err := irows.Scan(&inviteID, &pid, &inviterID, &inviterName, &expiresAt, &online); err == nil {
+				partyInvites = append(partyInvites, map[string]any{
+					"invite_id": inviteID, "party_id": pid, "inviter_id": inviterID,
+					"inviter_name": inviterName, "target_id": charID,
+					"online": online, "status": "pending", "expires_at": expiresAt,
+				})
+			}
+		}
+	}
+
 	incomingRequests := []map[string]any{}
 	rrows, err := s.DB.QueryContext(r.Context(), `
-		SELECT fr.id, fr.sender_character_id, c.name, c.class_id, c.level
+		SELECT fr.id, fr.sender_character_id, c.name, c.class_id, c.level,
+		       (c.last_played_at IS NOT NULL AND c.last_played_at > NOW() - INTERVAL '5 minutes')
 		FROM friend_requests fr
 		JOIN characters c ON c.id = fr.sender_character_id
 		WHERE fr.target_character_id = $1 AND fr.status = 'pending'
@@ -185,10 +213,44 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 			var reqID int64
 			var id, lv int
 			var name, cls string
-			if err := rrows.Scan(&reqID, &id, &name, &cls, &lv); err == nil {
+			var online bool
+			if err := rrows.Scan(&reqID, &id, &name, &cls, &lv, &online); err == nil {
 				incomingRequests = append(incomingRequests, map[string]any{
 					"id": reqID, "sender_id": id, "target_id": charID,
-					"name": name, "class_id": cls, "level": lv, "status": "pending",
+					"name": name, "class_id": cls, "level": lv, "online": online, "status": "pending",
+				})
+			}
+		}
+	}
+
+	chatCursor, _ := strconv.ParseInt(r.URL.Query().Get("since_message_id"), 10, 64)
+	messages := []map[string]any{}
+	chatRows, err := s.DB.QueryContext(r.Context(), `
+		SELECT cm.id, cm.channel, COALESCE(cm.sender_character_id, 0), COALESCE(c.name, 'Adventurer'),
+		       COALESCE(cm.target_character_id, 0), COALESCE(cm.party_id, ''), cm.content,
+		       TO_CHAR(cm.created_at AT TIME ZONE 'UTC', 'HH24:MI')
+		FROM chat_messages cm
+		LEFT JOIN characters c ON c.id = cm.sender_character_id
+		JOIN characters receiver ON receiver.id = $3
+		WHERE cm.id > $1 AND (
+			cm.channel = 'global' OR
+			(cm.channel = 'local' AND c.current_region = receiver.current_region) OR
+			(cm.channel = 'party' AND $2 <> '' AND cm.party_id = $2) OR
+			(cm.channel = 'whisper' AND (cm.sender_character_id = $3 OR cm.target_character_id = $3))
+		)
+		ORDER BY cm.id ASC LIMIT 50
+	`, chatCursor, partyID, charID)
+	if err == nil {
+		defer chatRows.Close()
+		for chatRows.Next() {
+			var id int64
+			var senderID, targetID int
+			var channel, senderName, pid, content, timestamp string
+			if err := chatRows.Scan(&id, &channel, &senderID, &senderName, &targetID, &pid, &content, &timestamp); err == nil {
+				messages = append(messages, map[string]any{
+					"message_id": id, "msg_id": "srv_" + strconv.FormatInt(id, 10),
+					"channel": channel, "sender_id": senderID, "sender_name": senderName,
+					"target_id": targetID, "party_id": pid, "content": content, "timestamp": timestamp,
 				})
 			}
 		}
@@ -199,7 +261,9 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 		"party_id":                 partyID,
 		"leader_id":                leaderID,
 		"party_members":            partyMembers,
+		"incoming_party_invites":   partyInvites,
 		"incoming_friend_requests": incomingRequests,
+		"messages":                 messages,
 	})
 }
 

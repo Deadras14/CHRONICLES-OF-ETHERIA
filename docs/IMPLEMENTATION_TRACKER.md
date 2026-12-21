@@ -2,7 +2,7 @@
 
 Statuses: WORKING AND TESTED · IMPLEMENTED BUT NOT FULLY TESTED · PARTIALLY IMPLEMENTED · BLOCKED · NOT IMPLEMENTED
 
-Last updated: Stage 6 (marketplace client wiring). Only facts observed in this session are recorded.
+Last updated: Stage 7 (social inbox and chat delivery). Only facts observed in this session are recorded.
 
 ## Baseline evidence (Stage 1)
 - `go vet ./...` clean; `go test -count=1 ./...`: all 15 packages with tests pass (after boutique test fix).
@@ -28,7 +28,7 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 | Combat / monsters | skill_controller.gd, dungeon_monster.gd, world_monster_spawner.gd | server-authoritative damage/XP/loot (damage computed in client) | security validate_combat unused | character_monster_kills | yes | Godot test (prior session) | PARTIALLY IMPLEMENTED |
 | Dungeons (instances) | dungeon_instance_manager.gd | server instance isolation in play; 0 rows ever created | dungeon/* | tables exist | yes | Go tests only | PARTIALLY IMPLEMENTED |
 | Raid / world boss | raid_instance_manager.gd, vorath_dragon_boss.gd | live multiplayer test | raid/* | tables exist | yes | Go tests only | IMPLEMENTED BUT NOT FULLY TESTED |
-| Party / guild / friends / chat | social_manager.gd, social/* | live multi-client delivery, guild APIs, request/invite inbox snapshots | yes | 1 guild row | yes | Godot parse; Go tests only; no live backend session | PARTIALLY IMPLEMENTED |
+| Party / guild / friends / chat | social_manager.gd, social/* | guild membership/chat and live multi-client validation | yes | 1 guild row | yes | Godot parse, phase 1/2; Go tests; no authenticated live session | PARTIALLY IMPLEMENTED |
 | Marketplace / trade / crafting / gathering | marketplace/*, professions/* | direct player trade; validate live transaction persistence | yes | tables exist | yes | Godot parse/combat smoke; Go tests; no live backend session | PARTIALLY IMPLEMENTED |
 | Pets / mounts / cosmetics | pet_*, mount_*, boutique/* | client wiring for non-GM | yes | yes | yes | boutique Go test fixed & passing | PARTIALLY IMPLEMENTED |
 | PvP / competitive | competitive/*, competitive_panel.gd | not fully testable (needs 2+ clients) | yes | tables exist | yes | Go tests only | PARTIALLY IMPLEMENTED |
@@ -82,3 +82,9 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 - Added seller-character filtering to public listing browse and aligned marketplace free-slot selection with the inventory service's 24-slot capacity.
 - Validation: Godot editor scan has no script errors, combat smoke passes, `go test ./...`, `go vet ./...`, and `git diff --check` pass. Marketplace flows were not run against a live account/backend/database session.
 - Limits: direct player-to-player trade remains unimplemented. Trade history and seller proceeds depend on backend updates, and the latter refreshes when marketplace UI is opened/refreshed rather than through a live event.
+
+### Stage 7 — Social inbox and chat delivery
+- Social snapshots now include pending party invitations and recent chat messages after a server message cursor. SocialManager polls snapshots every two seconds, refreshes friend/party/invite state, and delivers global, same-region local, party, and whisper messages across authenticated sessions. Party invite accept/decline controls are available in the Social panel.
+- Authenticated chat sends are stored by the backend and delivered by the same polling path, avoiding local echo duplicates. Friend request rows now carry sender display/online metadata. Server chat reads are scoped to global, same-region local, the character's current party, or whispers involving the character.
+- Validation: Godot editor scan, phase 1 (333 checks), phase 2 (39 checks), skill smoke, `go test ./...`, `go vet ./...`, and `git diff --check` pass. Phase 1 reports existing ObjectDB/RID shutdown leaks despite all assertions passing.
+- Limits: the new social snapshot/message polling was not exercised with two authenticated accounts against a live backend/database. Guild chat is still rejected by the backend and guild UI/actions are not connected. Party combat reward distribution remains client-side.
