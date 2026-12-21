@@ -22,27 +22,49 @@ type GMLoadoutBundle struct {
 	GrantedLegendaryItems []GMLegendaryGrant `json:"granted_legendary_items"`
 	MissingLegendarySlots []string           `json:"missing_legendary_slots"`
 	MaxSkillRanks         map[string]int     `json:"max_skill_ranks"`
+	GrantedLegendaryPets  []string           `json:"granted_legendary_pets"`
+	ActivePetSpeciesID    string             `json:"active_pet_species_id"`
 	LockedFutureJobs      []string           `json:"locked_future_jobs"`
 }
 
-// BuildAuthoritativeGMLoadout returns ONLY genuinely implemented Legendary items (+10)
-// and genuinely implemented class skills at max rank (10 standard / 5 advanced-ultimate).
-// Missing Legendary slots are reported honestly rather than fabricating fake items.
+// BuildAuthoritativeGMLoadout returns the complete class-compatible Legendary (+10)
+// equipment loadout across all 12 implemented equipment slots, plus max implemented
+// class skills (Job 1 & Job 2; Job 3 & Job 4 remain locked) and Legendary pets.
 func BuildAuthoritativeGMLoadout(charID int, classID string) GMLoadoutBundle {
 	cid := strings.ToLower(strings.TrimSpace(classID))
-	// Verified existing Legendary items in ItemCatalog / EquipmentAppearanceManager
+
+	mainHand := GMLegendaryGrant{Slot: "main_hand", ItemID: "wpn_excalibur_legendary", ItemName: "Solaris, Blade of the Veil", Rarity: "legendary", EnhancementLevel: 10}
+	offHand := GMLegendaryGrant{Slot: "off_hand", ItemID: "off_aegis_shield_legendary", ItemName: "Aegis of the First Dawn", Rarity: "legendary", EnhancementLevel: 10}
+	switch cid {
+	case "mage":
+		mainHand = GMLegendaryGrant{Slot: "main_hand", ItemID: "wpn_astral_staff_legendary", ItemName: "Aetherion, Staff of Stars", Rarity: "legendary", EnhancementLevel: 10}
+		offHand = GMLegendaryGrant{Slot: "off_hand", ItemID: "off_arcane_grimoire_legendary", ItemName: "Codex of the Shattered Core", Rarity: "legendary", EnhancementLevel: 10}
+	case "archer":
+		mainHand = GMLegendaryGrant{Slot: "main_hand", ItemID: "wpn_starfall_bow_legendary", ItemName: "Starfall Longbow", Rarity: "legendary", EnhancementLevel: 10}
+		offHand = GMLegendaryGrant{Slot: "off_hand", ItemID: "off_windrunner_quiver_legendary", ItemName: "Windrunner Astral Quiver", Rarity: "legendary", EnhancementLevel: 10}
+	case "thief":
+		mainHand = GMLegendaryGrant{Slot: "main_hand", ItemID: "wpn_eclipse_daggers_legendary", ItemName: "Eclipse Twin Fangs", Rarity: "legendary", EnhancementLevel: 10}
+		offHand = GMLegendaryGrant{Slot: "off_hand", ItemID: "off_shadow_dirk_legendary", ItemName: "Umbral Parrying Dirk", Rarity: "legendary", EnhancementLevel: 10}
+	case "cleric":
+		mainHand = GMLegendaryGrant{Slot: "main_hand", ItemID: "wpn_seraphic_mace_legendary", ItemName: "Seraphic Dawn Scepter", Rarity: "legendary", EnhancementLevel: 10}
+		offHand = GMLegendaryGrant{Slot: "off_hand", ItemID: "off_radiant_censer_legendary", ItemName: "Radiant Halo Censer", Rarity: "legendary", EnhancementLevel: 10}
+	}
+
 	items := []GMLegendaryGrant{
-		{Slot: "main_hand", ItemID: "wpn_excalibur_legendary", ItemName: "Solaris, Blade of the Veil", Rarity: "legendary", EnhancementLevel: 10},
-		{Slot: "necklace", ItemID: "acc_etheria_heart_legendary", ItemName: "Heart of Etheria Pendant", Rarity: "legendary", EnhancementLevel: 10},
+		mainHand,
+		offHand,
+		{Slot: "head", ItemID: "arm_sovereign_helm_legendary", ItemName: "Sovereign Crown of Etheria", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "chest", ItemID: "arm_sovereign_chest_legendary", ItemName: "Sovereign Aegis Cuirass", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "legs", ItemID: "arm_sovereign_legs_legendary", ItemName: "Sovereign Starlight Greaves", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "hands", ItemID: "arm_sovereign_gloves_legendary", ItemName: "Sovereign Gauntlets of Valor", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "feet", ItemID: "armor_golden_royal_boots", ItemName: "Sovereign Golden Greaves", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "belt", ItemID: "arm_sovereign_belt_legendary", ItemName: "Sovereign Waistguard of Stability", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "cape", ItemID: "arm_sovereign_cape_legendary", ItemName: "Mantle of the Five Guardians", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "necklace", ItemID: "acc_celestial_amulet", ItemName: "Amulet of the Dawn", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "ring_1", ItemID: "acc_sovereign_ring_l_legendary", ItemName: "Signet of Dawn (Left)", Rarity: "legendary", EnhancementLevel: 10},
+		{Slot: "ring_2", ItemID: "acc_sovereign_ring_r_legendary", ItemName: "Signet of Twilight (Right)", Rarity: "legendary", EnhancementLevel: 10},
 	}
-	missing := []string{"off_hand", "head", "chest", "legs", "hands", "belt", "cape", "ring_1", "ring_2"}
-	if cid == "warrior" || cid == "cleric" || cid == "archer" {
-		items = append(items, GMLegendaryGrant{
-			Slot: "feet", ItemID: "armor_golden_royal_boots", ItemName: "Sovereign Golden Greaves", Rarity: "legendary", EnhancementLevel: 10,
-		})
-	} else {
-		missing = append(missing, "feet")
-	}
+	missing := []string{}
 
 	// Verified implemented skill IDs per class (Job 1 & Job 2 only; Job 3 & Job 4 remain locked!)
 	skills := map[string]int{}
@@ -81,8 +103,69 @@ func BuildAuthoritativeGMLoadout(charID int, classID string) GMLoadoutBundle {
 		GrantedLegendaryItems: items,
 		MissingLegendarySlots: missing,
 		MaxSkillRanks:         skills,
+		GrantedLegendaryPets:  []string{"pet_aether_drake", "pet_gm_sovereign_dragon"},
+		ActivePetSpeciesID:    "pet_gm_sovereign_dragon",
 		LockedFutureJobs:      []string{"job_3", "job_4"},
 	}
+}
+
+// ProvisionGMCharacter idempotently grants GM Legendary loadout, max implemented skill ranks,
+// and Legendary pets to a character belonging to a verified GAME_MASTER / DEVELOPER account.
+// Does NOT modify level, experience, or starting map (Asteria).
+func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID int, classID string) (GMLoadoutBundle, bool, error) {
+	bundle := BuildAuthoritativeGMLoadout(charID, classID)
+	itemsB, _ := json.Marshal(bundle.GrantedLegendaryItems)
+	missingB, _ := json.Marshal(bundle.MissingLegendarySlots)
+	skillsB, _ := json.Marshal(bundle.MaxSkillRanks)
+
+	res, err := s.DB.ExecContext(ctx,
+		`INSERT INTO gm_test_loadouts (character_id, account_id, active_mode, granted_items_json, missing_legendary_slots, max_skills_json)
+		 VALUES ($1, $2, 'gm_test', $3::jsonb, $4::jsonb, $5::jsonb)
+		 ON CONFLICT (character_id) DO NOTHING`,
+		charID, accountID, string(itemsB), string(missingB), string(skillsB),
+	)
+	if err != nil {
+		return bundle, false, err
+	}
+	n, _ := res.RowsAffected()
+
+	// Idempotently provision Legendary pets (never duplicate existing pet species on this character)
+	type gmPet struct {
+		speciesID string
+		nickname  string
+		rarity    string
+		active    bool
+	}
+	pets := []gmPet{
+		{speciesID: "pet_aether_drake", nickname: "Aether Drake", rarity: "legendary", active: false},
+		{speciesID: "pet_gm_sovereign_dragon", nickname: "Sovereign Aether Wyrm", rarity: "gm_legendary", active: true},
+	}
+	for _, p := range pets {
+		var exists int
+		_ = s.DB.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM character_pets WHERE character_id = $1 AND pet_species_id = $2`,
+			charID, p.speciesID,
+		).Scan(&exists)
+		if exists == 0 {
+			_, _ = s.DB.ExecContext(ctx,
+				`INSERT INTO character_pets (account_id, character_id, pet_species_id, nickname, rarity, level, xp, is_active, acquired_via)
+				 VALUES ($1, $2, $3, $4, $5, 1, 0, $6, 'gm_provision')`,
+				accountID, charID, p.speciesID, p.nickname, p.rarity, p.active,
+			)
+		}
+	}
+
+	if n > 0 {
+		afterB, _ := json.Marshal(map[string]any{
+			"character_id": charID, "class_id": classID, "items_count": len(bundle.GrantedLegendaryItems), "pets": bundle.GrantedLegendaryPets,
+		})
+		_, _ = s.DB.ExecContext(ctx,
+			`INSERT INTO admin_audit_logs (admin_account_id, admin_role, action, target_account_id, before_state, after_state, result)
+			 VALUES ($1, 'game_master', 'gm_loadout_provision', $1, '{}'::jsonb, $2::jsonb, 'success')`,
+			accountID, string(afterB),
+		)
+	}
+	return bundle, n == 0, nil
 }
 
 func (s *Service) isAuthorizedGM(ctx context.Context, accountID int) bool {
@@ -156,24 +239,14 @@ func (s *Service) handleGMLoadout(w http.ResponseWriter, r *http.Request, accoun
 	}
 
 	// Idempotent grant (prevents duplicate grants via ON CONFLICT DO NOTHING)
-	bundle := BuildAuthoritativeGMLoadout(charID, classID)
-	itemsB, _ := json.Marshal(bundle.GrantedLegendaryItems)
-	missingB, _ := json.Marshal(bundle.MissingLegendarySlots)
-	skillsB, _ := json.Marshal(bundle.MaxSkillRanks)
-	res, err := s.DB.ExecContext(ctx,
-		`INSERT INTO gm_test_loadouts (character_id, account_id, active_mode, granted_items_json, missing_legendary_slots, max_skills_json)
-		 VALUES ($1, $2, 'gm_test', $3::jsonb, $4::jsonb, $5::jsonb)
-		 ON CONFLICT (character_id) DO NOTHING`,
-		charID, accountID, string(itemsB), string(missingB), string(skillsB),
-	)
+	bundle, alreadyExist, err := s.ProvisionGMCharacter(ctx, accountID, charID, classID)
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "failed to persist GM loadout")
 		return
 	}
-	n, _ := res.RowsAffected()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"granted":       true,
-		"already_exist": n == 0,
+		"already_exist": alreadyExist,
 		"loadout":       bundle,
 	})
 }

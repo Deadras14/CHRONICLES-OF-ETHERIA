@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.etheria.backend</string>
+	<key>WorkingDirectory</key>
+	<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA/backend/backend</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PORT</key>
+		<string>8443</string>
+		<key>TLS_ENABLED</key>
+		<string>true</string>
+		<key>TLS_CERT_FILE</key>
+		<string>config/dev_tls/cert.pem</string>
+		<key>TLS_KEY_FILE</key>
+		<string>config/dev_tls/key.pem</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<key>StandardOutPath</key>
+	<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA/logs/backend.stdout.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA/logs/backend.stderr.log</string>
+</dict>
+</plist>

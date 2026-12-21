@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -54,14 +55,18 @@ type ServerInfo struct {
 }
 
 type Service struct {
-	DB *sql.DB
+	DB             *sql.DB
+	StartedAt      time.Time
+	LastRecoveryAt time.Time
 }
 
 func NewService(db *sql.DB) *Service {
-	return &Service{DB: db}
+	now := time.Now().UTC()
+	return &Service{DB: db, StartedAt: now, LastRecoveryAt: now}
 }
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/api/health", s.healthHandler)
 	mux.HandleFunc("/api/servers", s.listServersHandler)
 	mux.HandleFunc("/api/servers/register", s.heartbeatHandler)
 	mux.HandleFunc("/api/servers/heartbeat", s.heartbeatHandler)
@@ -70,6 +75,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/servers/disconnect", s.disconnectHandler)
 	mux.HandleFunc("/api/admin/servers", s.adminListHandler)
 	mux.HandleFunc("/api/admin/servers/config", s.adminConfigHandler)
+	mux.HandleFunc("/api/admin/server/diagnostics", s.adminDiagnosticsHandler)
 }
 
 func ComputePopulation(online, maxCap int, st PopSettings) (int, string, string, bool) {
@@ -691,6 +697,101 @@ func (s *Service) adminConfigHandler(w http.ResponseWriter, r *http.Request) {
 		"is_enabled":          enabled,
 		"maintenance_mode":    maint,
 		"maintenance_message": maintMsg,
+	})
+}
+
+func (s *Service) healthHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	dbOK := s.DB != nil && s.DB.PingContext(ctx) == nil
+	if !dbOK {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+			"status":             "OFFLINE",
+			"database_connected": false,
+			"timestamp":          time.Now().UTC().Format(time.RFC3339),
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":             "ONLINE",
+		"database_connected": true,
+		"uptime_seconds":     int64(time.Since(s.StartedAt).Seconds()),
+		"timestamp":          time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
+func (s *Service) adminDiagnosticsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if _, ok := s.requireDeveloperRole(r); !ok {
+		writeJSONError(w, http.StatusForbidden, "GM or Developer role required")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	dbOK := s.DB != nil && s.DB.PingContext(ctx) == nil
+	st := s.loadPopSettings(ctx)
+
+	var mem runtime.MemStats
+	runtime.ReadMemStats(&mem)
+
+	serversOut := []map[string]any{}
+	totalOnline := 0
+	totalCap := 0
+	anyGameOnline := false
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT server_id, server_name, online_players, max_capacity, status, last_heartbeat_at
+		 FROM game_servers WHERE region_id = $1 ORDER BY server_number ASC`, ActiveRegionID)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var sid, sname, status string
+			var online, capVal int
+			var lastHB sql.NullTime
+			if rows.Scan(&sid, &sname, &online, &capVal, &status, &lastHB) == nil {
+				liveStatus := "OFFLINE"
+				var hbStr any = nil
+				if lastHB.Valid {
+					hbStr = lastHB.Time.UTC().Format(time.RFC3339)
+					if status == "ONLINE" && time.Since(lastHB.Time) <= time.Duration(st.HeartbeatTimeoutSec)*time.Second {
+						liveStatus = "ONLINE"
+						anyGameOnline = true
+					}
+				}
+				totalOnline += online
+				totalCap += capVal
+				serversOut = append(serversOut, map[string]any{
+					"server_id":         sid,
+					"server_name":       sname,
+					"status":            liveStatus,
+					"online_players":    online,
+					"max_capacity":      capVal,
+					"last_heartbeat_at": hbStr,
+				})
+			}
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"backend_status":       func() string { if dbOK { return "ONLINE" }; return "DEGRADED" }(),
+		"game_server_status":   func() string { if anyGameOnline { return "ONLINE" }; return "OFFLINE" }(),
+		"database_connected":   dbOK,
+		"uptime_seconds":       int64(time.Since(s.StartedAt).Seconds()),
+		"last_recovery_at":     s.LastRecoveryAt.UTC().Format(time.RFC3339),
+		"cpu_count":            runtime.NumCPU(),
+		"goroutines":           runtime.NumGoroutine(),
+		"memory_alloc_mb":      math.Round(float64(mem.Alloc)/1024.0/1024.0*100) / 100,
+		"total_online_players": totalOnline,
+		"total_capacity":       totalCap,
+		"servers":              serversOut,
+		"timestamp":            time.Now().UTC().Format(time.RFC3339),
 	})
 }
 

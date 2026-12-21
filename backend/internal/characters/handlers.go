@@ -279,6 +279,15 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 		return
 	}
 
+	// Phase 48: Auto-provision GM Legendary loadout & pets for EVERY newly created character
+	// on a verified GAME_MASTER / DEVELOPER account, preserving Level 1 & Asteria starting location.
+	var gmBundle *GMLoadoutBundle
+	if s.isAuthorizedGM(ctx, accountID) {
+		if b, _, err := s.ProvisionGMCharacter(ctx, accountID, charID, classID); err == nil {
+			gmBundle = &b
+		}
+	}
+
 	cdef, _ := GetClass(classID)
 	rec := CharacterRecord{
 		ID:            charID,
@@ -295,10 +304,14 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 		CurrentRegion: region,
 		CreatedAt:     createdAt.UTC().Format(time.RFC3339),
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{
+	resp := map[string]any{
 		"character": rec,
 		"message":   "Character created successfully",
-	})
+	}
+	if gmBundle != nil {
+		resp["gm_loadout"] = gmBundle
+	}
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 func (s *Service) getCharacter(w http.ResponseWriter, r *http.Request, accountID, charID int) {

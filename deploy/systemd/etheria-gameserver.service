@@ -1,0 +1,18 @@
+[Unit]
+Description=Chronicles of Etheria Dedicated Godot 4.8 Headless Game Server
+After=network-online.target etheria-backend.service
+Wants=etheria-backend.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/etheria
+EnvironmentFile=/opt/etheria/deploy/env.production
+ExecStart=/usr/local/bin/godot --headless --path /opt/etheria res://scenes/server/server_main.tscn
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=20
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

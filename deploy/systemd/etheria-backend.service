@@ -1,0 +1,18 @@
+[Unit]
+Description=Chronicles of Etheria Authoritative Go Backend API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/etheria
+EnvironmentFile=/opt/etheria/deploy/env.production
+ExecStart=/opt/etheria/backend/backend
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=20
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

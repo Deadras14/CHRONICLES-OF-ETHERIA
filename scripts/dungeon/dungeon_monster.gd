@@ -12,6 +12,8 @@ signal died(monster: DungeonMonster)
 signal dealt_damage(amount: int, source_name: String)
 signal boss_phase_changed(new_phase: int, phase_title: String)
 signal boss_telegraph_started(warning_text: String, duration: float)
+signal status_effects_changed(active_effects: Array)
+signal status_effect_applied_to_player(effect_id: String, duration: float, tick_damage: int, source_name: String)
 
 const MONSTER_SCENES := {
 	"slime": "res://extracted_assets/FBX/Slime.fbx",
@@ -61,6 +63,10 @@ const ANIM_MAP := {
 @export var aggro_range: float = 11.0
 @export var attack_range: float = 2.2
 @export var attack_cooldown: float = 1.8
+@export var combat_disengage_delay: float = 8.0
+@export var hp_regen_pct_per_sec: float = 0.02
+@export var mp_regen_pct_per_sec: float = 0.03
+@export var nameplate_visible_distance: float = 28.0
 
 var current_hp: int = 90
 static var _monster_scene_cache: Dictionary = {}
@@ -70,9 +76,16 @@ var _alive: bool = true
 var _spawn_pos: Vector3 = Vector3.ZERO
 var _model: Node3D
 var _anim: AnimationPlayer
+var _hp_bar_bg: MeshInstance3D
 var _hp_bar_mesh: MeshInstance3D
 var _mp_bar_mesh: MeshInstance3D
 var _name_label: Label3D
+var _is_targeted: bool = false
+var _last_nameplate_text: String = ""
+var _last_hp_ratio: float = -1.0
+var _last_mp_ratio: float = -1.0
+var _time_since_combat: float = 999.0
+var _status_effects: Dictionary = {} # effect_id -> {id, remaining, tick_interval, tick_accum, tick_damage, move_mult, def_mult, stacks, max_stacks}
 var _player_ref: Node3D
 var _atk_timer: float = 0.0
 var _patrol_phase: float = 0.0
@@ -154,19 +167,164 @@ func is_alive() -> bool:
 
 
 func apply_stun(duration: float) -> void:
+	apply_status_effect("stun", duration)
+
+
+func apply_status_effect(effect_id: String, duration: float, tick_damage: int = 0, tick_interval: float = 1.0) -> bool:
 	if not _alive or duration <= 0.0:
+		return false
+	var eid := effect_id.to_lower().strip_edges()
+	var eff_dur := duration
+	# Bosses have 50% crowd-control duration resistance
+	if is_boss and eid in ["stun", "freeze", "root"]:
+		eff_dur *= 0.5
+	var existing: Dictionary = _status_effects.get(eid, {})
+	var stacks := mini(int(existing.get("stacks", 0)) + 1, 3 if eid in ["poison", "burn"] else 1)
+	var move_mult := 0.55 if eid == "slow" else (0.0 if eid in ["stun", "freeze", "root"] else 1.0)
+	var def_mult := 0.70 if eid == "armor_reduction" else 1.0
+	_status_effects[eid] = {
+		"id": eid,
+		"remaining": maxf(float(existing.get("remaining", 0.0)), eff_dur),
+		"tick_interval": maxf(tick_interval, 0.25),
+		"tick_accum": float(existing.get("tick_accum", 0.0)),
+		"tick_damage": maxi(int(existing.get("tick_damage", 0)), tick_damage),
+		"move_mult": move_mult,
+		"def_mult": def_mult,
+		"stacks": stacks,
+		"max_stacks": 3 if eid in ["poison", "burn"] else 1,
+	}
+	if eid in ["stun", "freeze"]:
+		_stun_timer = maxf(_stun_timer, eff_dur)
+		ai_state = "STUN"
+		velocity.x = 0.0
+		velocity.z = 0.0
+	_refresh_nameplate()
+	status_effects_changed.emit(get_active_status_effects())
+	return true
+
+
+func has_status_effect(effect_id: String) -> bool:
+	return _status_effects.has(effect_id.to_lower().strip_edges())
+
+
+func get_active_status_effects() -> Array:
+	return _status_effects.keys()
+
+
+func clear_status_effects() -> void:
+	if _status_effects.is_empty():
 		return
-	_stun_timer = maxf(_stun_timer, duration)
-	ai_state = "STUN"
-	velocity.x = 0.0
-	velocity.z = 0.0
+	_status_effects.clear()
+	_stun_timer = 0.0
+	_refresh_nameplate()
+	status_effects_changed.emit([])
+
+
+func set_targeted(targeted: bool) -> void:
+	if _is_targeted == targeted:
+		return
+	_is_targeted = targeted
+	_refresh_nameplate()
+	_update_nameplate_visibility()
+
+
+func _format_category_label() -> String:
+	match classification.to_lower():
+		"boss", "field_mvp":
+			return "Field MVP"
+		"mini_boss", "miniboss":
+			return "Mini-boss"
+		"elite":
+			return "Elite"
+		"strong", "rare":
+			return "Strong"
+		_:
+			return "Normal"
+
+
+func _refresh_nameplate() -> void:
+	if _name_label == null:
+		return
+	var line1 := target_name
+	var line2 := "Lv. %d — %s" % [monster_level, _format_category_label()]
+	var lines: Array[String] = [line1, line2]
+	if _is_targeted:
+		lines.append("HP %d/%d  |  MP %d/%d" % [current_hp, max_hp, current_mp, max_mp])
+	if not _status_effects.is_empty():
+		var tags: Array[String] = []
+		for eid in _status_effects.keys():
+			tags.append("[%s]" % str(eid).to_upper())
+		lines.append(" ".join(tags))
+	var txt := "\n".join(lines)
+	if txt != _last_nameplate_text:
+		_last_nameplate_text = txt
+		_name_label.text = txt
+
+
+func _update_nameplate_visibility() -> void:
+	var vis := true
+	if not _is_targeted and _player_ref != null and is_instance_valid(_player_ref):
+		var max_d := 45.0 if is_boss else nameplate_visible_distance
+		vis = global_position.distance_squared_to(_player_ref.global_position) <= max_d * max_d
+	if _name_label != null and _name_label.visible != vis:
+		_name_label.visible = vis
+	if _hp_bar_bg != null and _hp_bar_bg.visible != vis:
+		_hp_bar_bg.visible = vis
+	if _hp_bar_mesh != null and _hp_bar_mesh.visible != vis:
+		_hp_bar_mesh.visible = vis
+	if _mp_bar_mesh != null and _mp_bar_mesh.visible != vis:
+		_mp_bar_mesh.visible = vis
+
+
+func _process_status_effects(delta: float) -> void:
+	if _status_effects.is_empty():
+		return
+	var expired: Array[String] = []
+	for eid in _status_effects.keys().duplicate():
+		var eff: Dictionary = _status_effects[eid]
+		eff["remaining"] = float(eff.get("remaining", 0.0)) - delta
+		var tdmg := int(eff.get("tick_damage", 0))
+		if tdmg > 0 and _alive:
+			eff["tick_accum"] = float(eff.get("tick_accum", 0.0)) + delta
+			var iv := float(eff.get("tick_interval", 1.0))
+			if float(eff["tick_accum"]) >= iv:
+				eff["tick_accum"] = float(eff["tick_accum"]) - iv
+				var stacks := maxi(int(eff.get("stacks", 1)), 1)
+				var col := Color(0.32, 0.92, 0.35) if eid == "poison" else Color(1.0, 0.52, 0.16)
+				take_damage(tdmg * stacks, col)
+		if float(eff["remaining"]) <= 0.0:
+			expired.append(str(eid))
+		else:
+			_status_effects[eid] = eff
+	if not expired.is_empty():
+		for eid in expired:
+			_status_effects.erase(eid)
+		_refresh_nameplate()
+		status_effects_changed.emit(get_active_status_effects())
+
+
+func _effective_move_speed() -> float:
+	var mult := 1.0
+	for eff in _status_effects.values():
+		mult = minf(mult, float(eff.get("move_mult", 1.0)))
+	return move_speed * mult
+
+
+func _effective_def_multiplier() -> float:
+	var mult := 1.0
+	for eff in _status_effects.values():
+		mult = minf(mult, float(eff.get("def_mult", 1.0)))
+	return mult
 
 
 func mark_respawned() -> void:
 	ai_state = "RESPAWN"
 	current_hp = max_hp
 	current_mp = max_mp
+	_time_since_combat = 999.0
+	clear_status_effects()
 	_update_3d_bars()
+	_refresh_nameplate()
 	play_respawn_sfx()
 
 
@@ -211,14 +369,13 @@ func _build_collision_and_visuals() -> void:
 
 	var bar_y := 4.4 if is_boss else (2.7 if monster_type == "bat" else 2.2)
 	_name_label = Label3D.new()
-	var prefix := "[Boss] " if is_boss else ("[Elite] " if is_elite else ("[Rare] " if classification == "rare" else ""))
-	_name_label.text = "%sLv.%d %s" % [prefix, monster_level, target_name]
-	_name_label.position = Vector3(0.0, bar_y + 0.24, 0.0)
+	_name_label.position = Vector3(0.0, bar_y + 0.34, 0.0)
 	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_name_label.font_size = 32 if is_boss else 22
+	_name_label.font_size = 30 if is_boss else 20
 	_name_label.outline_size = 6
-	_name_label.modulate = Color(1.0, 0.35, 0.22) if is_boss else (Color(1.0, 0.82, 0.28) if is_elite else (Color(0.45, 0.88, 1.0) if classification == "rare" else Color(0.94, 0.96, 1.0)))
+	_name_label.modulate = Color(1.0, 0.35, 0.22) if is_boss else (Color(1.0, 0.82, 0.28) if is_elite else (Color(0.45, 0.88, 1.0) if classification in ["rare", "strong"] else Color(0.94, 0.96, 1.0)))
 	add_child(_name_label)
+	_refresh_nameplate()
 
 	# Compact 3D Overhead HP & MP Bars
 	var bg_mat := StandardMaterial3D.new()
@@ -226,13 +383,13 @@ func _build_collision_and_visuals() -> void:
 	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bg_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	var bar_w := 1.8 if is_boss else 1.05
-	var hp_bg := MeshInstance3D.new()
+	_hp_bar_bg = MeshInstance3D.new()
 	var qbg := QuadMesh.new()
 	qbg.size = Vector2(bar_w, 0.11)
-	hp_bg.mesh = qbg
-	hp_bg.material_override = bg_mat
-	hp_bg.position = Vector3(0.0, bar_y, 0.0)
-	add_child(hp_bg)
+	_hp_bar_bg.mesh = qbg
+	_hp_bar_bg.material_override = bg_mat
+	_hp_bar_bg.position = Vector3(0.0, bar_y, 0.0)
+	add_child(_hp_bar_bg)
 
 	_hp_bar_mesh = MeshInstance3D.new()
 	var qhp := QuadMesh.new()
@@ -322,6 +479,11 @@ func _physics_process(delta: float) -> void:
 	_atk_timer = maxf(_atk_timer - delta, 0.0)
 	_idle_sfx_cd = maxf(_idle_sfx_cd - delta, 0.0)
 	_move_sfx_cd = maxf(_move_sfx_cd - delta, 0.0)
+	_time_since_combat += delta
+	_update_nameplate_visibility()
+	_process_status_effects(delta)
+	if not _alive:
+		return
 	for sid in _skill_cooldowns.keys():
 		_skill_cooldowns[sid] = maxf(float(_skill_cooldowns[sid]) - delta, 0.0)
 	if _buff_timer > 0.0:
@@ -329,11 +491,11 @@ func _physics_process(delta: float) -> void:
 		if _buff_timer <= 0.0:
 			_active_buff = ""
 			buff_changed.emit("")
-	_mp_regen_accum += delta * 2.5
-	if _mp_regen_accum >= 1.0:
-		var gain := int(_mp_regen_accum)
-		_mp_regen_accum -= float(gain)
-		if current_mp < max_mp:
+	if _time_since_combat >= combat_disengage_delay and current_mp < max_mp:
+		_mp_regen_accum += delta * maxf(float(max_mp) * mp_regen_pct_per_sec, 1.0)
+		if _mp_regen_accum >= 1.0:
+			var gain := int(_mp_regen_accum)
+			_mp_regen_accum -= float(gain)
 			current_mp = mini(current_mp + gain, max_mp)
 			_update_3d_bars()
 			mp_changed.emit(current_mp, max_mp)
@@ -365,6 +527,7 @@ func _physics_process(delta: float) -> void:
 		_ai_throttle_accum = 0.0
 
 	if dist <= aggro_range and home_dist <= aggro_range * 2.1 and not _telegraph_active:
+		_time_since_combat = 0.0
 		if not _detect_sfx_played:
 			_detect_sfx_played = true
 			_detect_timer = 0.30
@@ -386,8 +549,9 @@ func _physics_process(delta: float) -> void:
 				_execute_monster_skill(chosen, dir, dist)
 			elif dist > attack_range * 0.88:
 				ai_state = "CHASE"
-				velocity.x = dir.x * move_speed
-				velocity.z = dir.z * move_speed
+				var eff_spd := _effective_move_speed()
+				velocity.x = dir.x * eff_spd
+				velocity.z = dir.z * eff_spd
 				_play_anim("move", true)
 				if _move_sfx_cd <= 0.0:
 					_move_sfx_cd = 1.05
@@ -401,9 +565,9 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 	else:
 		_detect_sfx_played = false
-		# Out-of-combat HP regeneration
-		if current_hp < max_hp:
-			_hp_regen_accum += delta * maxf(float(max_hp) * 0.04, 2.0)
+		# Out-of-combat HP regeneration (only after combat_disengage_delay)
+		if _time_since_combat >= combat_disengage_delay and current_hp < max_hp:
+			_hp_regen_accum += delta * maxf(float(max_hp) * hp_regen_pct_per_sec, 1.0)
 			if _hp_regen_accum >= 1.0:
 				var hgain := int(_hp_regen_accum)
 				_hp_regen_accum -= float(hgain)
@@ -529,10 +693,13 @@ func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg
 func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
 	if not _alive or amount <= 0:
 		return
-	var def_mit := phys_def + (int(round(float(phys_def) * 0.6)) if _active_buff in ["Bone Shield", "Draconic Scales"] else 0)
+	_time_since_combat = 0.0
+	var def_base := int(round(float(phys_def) * _effective_def_multiplier()))
+	var def_mit := def_base + (int(round(float(def_base) * 0.6)) if _active_buff in ["Bone Shield", "Draconic Scales"] else 0)
 	var final_dmg := maxi(amount - int(round(float(def_mit) * 0.35)), 1)
 	current_hp = maxi(current_hp - final_dmg, 0)
 	_update_3d_bars()
+	_refresh_nameplate()
 	hp_changed.emit(current_hp, max_hp)
 	_spawn_damage_popup(final_dmg, hit_color)
 
@@ -689,10 +856,16 @@ func _execute_monster_skill(sk: Dictionary, dir: Vector3, dist: float) -> void:
 func _update_3d_bars() -> void:
 	if _hp_bar_mesh != null:
 		var hp_ratio := clampf(float(current_hp) / float(maxi(max_hp, 1)), 0.02, 1.0)
-		_hp_bar_mesh.scale.x = hp_ratio
+		if not is_equal_approx(hp_ratio, _last_hp_ratio):
+			_last_hp_ratio = hp_ratio
+			_hp_bar_mesh.scale.x = hp_ratio
 	if _mp_bar_mesh != null:
 		var mp_ratio := clampf(float(current_mp) / float(maxi(max_mp, 1)), 0.02, 1.0)
-		_mp_bar_mesh.scale.x = mp_ratio
+		if not is_equal_approx(mp_ratio, _last_mp_ratio):
+			_last_mp_ratio = mp_ratio
+			_mp_bar_mesh.scale.x = mp_ratio
+	if _is_targeted:
+		_refresh_nameplate()
 
 
 func use_skill(skill_id: String) -> bool:

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.etheria.gameserver</string>
+	<key>WorkingDirectory</key>
+	<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Applications/Godot.app/Contents/MacOS/Godot</string>
+		<string>--headless</string>
+		<string>--path</string>
+		<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA</string>
+		<string>res://scenes/server/server_main.tscn</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<key>StandardOutPath</key>
+	<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA/logs/gameserver.stdout.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/emerson/Documents/CHRONICLES OF ETHERIA/logs/gameserver.stderr.log</string>
+</dict>
+</plist>
