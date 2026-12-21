@@ -42,14 +42,19 @@ func TestDailyCalendarAndFairShop(t *testing.T) {
 	}
 }
 
-func TestJob3And4LockedFutureContent(t *testing.T) {
+func TestJobChangeLevelMilestonesAndQuests(t *testing.T) {
 	for _, c := range []string{"warrior", "mage", "archer", "thief", "cleric"} {
 		tree := GetJobTree(c)
-		if !tree[0].Available || !tree[1].Available {
-			t.Fatalf("expected Job 1 and Job 2 available for %s", c)
+		if !tree[0].Available || !tree[1].Available || !tree[2].Available || !tree[3].Available {
+			t.Fatalf("expected all 4 job stages available for %s", c)
 		}
-		if tree[2].Available || tree[3].Available {
-			t.Fatalf("expected Job 3 and Job 4 locked future content for %s", c)
+		if tree[1].MinLevel != 30 || tree[2].MinLevel != 60 || tree[3].MinLevel != 100 {
+			t.Fatalf("unexpected level milestones for %s: %d, %d, %d", c, tree[1].MinLevel, tree[2].MinLevel, tree[3].MinLevel)
+		}
+		for i := 1; i < 4; i++ {
+			if tree[i].QuestID == "" || tree[i].QuestNPC == "" {
+				t.Fatalf("expected job quest and NPC for %s stage %d", c, tree[i].Stage)
+			}
 		}
 	}
 }

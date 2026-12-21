@@ -199,7 +199,7 @@ func _build_ui() -> void:
 	for tdef in [
 		{"id": "basic", "label": "Basic Job (5)"},
 		{"id": "first", "label": "First Job (8)"},
-		{"id": "second", "label": "Second Job (7 • Lv.40)"},
+		{"id": "second", "label": "Job 2 (7 • Lv.60)"},
 	]:
 		var tid := str(tdef["id"])
 		var tb := Button.new()

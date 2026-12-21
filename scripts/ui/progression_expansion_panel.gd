@@ -8,6 +8,8 @@ extends Control
 # Unified Kenney UI Pack 2.0 Dark-Fantasy Theme (replaces legacy Classic Dark Fantasy theme)
 
 signal advance_job_requested()
+signal accept_job_quest_requested(target_stage: int)
+signal complete_job_quest_requested(target_stage: int)
 signal stat_allocate_requested(stat_key: String)
 signal stat_auto_requested(preset: String)
 signal hatch_pet_requested()
@@ -22,6 +24,7 @@ var _active_tab: String = "jobs"
 var _class_id: String = "warrior"
 var _char_level: int = 1
 var _job_stage: int = 1
+var _job_quests: Dictionary = {}
 var _job_level: int = 1
 var _job_exp: int = 0
 var _skill_points: int = 0
@@ -248,44 +251,76 @@ func _render_stats() -> void:
 	_content_box.add_child(auto_row)
 
 
+func set_job_quests(quests: Dictionary) -> void:
+	_job_quests = quests.duplicate()
+	if visible and _active_tab == "jobs":
+		_render_tab()
+
+
 func _render_jobs() -> void:
 	var tree := JobAdvancementCatalog.get_tree(_class_id)
 	var intro := Label.new()
-	intro.text = "Class: %s • Level %d • Current Job Stage: %d / 4" % [_class_id.capitalize(), _char_level, _job_stage]
+	intro.text = "Class: %s • Level %d • Current Job Stage: %d / 4 (Job 1: Lv.30 • Job 2: Lv.60 • Job 3: Lv.100)" % [_class_id.capitalize(), _char_level, _job_stage]
 	intro.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 	_content_box.add_child(intro)
 
 	for j in tree:
 		var st := int(j["stage"])
+		var stage_label := "Starter Class" if st == 1 else ("Job %d Change" % (st - 1))
+		var qid := str(j.get("quest_id", ""))
+		var qnpc := str(j.get("quest_npc", "Guild Instructor"))
+		var qtrial := str(j.get("quest_trial", "Complete the Job Trial"))
+		var q_status := str(_job_quests.get(qid, ""))
+
 		var card := PanelContainer.new()
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		card.add_child(row)
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.text = "Job %d: %s (Req Lv.%d) — %s\nMechanic: %s | Dungeon Synergy: %s | Ultimate: %s" % [
-			st, str(j["title"]), int(j["min_level"]), str(j["role"]),
-			str(j["mechanic"]), str(j["synergy"]), str(j["ultimate"])
+		info.text = "%s: %s (Req Lv.%d) — %s\nMechanic: %s | Synergy: %s | Ultimate: %s\nJob Quest: %s — %s (%s)" % [
+			stage_label, str(j["title"]), int(j["min_level"]), str(j["role"]),
+			str(j["mechanic"]), str(j["synergy"]), str(j["ultimate"]),
+			qnpc, qtrial, ("Completed" if q_status == "completed" else ("In Progress" if q_status == "active" else "Not Accepted"))
 		]
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(info)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(165, 36)
-		if st >= 3:
-			btn.text = "FUTURE CONTENT (LOCKED)"
-			btn.disabled = true
-			EtheriaAuthTheme.style_secondary_button(btn)
-		elif st <= _job_stage:
+		btn.custom_minimum_size = Vector2(185, 38)
+		if st <= _job_stage:
 			btn.text = "UNLOCKED"
 			btn.disabled = true
 			EtheriaAuthTheme.style_secondary_button(btn)
-		elif st == _job_stage + 1 and _char_level >= int(j["min_level"]):
-			btn.text = "ADVANCE JOB"
-			EtheriaAuthTheme.style_primary_button(btn)
-			btn.pressed.connect(func() -> void: advance_job_requested.emit())
+		elif st == _job_stage + 1:
+			if _char_level < int(j["min_level"]):
+				btn.text = "REQ LV.%d & QUEST" % int(j["min_level"])
+				btn.disabled = true
+				EtheriaAuthTheme.style_secondary_button(btn)
+			elif q_status == "completed":
+				btn.text = "ADVANCE JOB"
+				EtheriaAuthTheme.style_primary_button(btn)
+				btn.pressed.connect(func() -> void: advance_job_requested.emit())
+			elif q_status == "active":
+				btn.text = "COMPLETE JOB QUEST"
+				EtheriaAuthTheme.style_primary_button(btn)
+				var st_copy := st
+				btn.pressed.connect(func() -> void:
+					_job_quests[qid] = "completed"
+					complete_job_quest_requested.emit(st_copy)
+					_render_tab()
+				)
+			else:
+				btn.text = "ACCEPT JOB QUEST"
+				EtheriaAuthTheme.style_primary_button(btn)
+				var st_copy := st
+				btn.pressed.connect(func() -> void:
+					_job_quests[qid] = "active"
+					accept_job_quest_requested.emit(st_copy)
+					_render_tab()
+				)
 		else:
-			btn.text = "REQ LV.%d & JOB QUEST" % int(j["min_level"])
+			btn.text = "REQ LV.%d & JOB %d" % [int(j["min_level"]), st - 2]
 			btn.disabled = true
 			EtheriaAuthTheme.style_secondary_button(btn)
 		row.add_child(btn)

@@ -70,6 +70,16 @@ func (s *Service) jobsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	curDef, _ := GetJobStage(cls, stage)
+	questStatus := map[string]string{}
+	if rows, err := s.DB.QueryContext(r.Context(), `SELECT quest_id, status FROM character_job_quests WHERE character_id = $1`, cid); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var qid, qst string
+			if err := rows.Scan(&qid, &qst); err == nil {
+				questStatus[qid] = qst
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"character_id": cid,
 		"class_id":     cls,
@@ -77,6 +87,7 @@ func (s *Service) jobsHandler(w http.ResponseWriter, r *http.Request) {
 		"job_stage":    stage,
 		"job_title":    curDef.Title,
 		"tree":         GetJobTree(cls),
+		"job_quests":   questStatus,
 	})
 }
 
@@ -102,13 +113,13 @@ func (s *Service) jobAdvanceHandler(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "character not found")
 		return
 	}
-	if stage >= 2 {
-		writeErr(w, http.StatusForbidden, "Job Stage 3 and 4 are locked future content")
+	if stage >= 4 {
+		writeErr(w, http.StatusForbidden, "maximum job advancement reached")
 		return
 	}
 	nextDef, okNext := GetJobStage(cls, stage+1)
 	if !okNext || !nextDef.Available {
-		writeErr(w, http.StatusForbidden, "target job stage is locked future content")
+		writeErr(w, http.StatusForbidden, "target job stage is not available")
 		return
 	}
 	var jobLv int
@@ -653,8 +664,8 @@ func (s *Service) jobQuestHandler(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "character not found")
 		return
 	}
-	if body.TargetStage != 1 && body.TargetStage != 2 {
-		writeErr(w, http.StatusForbidden, "only Job 1 and Job 2 quests are available; Job 3 and 4 are locked future content")
+	if body.TargetStage < 1 || body.TargetStage > 4 {
+		writeErr(w, http.StatusForbidden, "invalid job quest stage (must be 1..4)")
 		return
 	}
 	jdef, okJ := GetJobStage(cls, body.TargetStage)

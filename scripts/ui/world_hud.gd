@@ -1650,6 +1650,9 @@ func _build_ui() -> void:
 	_expansion_panel = ProgressionExpansionPanel.new()
 	_expansion_panel.hatch_pet_requested.connect(_on_hatch_pet_requested)
 	_expansion_panel.summon_pet_requested.connect(_on_summon_pet_requested)
+	_expansion_panel.accept_job_quest_requested.connect(func(st: int) -> void: _on_job_quest_action("accept", st))
+	_expansion_panel.complete_job_quest_requested.connect(func(st: int) -> void: _on_job_quest_action("complete", st))
+	_expansion_panel.advance_job_requested.connect(_on_advance_job_requested)
 	modal_root.add_child(_expansion_panel)
 
 	_competitive_panel = CompetitivePanel.new()
@@ -1825,6 +1828,60 @@ func get_admin_panel() -> AdminPanel:
 
 func get_expansion_panel() -> ProgressionExpansionPanel:
 	return _expansion_panel
+
+
+func _on_job_quest_action(action: String, target_stage: int) -> void:
+	if _gateway == null or _character_id <= 0 or not _gateway.has_method("api_request"):
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/expansion/job_quest", {
+		"character_id": _character_id,
+		"action": action,
+		"target_stage": target_stage,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if ok:
+			var qst := str(data.get("status", action))
+			_on_quest_feedback("Job Quest (%s): %s" % [str(data.get("quest_id", "")), qst.capitalize()])
+			_refresh_job_progression_from_server()
+		else:
+			_on_quest_feedback("Job Quest failed: %s" % str(data.get("error", "Unavailable")))
+	)
+
+
+func _on_advance_job_requested() -> void:
+	if _gateway == null or _character_id <= 0 or not _gateway.has_method("api_request"):
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/expansion/jobs/advance", {
+		"character_id": _character_id,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if ok and bool(data.get("advanced", false)):
+			var new_stage := int(data.get("job_stage", 1))
+			var new_title := str(data.get("job_title", ""))
+			if _gateway.get("selected_character") is Dictionary:
+				var ch: Dictionary = _gateway.get("selected_character")
+				ch["job_stage"] = new_stage
+				ch["job_title"] = new_title
+			if _expansion_panel != null:
+				_expansion_panel.set_character_context(
+					str(_gateway.selected_character.get("class_id", "warrior")) if _gateway.get("selected_character") is Dictionary else "warrior",
+					int(_gateway.selected_character.get("level", 1)) if _gateway.get("selected_character") is Dictionary else 1,
+					new_stage,
+					int(_gateway.selected_character.get("gold", 0)) if _gateway.get("selected_character") is Dictionary else 0
+				)
+			_on_quest_feedback("Congratulations! Advanced to %s (Stage %d)!" % [new_title, new_stage])
+			sync_character_profile()
+		else:
+			_on_quest_feedback("Job Advancement blocked: %s" % str(data.get("error", "Complete the Job Quest and reach the required level.")))
+	)
+
+
+func _refresh_job_progression_from_server() -> void:
+	if _gateway == null or _character_id <= 0 or not _gateway.has_method("api_request"):
+		return
+	_gateway.api_request(HTTPClient.METHOD_GET, "/api/expansion/jobs?character_id=%d" % _character_id, {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if ok and _expansion_panel != null and data.get("job_quests") is Dictionary:
+				_expansion_panel.set_job_quests(data["job_quests"] as Dictionary)
+	)
 
 
 func get_competitive_panel() -> CompetitivePanel:

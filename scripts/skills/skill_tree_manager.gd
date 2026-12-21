@@ -87,8 +87,8 @@ func set_level(lv: int) -> void:
 func can_upgrade(skill: SkillData) -> Dictionary:
 	if skill == null:
 		return {"ok": false, "reason": "Invalid skill"}
-	if skill.job_tier == "second" and _level < 40:
-		return {"ok": false, "reason": "Requires Level 40 (Second Job)"}
+	if skill.job_tier == "second" and _level < 60:
+		return {"ok": false, "reason": "Requires Level 60 (Job 2 Change)"}
 	if _unspent_points < 1:
 		return {"ok": false, "reason": "No Skill Points"}
 	var cur := get_rank(skill.skill_id)
