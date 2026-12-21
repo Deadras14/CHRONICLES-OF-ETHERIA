@@ -137,10 +137,12 @@ static func play_skill(
 			var radius := maxf(skill.radius, 1.5)
 			match skill.kind:
 				"melee", "aoe_melee":
-					_spawn_slash_arc(parent, caster_origin, yaw, primary, secondary, radius, -28.0, 0.30)
-					_spawn_impact_sparks(parent, target_pos + Vector3.UP, primary, 18, 0.08)
+					_spawn_prep_glint(parent, muzzle_pos, primary, 0.14)
+					_spawn_slash_arc(parent, caster_origin, yaw, primary, secondary, maxf(radius, 2.8), -28.0 if skill.kind == "melee" else 15.0, 0.34)
+					_spawn_impact_sparks(parent, target_pos + Vector3.UP, primary, 22, 0.08)
 					if skill.kind == "aoe_melee":
-						_spawn_shockwave_ring(parent, target_pos, primary, radius + 0.8, 0.42, 0.08)
+						_spawn_rune_circle(parent, target_pos, primary, secondary, maxf(radius, 3.6), 0.75, 0.04)
+						_spawn_shockwave_ring(parent, target_pos, primary, maxf(radius, 3.8), 0.45, 0.08)
 				"projectile", "multi_projectile":
 					var flight := travel_time_override if travel_time_override > 0.0 else 0.30
 					_spawn_prep_glint(parent, muzzle_pos, primary, 0.15)
@@ -151,9 +153,15 @@ static func play_skill(
 					else:
 						_spawn_energy_projectile(parent, muzzle_pos, target_pos + Vector3.UP, primary, secondary, 0.22, flight, true)
 				"target_aoe", "nova":
-					_spawn_rune_circle(parent, target_pos, primary, secondary, radius * 2.0, 1.0, 0.0)
-					_spawn_shockwave_ring(parent, target_pos, primary, radius * 2.0, 0.48, 0.08)
-					_spawn_impact_sparks(parent, target_pos + Vector3.UP, primary, 24, 0.12)
+					var vfx_center := caster_origin if skill.kind == "nova" else target_pos
+					var vfx_rad := maxf(radius, 4.2)
+					_spawn_prep_glint(parent, muzzle_pos, primary, 0.16)
+					_spawn_rune_circle(parent, vfx_center, primary, secondary, vfx_rad, 1.15, 0.0)
+					_spawn_shockwave_ring(parent, vfx_center, primary, vfx_rad, 0.45, 0.06)
+					_spawn_shockwave_ring(parent, vfx_center, secondary, vfx_rad * 1.15, 0.55, 0.18)
+					if skill.kind == "target_aoe":
+						_spawn_divine_column(parent, vfx_center, primary, 0.85)
+					_spawn_impact_sparks(parent, vfx_center + Vector3.UP, primary, 28, 0.10)
 				"dash":
 					_spawn_shockwave_ring(parent, caster_origin, primary, 2.4, 0.38, 0.0)
 					_spawn_shadow_afterimage(parent, caster_origin, yaw, Color(primary.r, primary.g, primary.b, 0.5), 0.45)

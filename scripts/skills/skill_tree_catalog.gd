@@ -191,10 +191,13 @@ static func _p(sid: String, cid: String, sname: String, tier: String, pre: Strin
 
 
 static func _a(sid: String, cid: String, sname: String, tier: String, pre: String, kind: String, dmg: int, mana: int, cd: float, desc: String, anim: String, col: Color, heal_amt: int = 0) -> Dictionary:
+	var r_dist := 14.0 if kind in ["projectile", "multi_projectile", "target_aoe"] else (4.2 if kind == "aoe_melee" else 3.5)
+	var aoe_rad := 4.8 if kind == "nova" else (4.6 if kind == "target_aoe" else (4.0 if kind == "aoe_melee" else 2.2))
+	var cone_deg := 160.0 if kind == "aoe_melee" else 110.0
 	return {
 		"skill_id": sid, "class_id": cid, "skill_name": sname, "job_tier": tier, "prereq_skill_id": pre,
 		"kind": kind, "damage": dmg, "heal_amount": heal_amt, "mana_cost": mana, "cooldown": cd,
-		"range_dist": 14.0 if kind in ["projectile", "multi_projectile", "target_aoe"] else 3.5,
+		"range_dist": r_dist, "radius": aoe_rad, "attack_angle_deg": cone_deg,
 		"description": desc, "animation_name": anim, "accent_color": col, "secondary_color": Color.WHITE, "sfx_id": "class_" + cid, "max_rank": 5,
 	}
 

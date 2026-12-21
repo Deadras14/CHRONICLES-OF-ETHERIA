@@ -301,16 +301,20 @@ func activate_skill(skill_id: String) -> bool:
 			DarkMagicVfxRegistry.spawn_dark_ball(_world, origin + forward * 1.4 + Vector3(0, 1.0, 0), 0.9, 1.8)
 	match skill.kind:
 		"melee", "aoe_melee":
-			var target_pos := origin + forward * minf(skill.range_dist, 1.8)
+			var is_aoe := skill.kind == "aoe_melee"
+			var hit_range := maxf(skill.range_dist, 4.2) if is_aoe else skill.range_dist
+			var hit_angle := maxf(skill.attack_angle_deg, 160.0) if is_aoe else skill.attack_angle_deg
+			var target_pos := origin + forward * minf(hit_range, 2.2)
 			sync_target = target_pos
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, target_pos, false, muzzle, _player)
-			var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, skill.attack_angle_deg, eff_dmg, skill.accent_color, true)
+			var hits := _damage_targets_in_cone(origin, forward, hit_range, hit_angle, eff_dmg, skill.accent_color, not is_aoe)
 			if hits > 0:
 				feedback = "%s hit %d target(s) for %d DMG" % [skill.skill_name, hits, eff_dmg]
 				_trigger_camera_shake(0.08 if skill.kind == "melee" else 0.14, 0.14)
 		"nova":
+			var nova_rad := maxf(skill.radius, 4.5)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 1.5, false, muzzle, _player)
-			var hits := _damage_targets_in_cone(origin, forward, skill.radius, 360.0, eff_dmg, skill.accent_color, true)
+			var hits := _damage_targets_in_cone(origin, forward, nova_rad, 360.0, eff_dmg, skill.accent_color, false)
 			if hits > 0:
 				feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, eff_dmg]
 			_trigger_camera_shake(0.13, 0.16)
@@ -318,9 +322,10 @@ func activate_skill(skill_id: String) -> bool:
 			var center := _find_target_point_ahead(origin, forward, skill.range_dist)
 			if locked_target != null and is_instance_valid(locked_target) and origin.distance_to(locked_target.global_position) <= skill.range_dist + 2.0:
 				center = locked_target.global_position
+			var aoe_rad := maxf(skill.radius, 4.5)
 			sync_target = center
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, center, false, muzzle, _player)
-			var hits := _damage_targets_in_cone(center, forward, skill.radius, 360.0, eff_dmg, skill.accent_color, false)
+			var hits := _damage_targets_in_cone(center, forward, aoe_rad, 360.0, eff_dmg, skill.accent_color, false)
 			if hits > 0:
 				feedback = "%s blasted %d target(s) for %d DMG" % [skill.skill_name, hits, eff_dmg]
 				_trigger_camera_shake(0.11, 0.14)
@@ -628,7 +633,7 @@ func _damage_targets_in_cone(
 			continue
 		var delta_flat := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z)
 		var dist := delta_flat.length()
-		if dist > max_range + 0.7:
+		if dist > max_range + 0.9:
 			continue
 		if angle_deg < 359.0 and dist > 0.05:
 			var dir_flat := delta_flat / dist
@@ -646,18 +651,18 @@ func _find_target_point_ahead(origin: Vector3, forward: Vector3, max_range: floa
 	var best_pos := origin + forward * minf(max_range * 0.5, 6.0)
 	var best_dist := max_range
 	var fwd_flat := Vector2(forward.x, forward.z).normalized()
-	var cos_half := cos(deg_to_rad(60.0))
-	var eye := origin + Vector3(0.0, 1.0, 0.0)
-	for node in get_tree().get_nodes_in_group("practice_targets"):
-		var target := node as Node3D
-		if target == null or not target.has_method("is_alive") or not target.is_alive():
-			continue
-		var delta_flat := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z)
-		var d := delta_flat.length()
-		if d <= best_dist and d > 0.1:
-			if fwd_flat.dot(delta_flat / d) >= cos_half and _has_line_of_sight(eye, target.global_position + Vector3(0.0, 0.85, 0.0), target):
-				best_dist = d
-				best_pos = target.global_position
+	var cos_half := cos(deg_to_rad(75.0))
+	for g in ["practice_targets", "dungeon_monsters"]:
+		for node in get_tree().get_nodes_in_group(g):
+			var target := node as Node3D
+			if target == null or not target.has_method("is_alive") or not target.is_alive():
+				continue
+			var delta_flat := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z)
+			var d := delta_flat.length()
+			if d <= best_dist and d > 0.1:
+				if fwd_flat.dot(delta_flat / d) >= cos_half:
+					best_dist = d
+					best_pos = target.global_position
 	return best_pos
 
 
