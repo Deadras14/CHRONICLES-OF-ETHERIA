@@ -295,6 +295,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_world_hud.toggle_settings()
 		elif event.is_action_pressed("toggle_inventory") and _world_hud != null:
 			_world_hud.toggle_inventory()
+		elif ke.keycode == KEY_R and _world_hud != null and _world_hud.get_mount_manager() != null and _player != null and not _world_hud.has_open_panel():
+			_world_hud.get_mount_manager().toggle_quick_mount(_player, _current_map_id)
+		elif ke.keycode == KEY_Z and _inventory_manager != null and (_world_hud == null or not _world_hud.has_open_panel()):
+			_inventory_manager.use_quick_potion("hp")
+		elif ke.keycode == KEY_X and _inventory_manager != null and (_world_hud == null or not _world_hud.has_open_panel()):
+			_inventory_manager.use_quick_potion("mp")
 		elif _skill_ctrl != null and not (_world_hud != null and _world_hud.get_dialogue_modal() != null and _world_hud.get_dialogue_modal().visible):
 			if ke.keycode == KEY_1:
 				_skill_ctrl.activate_slot(0)
@@ -341,8 +347,19 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		_world_hud.logout_requested.connect(_on_logout_requested)
 	_world_hud.bind_world_state(_player, char_data, "Etheria: The First Frontier\nTown of Asteria", status_text)
 	_world_hud.bind_quest_manager(_quest_manager)
+	if _world_hud.get_mount_panel() != null and _player != null:
+		_world_hud.get_mount_panel().set_player(_player)
 	if _inventory_manager != null:
 		_world_hud.bind_inventory_manager(_inventory_manager)
+		var auth_role := str(char_data.get("account_role", "")).to_lower().strip_edges()
+		if auth_role.is_empty():
+			var gw_ref := get_node_or_null("/root/AuthGateway")
+			if gw_ref != null and gw_ref.get("current_user") is Dictionary:
+				auth_role = str((gw_ref.get("current_user") as Dictionary).get("role", "")).to_lower().strip_edges()
+		if auth_role in ["game_master", "developer"]:
+			_inventory_manager.apply_gm_legendary_loadout(auth_role)
+			if _world_hud.get_mount_manager() != null:
+				_world_hud.get_mount_manager().grant_mount("mount_ethereal_dragon", "gm_provision", true)
 		if world_node != null and not _inventory_manager.legendary_acquired.is_connected(_on_world_legendary_drop):
 			_inventory_manager.legendary_acquired.connect(_on_world_legendary_drop)
 	if _profession_manager != null:

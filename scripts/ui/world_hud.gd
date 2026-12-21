@@ -964,25 +964,31 @@ func _build_ui() -> void:
 	nav_scroll.add_child(nav_vbox)
 
 	var nav_sections := [
-		{"hdr": "CORE MENU", "items": [
-			{"label": "◆  CHARACTER", "fn": func() -> void: open_exclusive_panel("character")},
+		{"hdr": "CHARACTER & GEAR", "items": [
+			{"label": "◆  CHARACTER PROFILE", "fn": func() -> void: open_exclusive_panel("character")},
 			{"label": "◈  INVENTORY (I)", "fn": func() -> void: open_exclusive_panel("inventory")},
+			{"label": "🛡  EQUIPMENT & FORGE (K)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_enhancement()},
 			{"label": "✦  SKILLS (T)", "fn": func() -> void: open_exclusive_panel("skills")},
 			{"label": "❖  QUESTS (J)", "fn": func() -> void: open_exclusive_panel("quests")},
-			{"label": "⚔  GUILD & SOCIAL (O)", "fn": func() -> void: open_exclusive_panel("guild")},
+			{"label": "🗺  WORLD MAP (M)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_world_map()},
+		]},
+		{"hdr": "SOCIAL & COMPANIONS", "items": [
+			{"label": "⚔  GUILD (O)", "fn": func() -> void: open_exclusive_panel("guild")},
+			{"label": "⚑  PARTY & FRIENDS", "fn": func() -> void: open_exclusive_panel("guild")},
 			{"label": "★  PET COMPANIONS", "fn": func() -> void: open_exclusive_panel("pet")},
-			{"label": "♞  MOUNTS", "fn": func() -> void: open_exclusive_panel("mount")},
+			{"label": "♞  MOUNTS (R)", "fn": func() -> void: open_exclusive_panel("mount")},
+		]},
+		{"hdr": "ECONOMY & REWARDS", "items": [
 			{"label": "⚖  MARKETPLACE", "fn": func() -> void: open_exclusive_panel("marketplace")},
 			{"label": "✧  SHOP & BOUTIQUE (B)", "fn": func() -> void: open_exclusive_panel("shop")},
-			{"label": "♛  REWARDS & DAILY", "fn": func() -> void: open_exclusive_panel("rewards")},
-			{"label": "⚙  SETTINGS [Esc]", "fn": func() -> void: open_exclusive_panel("settings")},
+			{"label": "♛  DAILY REWARDS", "fn": func() -> void: open_exclusive_panel("rewards")},
+			{"label": "★  ACHIEVEMENTS", "fn": func() -> void: close_nav_menu(); close_all_panels(); if _expansion_panel != null: _expansion_panel.open_tab("achievements")},
+			{"label": "⛏  GATHERING & CRAFTING (P)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_professions()},
 		]},
-		{"hdr": "WORLD & TOOLS", "items": [
-			{"label": "World Map (M)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_world_map()},
-			{"label": "Enhance Forge (K)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_enhancement()},
-			{"label": "Professions (P)", "fn": func() -> void: close_nav_menu(); close_all_panels(); toggle_professions()},
+		{"hdr": "SYSTEM", "items": [
 			{"label": "Arena & Guild 5v5", "fn": func() -> void: close_nav_menu(); close_all_panels(); if _competitive_panel != null: _competitive_panel.open_tab("arena")},
 			{"label": "World Boss & Raid", "fn": func() -> void: close_nav_menu(); close_all_panels(); if _raid_hud != null: _raid_hud.open_lobby()},
+			{"label": "⚙  SETTINGS [Esc]", "fn": func() -> void: open_exclusive_panel("settings")},
 			{"label": "Hide HUD (H)", "fn": func() -> void: close_nav_menu(); toggle_complete_hud()},
 		]},
 	]
@@ -1093,12 +1099,85 @@ func _build_ui() -> void:
 	hotbar_wrap.offset_top = -82
 	hotbar_wrap.offset_bottom = -12
 	hotbar_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	hotbar_wrap.add_theme_constant_override("separation", 8)
 	hotbar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hotbar_wrap)
+
+	# Quick HP & MP Potion Buttons
+	var hp_pot_btn := Button.new()
+	hp_pot_btn.name = "QuickHpPotionBtn"
+	hp_pot_btn.text = "HP"
+	hp_pot_btn.tooltip_text = "Use HP Potion (Z)"
+	hp_pot_btn.custom_minimum_size = Vector2(54, 54)
+	if ResourceLoader.exists("res://assets/ui/item_icons/potion_hp_minor.png"):
+		hp_pot_btn.icon = load("res://assets/ui/item_icons/potion_hp_minor.png") as Texture2D
+		hp_pot_btn.expand_icon = true
+	EtheriaAuthTheme.style_secondary_button(hp_pot_btn)
+	hp_pot_btn.pressed.connect(func() -> void:
+		if _inventory_manager != null:
+			_inventory_manager.use_quick_potion("hp")
+	)
+	hotbar_wrap.add_child(hp_pot_btn)
+
+	var mp_pot_btn := Button.new()
+	mp_pot_btn.name = "QuickMpPotionBtn"
+	mp_pot_btn.text = "MP"
+	mp_pot_btn.tooltip_text = "Use MP Potion (X)"
+	mp_pot_btn.custom_minimum_size = Vector2(54, 54)
+	if ResourceLoader.exists("res://assets/ui/item_icons/potion_mp_minor.png"):
+		mp_pot_btn.icon = load("res://assets/ui/item_icons/potion_mp_minor.png") as Texture2D
+		mp_pot_btn.expand_icon = true
+	EtheriaAuthTheme.style_secondary_button(mp_pot_btn)
+	mp_pot_btn.pressed.connect(func() -> void:
+		if _inventory_manager != null:
+			_inventory_manager.use_quick_potion("mp")
+	)
+	hotbar_wrap.add_child(mp_pot_btn)
+
+	# Visible Basic Attack Button (PC & Touch)
+	var basic_atk_btn := Button.new()
+	basic_atk_btn.name = "BasicAttackBtn"
+	basic_atk_btn.text = "ATK"
+	basic_atk_btn.tooltip_text = "Basic Attack (Left Click / 1)"
+	basic_atk_btn.custom_minimum_size = Vector2(64, 60)
+	EtheriaAuthTheme.style_primary_button(basic_atk_btn)
+	basic_atk_btn.pressed.connect(func() -> void:
+		if _skill_ctrl != null:
+			_skill_ctrl.activate_slot(0)
+	)
+	hotbar_wrap.add_child(basic_atk_btn)
 
 	_hotbar_hbox = HBoxContainer.new()
 	_hotbar_hbox.add_theme_constant_override("separation", 8)
 	hotbar_wrap.add_child(_hotbar_hbox)
+
+	# Quick Dash & Quick Mount Buttons
+	var dash_hud_btn := Button.new()
+	dash_hud_btn.name = "QuickDashBtn"
+	dash_hud_btn.text = "DASH"
+	dash_hud_btn.tooltip_text = "Dash / Dodge (Q)"
+	dash_hud_btn.custom_minimum_size = Vector2(60, 54)
+	EtheriaAuthTheme.style_secondary_button(dash_hud_btn)
+	dash_hud_btn.pressed.connect(func() -> void:
+		if _player != null and is_instance_valid(_player):
+			_player.trigger_dash()
+	)
+	hotbar_wrap.add_child(dash_hud_btn)
+
+	var mount_hud_btn := Button.new()
+	mount_hud_btn.name = "QuickMountBtn"
+	mount_hud_btn.text = "MOUNT"
+	mount_hud_btn.tooltip_text = "Summon / Dismount Active Mount (R)"
+	mount_hud_btn.custom_minimum_size = Vector2(72, 54)
+	EtheriaAuthTheme.style_secondary_button(mount_hud_btn)
+	mount_hud_btn.pressed.connect(func() -> void:
+		if _mount_manager != null and _player != null and is_instance_valid(_player):
+			if _mount_manager.get_owned_mount_ids().is_empty():
+				open_exclusive_panel("mount")
+			else:
+				_mount_manager.toggle_quick_mount(_player)
+	)
+	hotbar_wrap.add_child(mount_hud_btn)
 
 	_tooltip = SkillTooltipPanel.new()
 	root.add_child(_tooltip)

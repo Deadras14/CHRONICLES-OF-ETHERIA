@@ -439,6 +439,63 @@ func get_computed_stats() -> Dictionary:
 	return StatCalculator.compute_stats(_class_id, _level, _equipped)
 
 
+func apply_gm_legendary_loadout(authoritative_role: String) -> bool:
+	var rl := authoritative_role.to_lower().strip_edges()
+	if rl != "game_master" and rl != "developer":
+		return false
+	var wpn_id := "wpn_excalibur_legendary"
+	var off_id := "off_aegis_shield_legendary"
+	match _class_id:
+		"mage":
+			wpn_id = "wpn_astral_staff_legendary"
+			off_id = "off_arcane_grimoire_legendary"
+		"archer":
+			wpn_id = "wpn_starfall_bow_legendary"
+			off_id = "off_windrunner_quiver_legendary"
+		"thief":
+			wpn_id = "wpn_eclipse_daggers_legendary"
+			off_id = "off_shadow_dirk_legendary"
+		"cleric":
+			wpn_id = "wpn_seraphic_mace_legendary"
+			off_id = "off_radiant_censer_legendary"
+
+	var slot_map := {
+		"main_hand": wpn_id,
+		"off_hand": off_id,
+		"head": "arm_sovereign_helm_legendary",
+		"chest": "arm_sovereign_chest_legendary",
+		"legs": "arm_sovereign_legs_legendary",
+		"hands": "arm_sovereign_gloves_legendary",
+		"feet": "armor_golden_royal_boots",
+		"belt": "arm_sovereign_belt_legendary",
+		"cape": "arm_sovereign_cape_legendary",
+		"necklace": "acc_celestial_amulet",
+		"ring_1": "acc_sovereign_ring_l_legendary",
+		"ring_2": "acc_sovereign_ring_r_legendary",
+	}
+	var changed := false
+	for slot_name in slot_map.keys():
+		var iid := str(slot_map[slot_name])
+		var item := ItemCatalog.get_item(iid)
+		if item == null:
+			continue
+		var cur: Dictionary = _equipped.get(slot_name, {})
+		if str(cur.get("item_id", "")) == iid and int(cur.get("enhancement_level", 0)) >= 10:
+			continue
+		_equipped[slot_name] = {
+			"item_id": iid,
+			"quantity": 1,
+			"instance_id": _alloc_instance_id(),
+			"enhancement_level": 10,
+		}
+		changed = true
+	if changed:
+		_sync_player_stats_and_visuals(true)
+		equipment_changed.emit(_equipped, get_computed_stats())
+		inventory_changed.emit(_slots, _equipped)
+	return true
+
+
 func _grant_starter_kit() -> void:
 	add_item("potion_health_minor", 3)
 	add_item("potion_mana_minor", 2)
