@@ -133,13 +133,17 @@ func (s *Service) StartLocalServerHeartbeats(ctx context.Context) {
 	}
 	beat := func() {
 		_, _ = s.DB.ExecContext(ctx,
-			`UPDATE game_servers
+			`UPDATE game_servers gs
 			 SET status = 'online',
-			     host = CASE WHEN COALESCE(host, '') = '' THEN '127.0.0.1' ELSE host END,
+			     host = CASE WHEN COALESCE(gs.host, '') = '' THEN '127.0.0.1' ELSE gs.host END,
+			     online_players = COALESCE((
+			         SELECT COUNT(*) FROM server_active_sessions sas
+			         WHERE sas.server_id = gs.server_id AND sas.expires_at > NOW()
+			     ), 0),
 			     last_heartbeat_at = NOW(),
 			     last_health_check_at = NOW(),
 			     updated_at = NOW()
-			 WHERE is_enabled = TRUE AND maintenance_mode = FALSE`,
+			 WHERE gs.is_enabled = TRUE AND gs.maintenance_mode = FALSE`,
 		)
 	}
 	beat()
@@ -161,7 +165,18 @@ func (s *Service) reconcileState(ctx context.Context, timeoutSec int) {
 	// 1. Remove expired sessions
 	_, _ = s.DB.ExecContext(ctx, `DELETE FROM server_active_sessions WHERE expires_at <= NOW()`)
 
-	// 2. Mark stale servers offline if heartbeat timed out
+	// 2. Sync online_players from live non-expired sessions
+	_, _ = s.DB.ExecContext(ctx,
+		`UPDATE game_servers gs
+		 SET online_players = COALESCE((
+		     SELECT COUNT(*) FROM server_active_sessions sas
+		     WHERE sas.server_id = gs.server_id AND sas.expires_at > NOW()
+		 ), 0),
+		 updated_at = NOW()
+		 WHERE gs.status = 'online'`,
+	)
+
+	// 3. Mark stale servers offline if heartbeat timed out
 	_, _ = s.DB.ExecContext(ctx,
 		`UPDATE game_servers
 		 SET status = 'offline', online_players = 0, updated_at = NOW()

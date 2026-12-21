@@ -652,6 +652,33 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		accountID, nullIP(clientIP(r)), `{"character_id":`+strconv.Itoa(charID)+`}`,
 	)
 
+	// Keep server_active_sessions & game_servers.online_players synchronized when entering world
+	var activeSrvID string
+	_ = s.DB.QueryRowContext(ctx,
+		`SELECT server_id FROM server_active_sessions WHERE account_id = $1 AND expires_at > NOW()`,
+		accountID,
+	).Scan(&activeSrvID)
+	if activeSrvID == "" {
+		_ = s.DB.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(assigned_server_id, ''), 'ph-asteria') FROM characters WHERE id = $1`, charID).Scan(&activeSrvID)
+	}
+	if activeSrvID == "" {
+		activeSrvID = "ph-asteria"
+	}
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO server_active_sessions (server_id, account_id, character_id, last_seen_at, expires_at)
+		 VALUES ($1, $2, $3, NOW(), NOW() + INTERVAL '30 minutes')
+		 ON CONFLICT (account_id)
+		 DO UPDATE SET server_id = EXCLUDED.server_id, character_id = EXCLUDED.character_id, last_seen_at = NOW(), expires_at = EXCLUDED.expires_at`,
+		activeSrvID, accountID, charID,
+	)
+	_, _ = s.DB.ExecContext(ctx,
+		`UPDATE game_servers
+		 SET online_players = COALESCE((SELECT COUNT(*) FROM server_active_sessions WHERE server_id = $1 AND expires_at > NOW()), 0),
+		     updated_at = NOW()
+		 WHERE server_id = $1`,
+		activeSrvID,
+	)
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"authorized":                  true,
 		"character_id":                charID,

@@ -332,6 +332,17 @@ func (s *Service) logoutHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var leftServerID string
+	if s.DB.QueryRowContext(ctx, `DELETE FROM server_active_sessions WHERE account_id = $1 RETURNING server_id`, accountID).Scan(&leftServerID) == nil && leftServerID != "" {
+		_, _ = s.DB.ExecContext(ctx,
+			`UPDATE game_servers
+			 SET online_players = COALESCE((SELECT COUNT(*) FROM server_active_sessions WHERE server_id = $1 AND expires_at > NOW()), 0),
+			     updated_at = NOW()
+			 WHERE server_id = $1`,
+			leftServerID,
+		)
+	}
+
 	s.logSecurityEvent(ctx, &accountID, "logout", ClientIP(r), `{}`)
 	writeJSON(w, http.StatusOK, map[string]string{"message": "logged out"})
 }

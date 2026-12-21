@@ -616,6 +616,9 @@ func _cleanup_world_before_exit(disconnect_reason: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _network != null and _online_mode:
 		_network.stop_client(disconnect_reason)
+	var gw_disc := get_node_or_null("/root/AuthGateway")
+	if gw_disc != null and gw_disc.has_method("api_request") and not str(gw_disc.get("session_token")).is_empty():
+		gw_disc.api_request(HTTPClient.METHOD_POST, "/api/servers/disconnect", {}, func(_ok: bool, _code: int, _data: Dictionary) -> void: pass)
 	if _player != null and is_instance_valid(_player):
 		_player.set_physics_process(false)
 
