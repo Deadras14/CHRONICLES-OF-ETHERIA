@@ -171,6 +171,43 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 		}
 	}
 
+	guildID := 0
+	guildChannel := ""
+	guildName := ""
+	guildEmblem := ""
+	guildRole := ""
+	_ = s.DB.QueryRowContext(r.Context(), `
+		SELECT g.id, g.name, g.emblem, gm.role
+		FROM guild_members gm JOIN guilds g ON g.id = gm.guild_id
+		WHERE gm.character_id = $1
+	`, charID).Scan(&guildID, &guildName, &guildEmblem, &guildRole)
+	if guildID > 0 {
+		guildChannel = "guild_" + strconv.Itoa(guildID)
+	}
+	guildMembers := []map[string]any{}
+	if guildID > 0 {
+		grows, err := s.DB.QueryContext(r.Context(), `
+			SELECT c.id, c.name, c.class_id, c.level, c.current_region, gm.role,
+			       (c.last_played_at IS NOT NULL AND c.last_played_at > NOW() - INTERVAL '5 minutes')
+			FROM guild_members gm JOIN characters c ON c.id = gm.character_id
+			WHERE gm.guild_id = $1 ORDER BY gm.joined_at ASC
+		`, guildID)
+		if err == nil {
+			defer grows.Close()
+			for grows.Next() {
+				var id, level int
+				var name, classID, region, role string
+				var online bool
+				if err := grows.Scan(&id, &name, &classID, &level, &region, &role, &online); err == nil {
+					guildMembers = append(guildMembers, map[string]any{
+						"character_id": id, "name": name, "class_id": classID,
+						"level": level, "region": region, "role": role, "online": online,
+					})
+				}
+			}
+		}
+	}
+
 	partyInvites := []map[string]any{}
 	irows, err := s.DB.QueryContext(r.Context(), `
 		SELECT pi.invite_id, pi.party_id, pi.inviter_character_id, c.name,
@@ -236,10 +273,11 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 			cm.channel = 'global' OR
 			(cm.channel = 'local' AND c.current_region = receiver.current_region) OR
 			(cm.channel = 'party' AND $2 <> '' AND cm.party_id = $2) OR
+			(cm.channel = 'guild' AND $4 <> '' AND cm.party_id = $4) OR
 			(cm.channel = 'whisper' AND (cm.sender_character_id = $3 OR cm.target_character_id = $3))
 		)
 		ORDER BY cm.id ASC LIMIT 50
-	`, chatCursor, partyID, charID)
+	`, chatCursor, partyID, charID, guildChannel)
 	if err == nil {
 		defer chatRows.Close()
 		for chatRows.Next() {
@@ -261,6 +299,11 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 		"party_id":                 partyID,
 		"leader_id":                leaderID,
 		"party_members":            partyMembers,
+		"guild_id":                 guildChannel,
+		"guild_name":               guildName,
+		"guild_emblem":             guildEmblem,
+		"guild_role":               guildRole,
+		"guild_members":            guildMembers,
 		"incoming_party_invites":   partyInvites,
 		"incoming_friend_requests": incomingRequests,
 		"messages":                 messages,
@@ -575,13 +618,16 @@ func (s *Service) sendChat(w http.ResponseWriter, r *http.Request, charID int, c
 		partyID = sql.NullString{String: p, Valid: true}
 	}
 	if ch == "guild" {
-		// Guild membership check: reject unauthorized guild chat when not in a guild
-		var hasGuild bool
-		_ = s.DB.QueryRowContext(r.Context(), `SELECT FALSE`).Scan(&hasGuild)
-		if !hasGuild {
+		var guildID int
+		if err := s.DB.QueryRowContext(r.Context(), `
+			SELECT gm.guild_id FROM guild_members gm
+			JOIN guilds g ON g.id = gm.guild_id
+			WHERE gm.character_id = $1
+		`, charID).Scan(&guildID); err != nil {
 			writeJSONError(w, http.StatusForbidden, "must be in a guild to use guild chat")
 			return
 		}
+		partyID = sql.NullString{String: "guild_" + strconv.Itoa(guildID), Valid: true}
 	}
 
 	var targetID sql.NullInt64

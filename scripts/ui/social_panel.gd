@@ -83,6 +83,7 @@ func _build_ui() -> void:
 	for tdef in [
 		{"id": "friends", "label": "FRIENDS"},
 		{"id": "party", "label": "PARTY"},
+		{"id": "guild", "label": "GUILD"},
 		{"id": "requests", "label": "REQUESTS"},
 		{"id": "nearby", "label": "NEARBY PLAYERS"},
 	]:
@@ -200,6 +201,36 @@ func refresh() -> void:
 					EtheriaAuthTheme.style_secondary_button(dbtn)
 					dbtn.pressed.connect(func() -> void: _social.disband_party())
 					act_row.add_child(dbtn)
+		"guild":
+			var guild_id := _social.get_guild_id()
+			if guild_id.is_empty():
+				_add_empty_label("Your character is not in a guild. Create a guild to unlock guild chat and the guild roster.")
+				var create_row := HBoxContainer.new()
+				create_row.add_theme_constant_override("separation", 8)
+				_list_vbox.add_child(create_row)
+				var guild_name := LineEdit.new()
+				guild_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				EtheriaAuthTheme.style_line_edit(guild_name, "Guild name (3–36 characters)")
+				create_row.add_child(guild_name)
+				var create_btn := Button.new()
+				create_btn.text = "CREATE GUILD"
+				EtheriaAuthTheme.style_primary_button(create_btn)
+				create_btn.pressed.connect(func() -> void: _social.create_guild(guild_name.text))
+				create_row.add_child(create_btn)
+			else:
+				var guild_title := Label.new()
+				guild_title.text = "%s — %s (%s)" % [_social.get_guild_name(), guild_id, _social.get_guild_role().capitalize()]
+				guild_title.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
+				_list_vbox.add_child(guild_title)
+				for member in _social.get_guild_members():
+					var member_lbl := Label.new()
+					member_lbl.text = "[%s] %s • Lv.%d %s • %s" % [str(member.get("role", "member")).to_upper(), str(member.get("name", "Adventurer")), int(member.get("level", 1)), str(member.get("class_id", "warrior")).capitalize(), "ONLINE" if bool(member.get("online", false)) else "OFFLINE"]
+					member_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
+					_list_vbox.add_child(member_lbl)
+				var guild_chat_hint := Label.new()
+				guild_chat_hint.text = "Guild chat is available from the chat panel's GUILD channel."
+				guild_chat_hint.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+				_list_vbox.add_child(guild_chat_hint)
 		"requests":
 			var reqs := _social.get_incoming_friend_requests()
 			if reqs.is_empty():

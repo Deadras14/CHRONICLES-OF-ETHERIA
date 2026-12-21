@@ -24,6 +24,9 @@ var _blocks: Dictionary = {} # blocker_id -> Array[int]
 var _parties: Dictionary = {} # party_id -> {party_id, leader_id, members: Array[int]}
 var _char_to_party: Dictionary = {} # char_id -> party_id
 var _char_to_guild: Dictionary = {} # char_id -> guild_id
+var _guild_name: String = ""
+var _guild_role: String = ""
+var _guild_members: Array[Dictionary] = []
 var _party_invites: Array[Dictionary] = [] # {invite_id, party_id, inviter_id, target_id, status, expires_at}
 var _chat_history: Array[Dictionary] = []
 var _seen_msg_ids: Dictionary = {}
@@ -129,6 +132,20 @@ func _load_server_snapshot() -> void:
 						}
 			_parties.clear()
 			_char_to_party.clear()
+			_char_to_guild.clear()
+			_guild_members.clear()
+			var guild_id := str(data.get("guild_id", ""))
+			_guild_name = str(data.get("guild_name", ""))
+			_guild_role = str(data.get("guild_role", ""))
+			if not guild_id.is_empty():
+				_char_to_guild[get_self_id()] = guild_id
+			for member in data.get("guild_members", []):
+				if member is Dictionary:
+					var ident: Dictionary = member.duplicate(true)
+					var cid := int(ident.get("character_id", 0))
+					if cid > 0:
+						_players_by_id[cid] = ident
+						_guild_members.append(ident)
 			var party_id := str(data.get("party_id", ""))
 			if not party_id.is_empty():
 				var members: Array[int] = []
@@ -642,6 +659,41 @@ func set_guild_id(guild_id: String, actor_id: int = -1) -> void:
 func get_guild_id(actor_id: int = -1) -> String:
 	var aid := get_self_id() if actor_id < 0 else actor_id
 	return str(_char_to_guild.get(aid, ""))
+
+
+func get_guild_name() -> String:
+	return _guild_name
+
+
+func get_guild_role() -> String:
+	return _guild_role
+
+
+func get_guild_members() -> Array[Dictionary]:
+	return _guild_members.duplicate(true)
+
+
+func create_guild(guild_name: String, emblem: String = "dawn_crest") -> Dictionary:
+	var name := guild_name.strip_edges()
+	if name.length() < 3 or name.length() > 36:
+		return _fail("Guild name must be 3 to 36 characters.")
+	if not _has_authenticated_social_backend():
+		return _fail("Sign in to create a server guild.")
+	var gw := get_node_or_null("/root/AuthGateway")
+	gw.api_request(HTTPClient.METHOD_POST, "/api/competitive/guild/create", {
+		"character_id": get_self_id(),
+		"guild_name": name,
+		"emblem": emblem,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			social_feedback.emit(str(data.get("error", "Guild creation failed.")), true)
+			return
+		_guild_name = str(data.get("name", name))
+		_char_to_guild[get_self_id()] = "guild_%d" % int(data.get("guild_id", 0))
+		social_feedback.emit("Guild %s created." % _guild_name, false)
+		_load_server_snapshot()
+	)
+	return {"ok": true, "pending": true}
 
 
 func get_last_whisper_sender() -> String:
