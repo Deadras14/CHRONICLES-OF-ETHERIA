@@ -399,16 +399,25 @@ func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accoun
 
 func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, charID int) {
 	ctx := r.Context()
-	var name, classID, region, lastMap string
-	var level int
+	var name, classID, region, lastMap, jobTitle string
+	var level, jobLevel, unspentStat, freeStatResets, freeSkillResets int
+	var sStr, sAgi, sVit, sInt, sDex, sLuk int
+	var gold int64
 	var wx, wy, wz, wyaw float64
 	err := s.DB.QueryRowContext(ctx,
 		`UPDATE characters
 		 SET last_played_at = NOW()
 		 WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL
-		 RETURNING name, class_id, level, current_region, last_map_id, world_x, world_y, world_z, world_yaw`,
+		 RETURNING name, class_id, level, current_region, last_map_id, world_x, world_y, world_z, world_yaw,
+		           COALESCE(gold, 0), COALESCE(job_level, 1), COALESCE(job_title, ''),
+		           COALESCE(stat_str, 5), COALESCE(stat_agi, 5), COALESCE(stat_vit, 5),
+		           COALESCE(stat_int, 5), COALESCE(stat_dex, 5), COALESCE(stat_luk, 5),
+		           COALESCE(unspent_stat_points, 0),
+		           COALESCE(free_stat_resets_remaining, 3), COALESCE(free_skill_resets_remaining, 3)`,
 		charID, accountID,
-	).Scan(&name, &classID, &level, &region, &lastMap, &wx, &wy, &wz, &wyaw)
+	).Scan(&name, &classID, &level, &region, &lastMap, &wx, &wy, &wz, &wyaw,
+		&gold, &jobLevel, &jobTitle, &sStr, &sAgi, &sVit, &sInt, &sDex, &sLuk,
+		&unspentStat, &freeStatResets, &freeSkillResets)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "character not found")
 		return
@@ -422,6 +431,116 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 	if acctRole == "" {
 		acctRole = "player"
 	}
+
+	// Idempotent GM provisioning & repair on every world entry for verified GAME_MASTER / DEVELOPER only
+	roleLower := strings.ToLower(strings.TrimSpace(acctRole))
+	if roleLower == "game_master" || roleLower == "developer" {
+		_, _, _ = s.ProvisionGMCharacter(ctx, accountID, charID, classID)
+	}
+
+	// Load authoritative equipped items
+	equippedItems := map[string]any{}
+	eqRows, eqErr := s.DB.QueryContext(ctx,
+		`SELECT slot_name, item_id, COALESCE(metadata->>'enhancement_level', '0'), COALESCE(metadata->>'rarity', 'common')
+		 FROM character_equipment WHERE character_id = $1`,
+		charID,
+	)
+	if eqErr == nil {
+		for eqRows.Next() {
+			var slotName, itemID, enhStr, rar string
+			if eqRows.Scan(&slotName, &itemID, &enhStr, &rar) == nil {
+				enh, _ := strconv.Atoi(enhStr)
+				equippedItems[slotName] = map[string]any{
+					"item_id":           itemID,
+					"enhancement_level": enh,
+					"rarity":            rar,
+				}
+			}
+		}
+		eqRows.Close()
+	}
+
+	// Load authoritative inventory items
+	inventoryItems := make([]map[string]any, 0)
+	invRows, invErr := s.DB.QueryContext(ctx,
+		`SELECT slot_index, item_id, quantity, COALESCE(metadata->>'enhancement_level', '0')
+		 FROM character_inventory WHERE character_id = $1 ORDER BY slot_index ASC`,
+		charID,
+	)
+	if invErr == nil {
+		for invRows.Next() {
+			var slotIdx, qty int
+			var itemID, enhStr string
+			if invRows.Scan(&slotIdx, &itemID, &qty, &enhStr) == nil {
+				enh, _ := strconv.Atoi(enhStr)
+				inventoryItems = append(inventoryItems, map[string]any{
+					"slot_index":        slotIdx,
+					"item_id":           itemID,
+					"quantity":          qty,
+					"enhancement_level": enh,
+				})
+			}
+		}
+		invRows.Close()
+	}
+
+	// Load authoritative equipped cosmetics (Devil Wings) & ownership
+	equippedWings := ""
+	_ = s.DB.QueryRowContext(ctx,
+		`SELECT COALESCE(cp.asset_ref, '')
+		 FROM equipped_cosmetics ec
+		 JOIN cosmetic_products cp ON cp.product_id = ec.product_id
+		 WHERE ec.character_id = $1 AND ec.slot = 'wings'`,
+		charID,
+	).Scan(&equippedWings)
+
+	ownedCosmetics := make([]string, 0)
+	coRows, coErr := s.DB.QueryContext(ctx,
+		`SELECT product_id FROM cosmetic_ownership WHERE account_id = $1`,
+		accountID,
+	)
+	if coErr == nil {
+		for coRows.Next() {
+			var pid string
+			if coRows.Scan(&pid) == nil {
+				ownedCosmetics = append(ownedCosmetics, pid)
+			}
+		}
+		coRows.Close()
+	}
+
+	// Load authoritative pet collection & active pet
+	pets := make([]map[string]any, 0)
+	activePetID := ""
+	activePetLv := 1
+	petRows, petErr := s.DB.QueryContext(ctx,
+		`SELECT pet_species_id, nickname, rarity, level, xp, is_active
+		 FROM character_pets WHERE character_id = $1 ORDER BY is_active DESC, id ASC`,
+		charID,
+	)
+	if petErr == nil {
+		for petRows.Next() {
+			var sid, nick, rar string
+			var plv, pxp int
+			var active bool
+			if petRows.Scan(&sid, &nick, &rar, &plv, &pxp, &active) == nil {
+				pets = append(pets, map[string]any{
+					"species_id": sid,
+					"nickname":   nick,
+					"rarity":     rar,
+					"level":      plv,
+					"xp":         pxp,
+					"is_active":  active,
+				})
+				if active && activePetID == "" {
+					activePetID = sid
+					activePetLv = plv
+				}
+			}
+		}
+		petRows.Close()
+	}
+
 	validMap, vx, vy, vz, vyaw, locValid := ValidateSavedLocation(lastMap, wx, wy, wz, wyaw)
 
 	_, _ = s.DB.ExecContext(ctx,
@@ -431,20 +550,40 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 	)
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"authorized":     true,
-		"character_id":   charID,
-		"name":           name,
-		"class_id":       classID,
-		"level":          level,
-		"role":           acctRole,
-		"current_region": region,
-		"last_map_id":    validMap,
-		"world_x":        vx,
-		"world_y":        vy,
-		"world_z":        vz,
-		"world_yaw":      vyaw,
-		"location_valid": locValid,
-		"handoff_status": "ticket_pending",
+		"authorized":                  true,
+		"character_id":                charID,
+		"name":                        name,
+		"class_id":                    classID,
+		"level":                       level,
+		"role":                        acctRole,
+		"account_role":                acctRole,
+		"gold":                        gold,
+		"job_level":                   jobLevel,
+		"job_title":                   jobTitle,
+		"stat_str":                    sStr,
+		"stat_agi":                    sAgi,
+		"stat_vit":                    sVit,
+		"stat_int":                    sInt,
+		"stat_dex":                    sDex,
+		"stat_luk":                    sLuk,
+		"unspent_stat_points":         unspentStat,
+		"free_stat_resets_remaining":  freeStatResets,
+		"free_skill_resets_remaining": freeSkillResets,
+		"equipped_items":              equippedItems,
+		"inventory_items":             inventoryItems,
+		"equipped_wings":              equippedWings,
+		"owned_cosmetics":             ownedCosmetics,
+		"pets":                        pets,
+		"active_pet_species_id":       activePetID,
+		"active_pet_level":            activePetLv,
+		"current_region":              region,
+		"last_map_id":                 validMap,
+		"world_x":                     vx,
+		"world_y":                     vy,
+		"world_z":                     vz,
+		"world_yaw":                   vyaw,
+		"location_valid":              locValid,
+		"handoff_status":              "ticket_pending",
 	})
 }
 

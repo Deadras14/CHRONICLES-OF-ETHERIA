@@ -616,6 +616,11 @@ func open_exclusive_panel(panel_id: String) -> void:
 			toggle_social()
 		"pet":
 			if _expansion_panel != null:
+				var gw_p := get_node_or_null("/root/AuthGateway")
+				if gw_p != null and gw_p.get("selected_character") is Dictionary:
+					var ch_p: Dictionary = gw_p.get("selected_character")
+					var pet_arr: Array = ch_p.get("pets", []) if ch_p.get("pets") is Array else []
+					_expansion_panel.set_pet_state(pet_arr, {})
 				_expansion_panel.open_tab("pets")
 		"mount":
 			if _mount_panel != null:
