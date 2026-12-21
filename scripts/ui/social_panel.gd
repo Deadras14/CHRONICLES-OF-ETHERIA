@@ -202,6 +202,25 @@ func refresh() -> void:
 					dbtn.pressed.connect(func() -> void: _social.disband_party())
 					act_row.add_child(dbtn)
 		"guild":
+			for invite in _social.get_incoming_guild_invites():
+				var invite_row := HBoxContainer.new()
+				invite_row.add_theme_constant_override("separation", 8)
+				_list_vbox.add_child(invite_row)
+				var invite_lbl := Label.new()
+				invite_lbl.text = "Guild invitation: %s — from %s" % [str(invite.get("guild_name", "Guild")), str(invite.get("inviter_name", "Adventurer"))]
+				invite_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				invite_row.add_child(invite_lbl)
+				var invite_id := int(invite.get("invite_id", 0))
+				var accept_invite := Button.new()
+				accept_invite.text = "ACCEPT"
+				EtheriaAuthTheme.style_primary_button(accept_invite)
+				accept_invite.pressed.connect(func() -> void: _social.respond_guild_invite(invite_id, true))
+				invite_row.add_child(accept_invite)
+				var decline_invite := Button.new()
+				decline_invite.text = "DECLINE"
+				EtheriaAuthTheme.style_secondary_button(decline_invite)
+				decline_invite.pressed.connect(func() -> void: _social.respond_guild_invite(invite_id, false))
+				invite_row.add_child(decline_invite)
 			var guild_id := _social.get_guild_id()
 			if guild_id.is_empty():
 				_add_empty_label("Your character is not in a guild. Create a guild to unlock guild chat and the guild roster.")
@@ -223,10 +242,39 @@ func refresh() -> void:
 				guild_title.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 				_list_vbox.add_child(guild_title)
 				for member in _social.get_guild_members():
+					var member_row := HBoxContainer.new()
+					member_row.add_theme_constant_override("separation", 8)
+					_list_vbox.add_child(member_row)
 					var member_lbl := Label.new()
 					member_lbl.text = "[%s] %s • Lv.%d %s • %s" % [str(member.get("role", "member")).to_upper(), str(member.get("name", "Adventurer")), int(member.get("level", 1)), str(member.get("class_id", "warrior")).capitalize(), "ONLINE" if bool(member.get("online", false)) else "OFFLINE"]
 					member_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
-					_list_vbox.add_child(member_lbl)
+					member_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					member_row.add_child(member_lbl)
+					if _social.get_guild_role() == "leader" and str(member.get("role", "member")) != "leader":
+						var transfer_btn := Button.new()
+						transfer_btn.text = "MAKE LEADER"
+						EtheriaAuthTheme.style_secondary_button(transfer_btn)
+						var target_id := int(member.get("character_id", 0))
+						transfer_btn.pressed.connect(func() -> void: _social.transfer_guild_leadership(target_id))
+						member_row.add_child(transfer_btn)
+				if _social.get_guild_role() in ["leader", "officer"]:
+					var invite_row := HBoxContainer.new()
+					invite_row.add_theme_constant_override("separation", 8)
+					_list_vbox.add_child(invite_row)
+					var target_name := LineEdit.new()
+					target_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					EtheriaAuthTheme.style_line_edit(target_name, "Character name to invite")
+					invite_row.add_child(target_name)
+					var invite_btn := Button.new()
+					invite_btn.text = "INVITE"
+					EtheriaAuthTheme.style_primary_button(invite_btn)
+					invite_btn.pressed.connect(func() -> void: _social.invite_to_guild(target_name.text))
+					invite_row.add_child(invite_btn)
+				var leave_btn := Button.new()
+				leave_btn.text = "LEAVE GUILD"
+				EtheriaAuthTheme.style_secondary_button(leave_btn)
+				leave_btn.pressed.connect(func() -> void: _social.leave_guild())
+				_list_vbox.add_child(leave_btn)
 				var guild_chat_hint := Label.new()
 				guild_chat_hint.text = "Guild chat is available from the chat panel's GUILD channel."
 				guild_chat_hint.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)

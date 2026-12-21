@@ -36,6 +36,10 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/competitive/queue/leave", s.queueLeaveHandler)
 	mux.HandleFunc("/api/competitive/queue/status", s.queueStatusHandler)
 	mux.HandleFunc("/api/competitive/guild/create", s.guildCreateHandler)
+	mux.HandleFunc("/api/competitive/guild/invite", s.guildInviteHandler)
+	mux.HandleFunc("/api/competitive/guild/respond", s.guildRespondHandler)
+	mux.HandleFunc("/api/competitive/guild/leave", s.guildLeaveHandler)
+	mux.HandleFunc("/api/competitive/guild/transfer", s.guildTransferHandler)
 	mux.HandleFunc("/api/competitive/guild/roster", s.guildRosterHandler)
 	mux.HandleFunc("/api/competitive/match/finalize", s.matchFinalizeHandler)
 	mux.HandleFunc("/api/competitive/leaderboard", s.leaderboardHandler)
@@ -190,6 +194,233 @@ func (s *Service) guildCreateHandler(w http.ResponseWriter, r *http.Request) {
 	_, _ = tx.ExecContext(r.Context(), `INSERT INTO competitive_guild_ratings (season_id, guild_id, rating, division) VALUES ($1, $2, 1000, 'Bronze') ON CONFLICT DO NOTHING`, ActiveSeasonID, gid)
 	_ = tx.Commit()
 	writeJSON(w, http.StatusCreated, map[string]any{"guild_id": gid, "name": gname, "emblem": body.Emblem})
+}
+
+func (s *Service) guildInviteHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID int    `json:"character_id"`
+		TargetName  string `json:"target_name"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil || body.CharacterID <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	if !s.ownsChar(r, ident.AccountID, body.CharacterID) {
+		writeErr(w, http.StatusForbidden, "character not owned")
+		return
+	}
+	var guildID int
+	var role string
+	if err := s.DB.QueryRowContext(r.Context(), `SELECT guild_id, role FROM guild_members WHERE character_id=$1`, body.CharacterID).Scan(&guildID, &role); err != nil || (role != "leader" && role != "officer") {
+		writeErr(w, http.StatusForbidden, "guild leader or officer permission required")
+		return
+	}
+	var targetID int
+	if err := s.DB.QueryRowContext(r.Context(), `SELECT id FROM characters WHERE normalized_name=$1 AND deleted_at IS NULL`, strings.ToLower(strings.TrimSpace(body.TargetName))).Scan(&targetID); err != nil {
+		writeErr(w, http.StatusNotFound, "character not found")
+		return
+	}
+	if targetID == body.CharacterID {
+		writeErr(w, http.StatusBadRequest, "cannot invite yourself")
+		return
+	}
+	var alreadyMember bool
+	_ = s.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM guild_members WHERE character_id=$1)`, targetID).Scan(&alreadyMember)
+	if alreadyMember {
+		writeErr(w, http.StatusConflict, "character is already in a guild")
+		return
+	}
+	_, _ = s.DB.ExecContext(r.Context(), `UPDATE guild_invitations SET status='expired' WHERE status='pending' AND expires_at <= NOW()`)
+	var inviteID int64
+	if err := s.DB.QueryRowContext(r.Context(), `
+		INSERT INTO guild_invitations (guild_id, inviter_character_id, target_character_id)
+		VALUES ($1, $2, $3) RETURNING id
+	`, guildID, body.CharacterID, targetID).Scan(&inviteID); err != nil {
+		writeErr(w, http.StatusConflict, "pending guild invitation already exists")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"ok": true, "invite_id": inviteID, "target_character_id": targetID})
+}
+
+func (s *Service) guildRespondHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID int   `json:"character_id"`
+		InviteID    int64 `json:"invite_id"`
+		Accept      bool  `json:"accept"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil || body.InviteID <= 0 || !s.ownsChar(r, ident.AccountID, body.CharacterID) {
+		writeErr(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "transaction failed")
+		return
+	}
+	defer tx.Rollback()
+	var guildID int
+	var expiresAt time.Time
+	if err := tx.QueryRowContext(r.Context(), `
+		SELECT guild_id, expires_at FROM guild_invitations
+		WHERE id=$1 AND target_character_id=$2 AND status='pending' FOR UPDATE
+	`, body.InviteID, body.CharacterID).Scan(&guildID, &expiresAt); err != nil {
+		writeErr(w, http.StatusNotFound, "pending guild invitation not found")
+		return
+	}
+	if !expiresAt.After(time.Now()) {
+		_, _ = tx.ExecContext(r.Context(), `UPDATE guild_invitations SET status='expired' WHERE id=$1`, body.InviteID)
+		_ = tx.Commit()
+		writeErr(w, http.StatusGone, "guild invitation expired")
+		return
+	}
+	if body.Accept {
+		var inGuild bool
+		_ = tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM guild_members WHERE character_id=$1)`, body.CharacterID).Scan(&inGuild)
+		if inGuild {
+			writeErr(w, http.StatusConflict, "leave your current guild before joining another")
+			return
+		}
+		if _, err := tx.ExecContext(r.Context(), `INSERT INTO guild_members (guild_id, character_id, role) VALUES ($1, $2, 'member')`, guildID, body.CharacterID); err != nil {
+			writeErr(w, http.StatusConflict, "could not join guild")
+			return
+		}
+		_, _ = tx.ExecContext(r.Context(), `UPDATE guild_invitations SET status='accepted' WHERE id=$1`, body.InviteID)
+		_, _ = tx.ExecContext(r.Context(), `UPDATE guild_invitations SET status='cancelled' WHERE target_character_id=$1 AND status='pending' AND id<>$2`, body.CharacterID, body.InviteID)
+	} else {
+		_, _ = tx.ExecContext(r.Context(), `UPDATE guild_invitations SET status='declined' WHERE id=$1`, body.InviteID)
+	}
+	if err := tx.Commit(); err != nil {
+		writeErr(w, http.StatusInternalServerError, "commit failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "accepted": body.Accept, "guild_id": guildID})
+}
+
+func (s *Service) guildLeaveHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID int `json:"character_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil || !s.ownsChar(r, ident.AccountID, body.CharacterID) {
+		writeErr(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "transaction failed")
+		return
+	}
+	defer tx.Rollback()
+	var guildID int
+	var role string
+	if err := tx.QueryRowContext(r.Context(), `SELECT guild_id, role FROM guild_members WHERE character_id=$1 FOR UPDATE`, body.CharacterID).Scan(&guildID, &role); err != nil {
+		writeErr(w, http.StatusBadRequest, "character is not in a guild")
+		return
+	}
+	var count int
+	_ = tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM guild_members WHERE guild_id=$1`, guildID).Scan(&count)
+	if role == "leader" && count > 1 {
+		writeErr(w, http.StatusConflict, "guild leader must transfer leadership before leaving")
+		return
+	}
+	if role == "leader" {
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM guilds WHERE id=$1`, guildID); err != nil {
+			writeErr(w, http.StatusInternalServerError, "could not disband guild")
+			return
+		}
+	} else {
+		_, _ = tx.ExecContext(r.Context(), `DELETE FROM guild_members WHERE guild_id=$1 AND character_id=$2`, guildID, body.CharacterID)
+	}
+	if err := tx.Commit(); err != nil {
+		writeErr(w, http.StatusInternalServerError, "commit failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "guild_disbanded": role == "leader"})
+}
+
+func (s *Service) guildTransferHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	ident, ok := auth.AuthenticateRequest(r.Context(), s.DB, r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid or expired session")
+		return
+	}
+	var body struct {
+		CharacterID       int `json:"character_id"`
+		TargetCharacterID int `json:"target_character_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil || body.CharacterID <= 0 || body.TargetCharacterID <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	if !s.ownsChar(r, ident.AccountID, body.CharacterID) {
+		writeErr(w, http.StatusForbidden, "character not owned")
+		return
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "transaction failed")
+		return
+	}
+	defer tx.Rollback()
+	var guildID int
+	var role string
+	if err := tx.QueryRowContext(r.Context(), `SELECT guild_id, role FROM guild_members WHERE character_id=$1 FOR UPDATE`, body.CharacterID).Scan(&guildID, &role); err != nil || role != "leader" {
+		writeErr(w, http.StatusForbidden, "guild leader permission required")
+		return
+	}
+	var targetIsMember bool
+	_ = tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM guild_members WHERE guild_id=$1 AND character_id=$2)`, guildID, body.TargetCharacterID).Scan(&targetIsMember)
+	if !targetIsMember || body.TargetCharacterID == body.CharacterID {
+		writeErr(w, http.StatusBadRequest, "target must be another guild member")
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), `UPDATE guild_members SET role='member' WHERE guild_id=$1 AND character_id=$2`, guildID, body.CharacterID); err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not update previous leader")
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), `UPDATE guild_members SET role='leader' WHERE guild_id=$1 AND character_id=$2`, guildID, body.TargetCharacterID); err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not promote new leader")
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), `UPDATE guilds SET leader_character_id=$1 WHERE id=$2`, body.TargetCharacterID, guildID); err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not transfer guild leadership")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		writeErr(w, http.StatusInternalServerError, "commit failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "guild_id": guildID, "leader_character_id": body.TargetCharacterID})
 }
 
 func (s *Service) guildRosterHandler(w http.ResponseWriter, r *http.Request) {

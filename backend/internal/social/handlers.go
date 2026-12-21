@@ -235,6 +235,35 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 		}
 	}
 
+	guildInvites := []map[string]any{}
+	girows, err := s.DB.QueryContext(r.Context(), `
+		SELECT gi.id, gi.guild_id, g.name, gi.inviter_character_id, c.name,
+		       EXTRACT(EPOCH FROM gi.expires_at)::bigint,
+	       (c.last_played_at IS NOT NULL AND c.last_played_at > NOW() - INTERVAL '5 minutes')
+		FROM guild_invitations gi
+		JOIN guilds g ON g.id = gi.guild_id
+		JOIN characters c ON c.id = gi.inviter_character_id
+		WHERE gi.target_character_id=$1 AND gi.status='pending' AND gi.expires_at > NOW()
+		ORDER BY gi.created_at ASC
+	`, charID)
+	if err == nil {
+		defer girows.Close()
+		for girows.Next() {
+			var inviteID int64
+			var targetGuildID, inviterID int
+			var name, inviterName string
+			var expiresAt int64
+			var online bool
+			if err := girows.Scan(&inviteID, &targetGuildID, &name, &inviterID, &inviterName, &expiresAt, &online); err == nil {
+				guildInvites = append(guildInvites, map[string]any{
+					"invite_id": inviteID, "guild_id": targetGuildID, "guild_name": name,
+					"inviter_id": inviterID, "inviter_name": inviterName,
+					"target_id": charID, "expires_at": expiresAt, "online": online,
+				})
+			}
+		}
+	}
+
 	incomingRequests := []map[string]any{}
 	rrows, err := s.DB.QueryContext(r.Context(), `
 		SELECT fr.id, fr.sender_character_id, c.name, c.class_id, c.level,
@@ -305,6 +334,7 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 		"guild_role":               guildRole,
 		"guild_members":            guildMembers,
 		"incoming_party_invites":   partyInvites,
+		"incoming_guild_invites":   guildInvites,
 		"incoming_friend_requests": incomingRequests,
 		"messages":                 messages,
 	})

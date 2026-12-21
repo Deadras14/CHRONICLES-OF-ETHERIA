@@ -27,6 +27,7 @@ var _char_to_guild: Dictionary = {} # char_id -> guild_id
 var _guild_name: String = ""
 var _guild_role: String = ""
 var _guild_members: Array[Dictionary] = []
+var _guild_invites: Array[Dictionary] = []
 var _party_invites: Array[Dictionary] = [] # {invite_id, party_id, inviter_id, target_id, status, expires_at}
 var _chat_history: Array[Dictionary] = []
 var _seen_msg_ids: Dictionary = {}
@@ -134,6 +135,7 @@ func _load_server_snapshot() -> void:
 			_char_to_party.clear()
 			_char_to_guild.clear()
 			_guild_members.clear()
+			_guild_invites.clear()
 			var guild_id := str(data.get("guild_id", ""))
 			_guild_name = str(data.get("guild_name", ""))
 			_guild_role = str(data.get("guild_role", ""))
@@ -146,6 +148,17 @@ func _load_server_snapshot() -> void:
 					if cid > 0:
 						_players_by_id[cid] = ident
 						_guild_members.append(ident)
+			for invite in data.get("incoming_guild_invites", []):
+				if invite is Dictionary:
+					var entry: Dictionary = invite.duplicate(true)
+					_guild_invites.append(entry)
+					var inviter_id := int(entry.get("inviter_id", 0))
+					if inviter_id > 0:
+						_players_by_id[inviter_id] = {
+							"character_id": inviter_id,
+							"name": str(entry.get("inviter_name", "Adventurer")),
+						"online": bool(entry.get("online", false)),
+						}
 			var party_id := str(data.get("party_id", ""))
 			if not party_id.is_empty():
 				var members: Array[int] = []
@@ -673,6 +686,10 @@ func get_guild_members() -> Array[Dictionary]:
 	return _guild_members.duplicate(true)
 
 
+func get_incoming_guild_invites() -> Array[Dictionary]:
+	return _guild_invites.duplicate(true)
+
+
 func create_guild(guild_name: String, emblem: String = "dawn_crest") -> Dictionary:
 	var name := guild_name.strip_edges()
 	if name.length() < 3 or name.length() > 36:
@@ -691,6 +708,81 @@ func create_guild(guild_name: String, emblem: String = "dawn_crest") -> Dictiona
 		_guild_name = str(data.get("name", name))
 		_char_to_guild[get_self_id()] = "guild_%d" % int(data.get("guild_id", 0))
 		social_feedback.emit("Guild %s created." % _guild_name, false)
+		_load_server_snapshot()
+	)
+	return {"ok": true, "pending": true}
+
+
+func invite_to_guild(target_name: String) -> Dictionary:
+	if get_guild_id().is_empty():
+		return _fail("Join a guild before inviting a player.")
+	if get_guild_role() not in ["leader", "officer"]:
+		return _fail("Only guild leaders and officers can invite players.")
+	if not _has_authenticated_social_backend():
+		return _fail("Sign in to invite a player to your guild.")
+	var gw := get_node_or_null("/root/AuthGateway")
+	gw.api_request(HTTPClient.METHOD_POST, "/api/competitive/guild/invite", {
+		"character_id": get_self_id(),
+		"target_name": target_name.strip_edges(),
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			social_feedback.emit(str(data.get("error", "Guild invitation failed.")), true)
+			return
+		social_feedback.emit("Guild invitation sent.", false)
+		_load_server_snapshot()
+	)
+	return {"ok": true, "pending": true}
+
+
+func respond_guild_invite(invite_id: int, accept: bool) -> Dictionary:
+	if invite_id <= 0 or not _has_authenticated_social_backend():
+		return _fail("Could not respond to this guild invitation.")
+	var gw := get_node_or_null("/root/AuthGateway")
+	gw.api_request(HTTPClient.METHOD_POST, "/api/competitive/guild/respond", {
+		"character_id": get_self_id(),
+		"invite_id": invite_id,
+		"accept": accept,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			social_feedback.emit(str(data.get("error", "Guild invitation response failed.")), true)
+			return
+		social_feedback.emit("Guild invitation accepted." if accept else "Guild invitation declined.", false)
+		_load_server_snapshot()
+	)
+	return {"ok": true, "pending": true}
+
+
+func leave_guild() -> Dictionary:
+	if get_guild_id().is_empty():
+		return _fail("You are not in a guild.")
+	if not _has_authenticated_social_backend():
+		return _fail("Sign in to leave your guild.")
+	var gw := get_node_or_null("/root/AuthGateway")
+	gw.api_request(HTTPClient.METHOD_POST, "/api/competitive/guild/leave", {"character_id": get_self_id()},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				social_feedback.emit(str(data.get("error", "Could not leave guild.")), true)
+				return
+			social_feedback.emit("Guild disbanded." if bool(data.get("guild_disbanded", false)) else "You left the guild.", false)
+			_load_server_snapshot()
+	)
+	return {"ok": true, "pending": true}
+
+
+func transfer_guild_leadership(target_character_id: int) -> Dictionary:
+	if get_guild_role() != "leader" or target_character_id <= 0:
+		return _fail("Only the guild leader can transfer leadership.")
+	if not _has_authenticated_social_backend():
+		return _fail("Sign in to transfer guild leadership.")
+	var gw := get_node_or_null("/root/AuthGateway")
+	gw.api_request(HTTPClient.METHOD_POST, "/api/competitive/guild/transfer", {
+		"character_id": get_self_id(),
+		"target_character_id": target_character_id,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			social_feedback.emit(str(data.get("error", "Could not transfer guild leadership.")), true)
+			return
+		social_feedback.emit("Guild leadership transferred.", false)
 		_load_server_snapshot()
 	)
 	return {"ok": true, "pending": true}

@@ -2,7 +2,7 @@
 
 Statuses: WORKING AND TESTED · IMPLEMENTED BUT NOT FULLY TESTED · PARTIALLY IMPLEMENTED · BLOCKED · NOT IMPLEMENTED
 
-Last updated: Stage 8 (guild creation, roster and chat). Only facts observed in this session are recorded.
+Last updated: Stage 9 (guild invitations and membership lifecycle). Only facts observed in this session are recorded.
 
 ## Baseline evidence (Stage 1)
 - `go vet ./...` clean; `go test -count=1 ./...`: all 15 packages with tests pass (after boutique test fix).
@@ -28,7 +28,7 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 | Combat / monsters | skill_controller.gd, dungeon_monster.gd, world_monster_spawner.gd | server-authoritative damage/XP/loot (damage computed in client) | security validate_combat unused | character_monster_kills | yes | Godot test (prior session) | PARTIALLY IMPLEMENTED |
 | Dungeons (instances) | dungeon_instance_manager.gd | server instance isolation in play; 0 rows ever created | dungeon/* | tables exist | yes | Go tests only | PARTIALLY IMPLEMENTED |
 | Raid / world boss | raid_instance_manager.gd, vorath_dragon_boss.gd | live multiplayer test | raid/* | tables exist | yes | Go tests only | IMPLEMENTED BUT NOT FULLY TESTED |
-| Party / guild / friends / chat | social_manager.gd, social/* | guild invitation/join/leave and live multi-client validation | yes | 1 guild row | yes | Godot parse, phase 1/2; Go tests; no authenticated live session | PARTIALLY IMPLEMENTED |
+| Party / guild / friends / chat | social_manager.gd, social/* | live multi-client validation, guild role/admin tools | yes | guild tables | yes | Godot parse, phase 1/2; Go tests; no authenticated live session | PARTIALLY IMPLEMENTED |
 | Marketplace / trade / crafting / gathering | marketplace/*, professions/* | direct player trade; validate live transaction persistence | yes | tables exist | yes | Godot parse/combat smoke; Go tests; no live backend session | PARTIALLY IMPLEMENTED |
 | Pets / mounts / cosmetics | pet_*, mount_*, boutique/* | client wiring for non-GM | yes | yes | yes | boutique Go test fixed & passing | PARTIALLY IMPLEMENTED |
 | PvP / competitive | competitive/*, competitive_panel.gd | not fully testable (needs 2+ clients) | yes | tables exist | yes | Go tests only | PARTIALLY IMPLEMENTED |
@@ -94,3 +94,8 @@ Consequences: equip/unequip, XP/level, quests, skill ranks, gold, pets/mounts, g
 - Guild chat now validates membership server-side, stores messages under the guild channel, and delivers only to characters in that guild. Added migration 0037 to allow the `guild` chat channel.
 - Validation: Godot editor scan, `go test ./...`, `go vet ./...`, and `git diff --check` pass.
 - Limits: guild invitations, joining/leaving, role management, and multi-account live chat verification are still missing. Party reward distribution is still client-side; only the single killer receives the server-authoritative monster claim today.
+
+### Stage 9 — Guild invitations and membership lifecycle
+- Added persistent, expiring guild invitations with leader/officer send permission, accept/decline, membership leave, and leadership transfer. Guild invitation inbox rows now appear in the Social panel; leaders can transfer leadership before leaving a populated guild. Leaving as the sole leader disbands the guild.
+- Added migration 0038 for guild invitations. Validation: Godot editor scan has no script errors, `go test ./...`, `go vet ./...`, and `git diff --check` pass.
+- Limits: invitation/membership transactions were not exercised against a live database or multiple accounts. Officer promotion/removal and guild search are not implemented. Server-authoritative party rewards remain outstanding.
