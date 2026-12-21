@@ -4,12 +4,15 @@ extends Control
 
 signal respawn_requested
 
+const RESPAWN_DELAY_SEC: float = 5.0
+
 var _title_label: Label
 var _reason_label: Label
 var _xp_label: Label
 var _save_point_label: Label
 var _respawn_btn: Button
 var _card: PanelContainer
+var _countdown: float = 0.0
 
 
 func _init() -> void:
@@ -92,14 +95,30 @@ func _build_ui() -> void:
 	vbox.add_child(hint)
 
 	_respawn_btn = Button.new()
-	_respawn_btn.text = "Respawn at Save Point"
-	_respawn_btn.custom_minimum_size = Vector2(240, 42)
+	_respawn_btn.text = "Respawn in 5s..."
+	_respawn_btn.disabled = true
+	_respawn_btn.custom_minimum_size = Vector2(240, 44)
 	_respawn_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	KenneyUIBridge.style_button(_respawn_btn, "confirm")
 	_respawn_btn.pressed.connect(func() -> void:
+		if _countdown > 0.0:
+			return
 		hide_modal()
 		respawn_requested.emit()
 	)
 	vbox.add_child(_respawn_btn)
+
+
+func _process(delta: float) -> void:
+	if not visible or _countdown <= 0.0 or _respawn_btn == null:
+		return
+	_countdown = maxf(_countdown - delta, 0.0)
+	if _countdown <= 0.0:
+		_respawn_btn.disabled = false
+		_respawn_btn.text = "Respawn at Save Point"
+	else:
+		_respawn_btn.disabled = true
+		_respawn_btn.text = "Respawn in %ds..." % int(ceil(_countdown))
 
 
 func show_death(char_name: String, defeat_reason: String, xp_lost: int, save_point_name: String) -> void:
@@ -109,6 +128,10 @@ func show_death(char_name: String, defeat_reason: String, xp_lost: int, save_poi
 	_reason_label.text = defeat_reason if not defeat_reason.is_empty() else "Defeated in combat."
 	_xp_label.text = "Experience Lost: -%d XP" % maxi(xp_lost, 0)
 	_save_point_label.text = "Save Point: %s" % save_point_name
+	_countdown = RESPAWN_DELAY_SEC
+	if _respawn_btn != null:
+		_respawn_btn.disabled = true
+		_respawn_btn.text = "Respawn in %ds..." % int(ceil(_countdown))
 	visible = true
 
 

@@ -185,8 +185,8 @@ static func _build_ranger_thief_cleric(cid: String) -> Array[Dictionary]:
 static func _p(sid: String, cid: String, sname: String, tier: String, pre: String, stat: String, bonus: int, desc: String) -> Dictionary:
 	return {
 		"skill_id": sid, "class_id": cid, "skill_name": sname, "job_tier": tier, "prereq_skill_id": pre,
-		"is_passive": true, "passive_stat": stat, "passive_bonus_per_rank": bonus, "kind": "buff",
-		"mana_cost": 0, "cooldown": 0.0, "description": desc, "max_rank": 5,
+		"is_passive": true, "passive_stat": stat, "passive_bonus_per_rank": bonus, "kind": "passive",
+		"targeting_type": "passive", "mana_cost": 0, "cooldown": 0.0, "description": desc, "max_rank": 5,
 	}
 
 

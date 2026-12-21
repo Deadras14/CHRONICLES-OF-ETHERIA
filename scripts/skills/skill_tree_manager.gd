@@ -219,6 +219,31 @@ func get_hotbar_page(page_idx: int) -> Array:
 	return _hotbar_pages[clampi(page_idx, 0, _hotbar_pages.size() - 1)]
 
 
+func equip_hotbar_skill(page_idx: int, slot_idx: int, skill_id: String) -> bool:
+	var target: SkillData = null
+	for s in SkillTreeCatalog.get_tree_for_class(_class_id):
+		if s.skill_id == skill_id:
+			target = s
+			break
+	if target == null:
+		return false
+	if target.is_passive or target.kind == "passive":
+		skill_tree_feedback.emit("%s is a passive skill and cannot be equipped to the hotbar." % target.skill_name, true)
+		return false
+	if get_rank(skill_id) <= 0:
+		skill_tree_feedback.emit("Unlock %s before equipping it." % target.skill_name, true)
+		return false
+	var p := clampi(page_idx, 0, _hotbar_pages.size() - 1)
+	var page: Array = _hotbar_pages[p]
+	var sidx := clampi(slot_idx, 0, 5)
+	while page.size() <= sidx:
+		page.append("")
+	page[sidx] = skill_id
+	_hotbar_pages[p] = page
+	skill_tree_updated.emit()
+	return true
+
+
 func get_rank_multiplier_pct(rank: int) -> int:
 	var r := maxi(rank, 1)
 	if r >= 10:

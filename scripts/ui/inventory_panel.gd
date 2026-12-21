@@ -303,7 +303,7 @@ func _build_ui() -> void:
 	det_vbox.add_child(det_hdr)
 
 	_detail_icon = TextureRect.new()
-	_detail_icon.custom_minimum_size = Vector2(48, 48)
+	_detail_icon.custom_minimum_size = Vector2(72, 72)
 	_detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	det_hdr.add_child(_detail_icon)
@@ -420,16 +420,40 @@ func refresh() -> void:
 	for sdef in EQUIP_SLOTS:
 		var sname := str(sdef["id"])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(132, 34)
-		btn.expand_icon = true
-		btn.add_theme_font_size_override("font_size", 10)
+		btn.custom_minimum_size = Vector2(142, 46)
+		btn.clip_text = true
+		var hbox := HBoxContainer.new()
+		hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hbox.offset_left = 6
+		hbox.offset_right = -6
+		hbox.offset_top = 4
+		hbox.offset_bottom = -4
+		hbox.add_theme_constant_override("separation", 6)
+		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(hbox)
+
+		var ico := TextureRect.new()
+		ico.custom_minimum_size = Vector2(36, 36)
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_child(ico)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.clip_text = true
+		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_child(lbl)
+
 		if sname == "wings" and not wing_asset.is_empty():
-			btn.text = "Devil Wings"
+			lbl.text = "Devil Wings"
 			btn.tooltip_text = "Wings: Devil Wings (equipped cosmetic)"
-			btn.icon = load("res://assets/ui/item_icons/cat_cosmetic.png") as Texture2D
+			ico.texture = load("res://assets/ui/item_icons/cat_cosmetic.png") as Texture2D
 			btn.focus_mode = Control.FOCUS_NONE
 			btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_panel_style(true, ItemCatalog.get_rarity_color("legendary")))
-			btn.add_theme_color_override("font_color", ItemCatalog.get_rarity_color("legendary"))
+			lbl.add_theme_color_override("font_color", ItemCatalog.get_rarity_color("legendary"))
 		elif equipped.has(sname):
 			var eq_val: Variant = equipped[sname]
 			var iid := str(eq_val.get("item_id", "")) if eq_val is Dictionary else str(eq_val)
@@ -439,19 +463,19 @@ func refresh() -> void:
 			var nm := str(adef.get("name", it.item_name if it != null else iid))
 			var rar := str(adef.get("rarity", it.rarity if it != null else "common")).to_lower()
 			var rcol := ItemCatalog.get_rarity_color(rar)
-			btn.text = "%s%s" % [nm.substr(0, 12), (" +%d" % enh) if enh > 0 else ""]
+			lbl.text = "%s%s" % [nm.substr(0, 13), (" +%d" % enh) if enh > 0 else ""]
 			btn.tooltip_text = "%s: %s%s (Click to Unequip)" % [sdef["label"], nm, (" +%d" % enh) if enh > 0 else ""]
 			if it != null and not it.icon_path.is_empty() and ResourceLoader.exists(it.icon_path):
-				btn.icon = load(it.icon_path) as Texture2D
+				ico.texture = load(it.icon_path) as Texture2D
 			btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_panel_style(true, rcol))
-			btn.add_theme_color_override("font_color", rcol)
+			lbl.add_theme_color_override("font_color", rcol)
 			var s_copy := sname
 			btn.pressed.connect(func() -> void: _inv.unequip_slot(s_copy))
 		else:
-			btn.text = "%s: Empty" % sdef["label"]
+			lbl.text = sdef["label"]
 			btn.tooltip_text = "%s — Empty Slot" % sdef["label"]
 			btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_panel_style(false, Color(0.30, 0.34, 0.44, 0.6)))
-			btn.add_theme_color_override("font_color", KenneyUIBridge.COL_TEXT_MUTED)
+			lbl.add_theme_color_override("font_color", KenneyUIBridge.COL_TEXT_MUTED)
 		_equip_grid.add_child(btn)
 
 	var stats := _inv.get_computed_stats()
@@ -480,9 +504,7 @@ func refresh() -> void:
 			continue
 
 		var slot_btn := Button.new()
-		slot_btn.custom_minimum_size = Vector2(56, 56)
-		slot_btn.expand_icon = true
-		slot_btn.add_theme_font_size_override("font_size", 10)
+		slot_btn.custom_minimum_size = Vector2(68, 68)
 		var slot_frame := KenneyUIBridge.make_inventory_slot_style(i == _selected_slot)
 		if item != null:
 			slot_frame.modulate_color = ItemCatalog.get_rarity_color(item.rarity)
@@ -491,9 +513,35 @@ func refresh() -> void:
 		if item != null:
 			var qty := int(entry.get("quantity", 1))
 			var enh := int(entry.get("enhancement_level", 0))
+			var slot_ico := TextureRect.new()
+			slot_ico.set_anchors_preset(Control.PRESET_FULL_RECT)
+			slot_ico.offset_left = 7
+			slot_ico.offset_right = -7
+			slot_ico.offset_top = 7
+			slot_ico.offset_bottom = -7
+			slot_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			slot_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			slot_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			if not item.icon_path.is_empty() and ResourceLoader.exists(item.icon_path):
-				slot_btn.icon = load(item.icon_path) as Texture2D
-			slot_btn.text = ("+%d" % enh) if enh > 0 else ("x%d" % qty if qty > 1 else "")
+				slot_ico.texture = load(item.icon_path) as Texture2D
+			slot_btn.add_child(slot_ico)
+
+			var badge_txt := ("+%d" % enh) if enh > 0 else ("x%d" % qty if qty > 1 else "")
+			if not badge_txt.is_empty():
+				var badge_lbl := Label.new()
+				badge_lbl.text = badge_txt
+				badge_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+				badge_lbl.offset_left = -42
+				badge_lbl.offset_right = -4
+				badge_lbl.offset_top = -18
+				badge_lbl.offset_bottom = -2
+				badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				badge_lbl.add_theme_font_size_override("font_size", 11)
+				badge_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45) if enh > 0 else Color.WHITE)
+				badge_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+				badge_lbl.add_theme_constant_override("outline_size", 3)
+				badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				slot_btn.add_child(badge_lbl)
 			slot_btn.tooltip_text = "%s%s\n%s" % [item.item_name, (" +%d" % enh) if enh > 0 else "", item.rarity.capitalize()]
 		var idx_copy := i
 		slot_btn.pressed.connect(func() -> void:

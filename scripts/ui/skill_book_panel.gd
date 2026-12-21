@@ -105,7 +105,7 @@ func _build_ui() -> void:
 	det.add_child(dvbox)
 
 	_det_icon = TextureRect.new()
-	_det_icon.custom_minimum_size = Vector2(64, 64)
+	_det_icon.custom_minimum_size = Vector2(76, 76)
 	_det_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_det_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_det_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -151,13 +151,18 @@ func refresh() -> void:
 		return
 	for c in _list_vbox.get_children():
 		c.queue_free()
-	var skills := _skill_ctrl.get_skills()
+	var skills: Array[SkillData] = []
+	if _skill_ctrl._stm != null:
+		skills = SkillTreeCatalog.get_tree_for_class(_skill_ctrl._class_id)
+	else:
+		skills = _skill_ctrl.get_skills()
+	var active_idx := 0
 	for i in range(skills.size()):
 		var sk: SkillData = skills[i]
 		var card := PanelContainer.new()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.07, 0.09, 0.16, 0.90)
-		sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
+		sb.bg_color = Color(0.06, 0.08, 0.14, 0.90) if sk.is_passive else Color(0.07, 0.09, 0.16, 0.90)
+		sb.border_color = Color(0.45, 0.72, 0.95, 0.7) if sk.is_passive else EtheriaAuthTheme.COL_GOLD_DIM
 		sb.set_border_width_all(1)
 		sb.set_corner_radius_all(6)
 		sb.set_content_margin_all(8)
@@ -169,7 +174,7 @@ func refresh() -> void:
 		card.add_child(row)
 
 		var ico := TextureRect.new()
-		ico.custom_minimum_size = Vector2(44, 44)
+		ico.custom_minimum_size = Vector2(56, 56)
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if not sk.icon_path.is_empty() and ResourceLoader.exists(sk.icon_path):
@@ -181,15 +186,24 @@ func refresh() -> void:
 		row.add_child(info)
 
 		var nl := Label.new()
-		nl.text = "[%d] %s  (Rank %d)" % [i + 1, sk.skill_name, maxi(1, floori(float(_player_level) / 5.0) + 1)]
+		if sk.is_passive:
+			nl.text = "[PASSIVE] %s  (Always Active)" % sk.skill_name
+			nl.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
+		else:
+			active_idx += 1
+			nl.text = "[%d] %s  (Rank %d)" % [active_idx, sk.skill_name, maxi(1, floori(float(_player_level) / 5.0) + 1)]
+			nl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 		nl.add_theme_font_size_override("font_size", 14)
-		nl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT)
 		info.add_child(nl)
 
 		var ml := Label.new()
-		ml.text = "Mana: %d  •  Cooldown: %.1fs  •  %s" % [sk.mana_cost, sk.cooldown, sk.targeting_type.replace("_", " ").capitalize()]
+		if sk.is_passive:
+			ml.text = "Passive Bonus: +%d %s/Rank  •  Cannot be equipped to hotbar" % [sk.passive_bonus_per_rank, sk.passive_stat.replace("_", " ").capitalize()]
+			ml.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_MUTED)
+		else:
+			ml.text = "Active  •  Mana: %d  •  Cooldown: %.1fs  •  %s" % [sk.mana_cost, sk.cooldown, sk.targeting_type.replace("_", " ").capitalize()]
+			ml.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
 		ml.add_theme_font_size_override("font_size", 12)
-		ml.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
 		info.add_child(ml)
 
 		var sel_btn := Button.new()
