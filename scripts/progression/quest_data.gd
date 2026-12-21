@@ -18,6 +18,7 @@ extends Resource
 @export var prerequisites: Array[String] = []
 @export var objectives: Array[Dictionary] = [] # {id, type, target, quantity, label}
 @export var xp_reward: int = 0
+@export var job_xp_reward: int = 0
 @export var gold_reward: int = 0
 @export var repeatable: bool = false
 @export var daily: bool = false
@@ -46,6 +47,7 @@ static func from_dict(d: Dictionary) -> QuestData:
 	for obj in d.get("objectives", []):
 		q.objectives.append(obj)
 	q.xp_reward = int(d.get("xp_reward", 0))
+	q.job_xp_reward = int(d.get("job_xp_reward", int(round(float(q.xp_reward) * 0.7))))
 	q.gold_reward = int(d.get("gold_reward", 0))
 	q.repeatable = bool(d.get("repeatable", false))
 	q.daily = bool(d.get("daily", false))

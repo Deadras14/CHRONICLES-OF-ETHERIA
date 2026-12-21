@@ -248,6 +248,18 @@ func claim_quest(quest_id: String) -> bool:
 			ch["level"] = _level
 			ch["experience"] = _xp
 			ch["gold"] = _gold
+			var jlv := maxi(int(ch.get("job_level", 1)), 1)
+			var jxp := maxi(int(ch.get("job_exp", 0)), 0) + q.job_xp_reward
+			while jlv < 50:
+				var jreq := 80 + jlv * jlv * 25
+				if jxp < jreq:
+					break
+				jxp -= jreq
+				jlv += 1
+			if jlv >= 50:
+				jxp = 0
+			ch["job_level"] = jlv
+			ch["job_exp"] = jxp
 			if gained > 0:
 				ch["unspent_stat_points"] = int(ch.get("unspent_stat_points", 0)) + gained * 5
 	else:
@@ -267,7 +279,7 @@ func claim_quest(quest_id: String) -> bool:
 
 	_emit_progression()
 	quests_updated.emit()
-	quest_feedback.emit("Completed '%s' (+%d XP, +%d Gold)" % [q.title, q.xp_reward, q.gold_reward])
+	quest_feedback.emit("Completed '%s' (+%d Base XP, +%d Job XP, +%d Gold)" % [q.title, q.xp_reward, q.job_xp_reward, q.gold_reward])
 	if gained > 0:
 		leveled_up.emit(_level, is_max_level())
 	return true

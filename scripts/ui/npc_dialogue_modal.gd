@@ -196,7 +196,7 @@ func _add_quest_row(q: QuestData, state_kind: String) -> void:
 
 	var title_lbl := Label.new()
 	var tag := "[READY]" if state_kind == "completed" else ("[IN PROGRESS]" if state_kind == "active" else "[QUEST]")
-	title_lbl.text = "%s %s  (+%d XP, +%d Gold)" % [tag, q.title, q.xp_reward, q.gold_reward]
+	title_lbl.text = "%s %s  (+%d Base XP, +%d Job XP, +%d Gold)" % [tag, q.title, q.xp_reward, q.job_xp_reward, q.gold_reward]
 	title_lbl.add_theme_font_size_override("font_size", 13)
 	title_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD_BRIGHT if state_kind != "active" else EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
 	info.add_child(title_lbl)

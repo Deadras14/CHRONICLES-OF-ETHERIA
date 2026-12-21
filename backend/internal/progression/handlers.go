@@ -349,12 +349,12 @@ func (s *Service) claimQuest(w http.ResponseWriter, r *http.Request, accountID, 
 	}
 	defer tx.Rollback()
 
-	var charLevel int
-	var charXP, charGold int64
+	var charLevel, charJobLevel int
+	var charXP, charJobXP, charGold int64
 	err = tx.QueryRowContext(r.Context(),
-		`SELECT level, experience, gold FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE`,
+		`SELECT level, experience, COALESCE(job_level, 1), COALESCE(job_exp, 0), gold FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE`,
 		charID, accountID,
-	).Scan(&charLevel, &charXP, &charGold)
+	).Scan(&charLevel, &charXP, &charJobLevel, &charJobXP, &charGold)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "character not found")
 		return
@@ -375,12 +375,17 @@ func (s *Service) claimQuest(w http.ResponseWriter, r *http.Request, accountID, 
 	}
 
 	newLevel, newXP, levelsGained := ApplyXP(charLevel, charXP, def.XPReward)
+	jobXPAward := def.JobXPReward
+	if jobXPAward <= 0 {
+		jobXPAward = (def.XPReward * 7) / 10
+	}
+	newJobLevel, newJobXP, jobLevelsGained := applyQuestJobXP(charJobLevel, charJobXP, jobXPAward)
 	newGold := charGold + def.GoldReward
 	statPtsGained := levelsGained * 5
 
 	_, err = tx.ExecContext(r.Context(),
-		`UPDATE characters SET level = $1, experience = $2, gold = $3, unspent_stat_points = unspent_stat_points + $4 WHERE id = $5`,
-		newLevel, newXP, newGold, statPtsGained, charID,
+		`UPDATE characters SET level = $1, experience = $2, job_level = $3, job_exp = $4, gold = $5, unspent_stat_points = unspent_stat_points + $6 WHERE id = $7`,
+		newLevel, newXP, newJobLevel, newJobXP, newGold, statPtsGained, charID,
 	)
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "database error")
@@ -418,17 +423,47 @@ func (s *Service) claimQuest(w http.ResponseWriter, r *http.Request, accountID, 
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"quest_id":      questID,
-		"status":        "claimed",
-		"level":         newLevel,
-		"experience":    newXP,
-		"xp_to_next":    XPToNextLevel(newLevel),
-		"gold":          newGold,
-		"levels_gained": levelsGained,
-		"is_max_level":  newLevel >= MaxLevel,
-		"xp_awarded":    def.XPReward,
-		"gold_awarded":  def.GoldReward,
+		"quest_id":          questID,
+		"status":            "claimed",
+		"level":             newLevel,
+		"experience":        newXP,
+		"xp_to_next":        XPToNextLevel(newLevel),
+		"job_level":         newJobLevel,
+		"job_exp":           newJobXP,
+		"job_levels_gained": jobLevelsGained,
+		"gold":              newGold,
+		"levels_gained":     levelsGained,
+		"is_max_level":      newLevel >= MaxLevel,
+		"xp_awarded":        def.XPReward,
+		"job_xp_awarded":    jobXPAward,
+		"gold_awarded":      def.GoldReward,
 	})
+}
+
+
+func applyQuestJobXP(jobLv int, jobXP, gain int64) (int, int64, int) {
+	const maxJobLv = 50
+	if jobLv < 1 {
+		jobLv = 1
+	}
+	if jobLv >= maxJobLv || gain <= 0 {
+		return jobLv, 0, 0
+	}
+	jobXP += gain
+	gained := 0
+	for jobLv < maxJobLv {
+		req := int64(80 + jobLv*jobLv*25)
+		if jobXP < req {
+			break
+		}
+		jobXP -= req
+		jobLv++
+		gained++
+	}
+	if jobLv >= maxJobLv {
+		jobXP = 0
+	}
+	return jobLv, jobXP, gained
 }
 
 func writeJSON(w http.ResponseWriter, code int, payload any) {

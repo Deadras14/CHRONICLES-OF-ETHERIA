@@ -17,6 +17,7 @@ type QuestDef struct {
 	Prereqs       []string            `json:"prerequisites"`
 	Objectives    []QuestObjectiveDef `json:"objectives"`
 	XPReward      int64               `json:"xp_reward"`
+	JobXPReward   int64               `json:"job_xp_reward"`
 	GoldReward    int64               `json:"gold_reward"`
 	Repeatable    bool                `json:"repeatable"`
 	Daily         bool                `json:"daily"`
