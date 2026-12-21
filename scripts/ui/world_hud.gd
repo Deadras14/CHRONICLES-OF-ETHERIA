@@ -830,13 +830,25 @@ func _build_ui() -> void:
 	tl_vbox.add_theme_constant_override("separation", 4)
 	tl_hbox.add_child(tl_vbox)
 
+	var char_hdr := HBoxContainer.new()
+	tl_vbox.add_child(char_hdr)
+
 	_name_label = Label.new()
 	_name_label.text = "Adventurer"
+	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if f_title != null:
 		_name_label.add_theme_font_override("font", f_title)
 	_name_label.add_theme_font_size_override("font_size", 15)
 	_name_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
-	tl_vbox.add_child(_name_label)
+	char_hdr.add_child(_name_label)
+
+	var char_min_btn := Button.new()
+	char_min_btn.name = "CharMinBtn"
+	char_min_btn.text = "−"
+	char_min_btn.tooltip_text = "Minimize / Restore Character Status"
+	char_min_btn.custom_minimum_size = Vector2(24, 22)
+	KenneyUIBridge.style_button(char_min_btn, "default")
+	char_hdr.add_child(char_min_btn)
 
 	_meta_label = Label.new()
 	_meta_label.text = "Lv. 1  •  Warrior"
@@ -898,6 +910,16 @@ func _build_ui() -> void:
 	_gold_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
 	tl_vbox.add_child(_gold_label)
 
+	char_min_btn.pressed.connect(func() -> void:
+		var minimized := char_min_btn.text == "−"
+		char_min_btn.text = "+" if minimized else "−"
+		for c in tl_vbox.get_children():
+			if c != char_hdr and c is Control:
+				(c as Control).visible = not minimized
+		_class_icon.visible = not minimized
+		tl_panel.offset_bottom = 58 if minimized else 204
+	)
+
 	# Top-right: Location + Minimap + Menu & Quick Access (guaranteed inside viewport)
 	var tr_vbox := VBoxContainer.new()
 	tr_vbox.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -917,14 +939,26 @@ func _build_ui() -> void:
 	loc_box.add_theme_constant_override("separation", 4)
 	loc_panel.add_child(loc_box)
 
+	var loc_hdr := HBoxContainer.new()
+	loc_box.add_child(loc_hdr)
+
 	_location_label = Label.new()
 	_location_label.text = "Etheria — Town of Asteria"
+	_location_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_location_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if f_title != null:
 		_location_label.add_theme_font_override("font", f_title)
 	_location_label.add_theme_font_size_override("font_size", 12)
 	_location_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
-	loc_box.add_child(_location_label)
+	loc_hdr.add_child(_location_label)
+
+	var mm_min_btn := Button.new()
+	mm_min_btn.name = "MinimapMinBtn"
+	mm_min_btn.text = "−"
+	mm_min_btn.tooltip_text = "Minimize / Restore Minimap"
+	mm_min_btn.custom_minimum_size = Vector2(24, 22)
+	KenneyUIBridge.style_button(mm_min_btn, "default")
+	loc_hdr.add_child(mm_min_btn)
 
 	_status_label = Label.new()
 	_status_label.text = "Local Exploration"
@@ -1048,6 +1082,27 @@ func _build_ui() -> void:
 	mm_map_btn.pressed.connect(toggle_world_map)
 	mm_row.add_child(mm_map_btn)
 
+	mm_min_btn.pressed.connect(func() -> void:
+		var minimized := mm_min_btn.text == "−"
+		mm_min_btn.text = "+" if minimized else "−"
+		_status_label.visible = not minimized
+		map_bg.visible = not minimized
+		mm_row.visible = not minimized
+	)
+
+	var nav_hdr_row := HBoxContainer.new()
+	nav_hdr_row.alignment = BoxContainer.ALIGNMENT_END
+	nav_hdr_row.add_theme_constant_override("separation", 4)
+	tr_vbox.add_child(nav_hdr_row)
+
+	var nav_min_btn := Button.new()
+	nav_min_btn.name = "NavMinBtn"
+	nav_min_btn.text = "−"
+	nav_min_btn.tooltip_text = "Minimize / Restore Navigation Bar"
+	nav_min_btn.custom_minimum_size = Vector2(26, 34)
+	KenneyUIBridge.style_button(nav_min_btn, "default")
+	nav_hdr_row.add_child(nav_min_btn)
+
 	var _nav_toggle := Button.new()
 	_nav_toggle_btn = _nav_toggle
 	_nav_toggle_btn.name = "MainMenuHubBtn"
@@ -1057,7 +1112,7 @@ func _build_ui() -> void:
 	_nav_toggle_btn.custom_minimum_size = Vector2(140, 34)
 	_nav_toggle_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_nav_toggle_btn.pressed.connect(func() -> void: open_main_menu_hub("character"))
-	tr_vbox.add_child(_nav_toggle_btn)
+	nav_hdr_row.add_child(_nav_toggle_btn)
 
 	# Always-visible compact core MMORPG quick-access grid (guaranteed zero overflow)
 	var quick_bar := GridContainer.new()
@@ -1090,6 +1145,12 @@ func _build_ui() -> void:
 				open_exclusive_panel(pid_ref)
 		)
 		quick_bar.add_child(qb)
+
+	nav_min_btn.pressed.connect(func() -> void:
+		var minimized := nav_min_btn.text == "−"
+		nav_min_btn.text = "+" if minimized else "−"
+		quick_bar.visible = not minimized
+	)
 
 	_nav_drawer = PanelContainer.new()
 	_nav_drawer.visible = false
@@ -1170,13 +1231,36 @@ func _build_ui() -> void:
 	qtv.add_theme_constant_override("separation", 3)
 	_quest_tracker_panel.add_child(qtv)
 
+	var qt_hdr := HBoxContainer.new()
+	qtv.add_child(qt_hdr)
+
 	var qth := Label.new()
 	qth.text = "QUEST TRACKER"
+	qth.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if f_title != null:
 		qth.add_theme_font_override("font", f_title)
 	qth.add_theme_font_size_override("font_size", 11)
 	qth.add_theme_color_override("font_color", EtheriaAuthTheme.COL_GOLD)
-	qtv.add_child(qth)
+	qt_hdr.add_child(qth)
+
+	var qt_min_btn := Button.new()
+	qt_min_btn.name = "QuestTrackerMinBtn"
+	qt_min_btn.text = "−"
+	qt_min_btn.tooltip_text = "Minimize / Restore Quest Tracker"
+	qt_min_btn.custom_minimum_size = Vector2(22, 20)
+	KenneyUIBridge.style_button(qt_min_btn, "default")
+	qt_hdr.add_child(qt_min_btn)
+	qt_min_btn.pressed.connect(func() -> void:
+		var minimized := qt_min_btn.text == "−"
+		qt_min_btn.text = "+" if minimized else "−"
+		_quest_tracker_lbl.visible = not minimized
+		if minimized:
+			_nav_status_lbl.visible = false
+			_nav_btn.visible = false
+			_nav_cancel_btn.visible = false
+		else:
+			_refresh_nav_hud()
+	)
 
 	_quest_tracker_lbl = Label.new()
 	_quest_tracker_lbl.text = "No active quest • Press J for Journal"
@@ -1719,6 +1803,7 @@ func sync_character_profile(world_model: Node3D = null) -> void:
 		"skill_points": unspent_skill,
 		"gender": str(ch.get("gender", "male")),
 		"model_style": str(ch.get("model_style", "")),
+		"equipped_wings": str(ch.get("equipped_wings", "")),
 		"free_stat_resets_remaining": int(ch.get("free_stat_resets_remaining", 3)),
 		"stat_reset_scroll_count": int(ch.get("stat_reset_scroll_count", 0)),
 		"allocated_stats": {

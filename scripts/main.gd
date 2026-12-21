@@ -41,6 +41,7 @@ var _autosave_timer: float = 0.0
 var _last_saved_pos: Vector3 = Vector3.INF
 var _last_saved_map: String = ""
 var _travel_in_flight: bool = false
+var _active_pet: PetCompanion
 
 func _ready() -> void:
 	_network = get_node_or_null("/root/NetworkManager")
@@ -358,6 +359,21 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			_inventory_manager.apply_gm_legendary_loadout(auth_role)
 			if _world_hud.get_mount_manager() != null:
 				_world_hud.get_mount_manager().grant_mount("mount_ethereal_dragon", "gm_provision", true)
+			var pres := _player.get_node_or_null("Visual") as PlayerPresentation if _player != null else null
+			if pres != null:
+				pres.equip_cosmetic_wings("res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb")
+				var ch_gw := _selected_character()
+				ch_gw["equipped_wings"] = "res://assets/cosmetics/devil_wings/Godot4/SM_DevilWings01_LP_C2.glb"
+			_spawn_active_pet({"species_id": "pet_gm_sovereign_dragon", "nickname": "Sovereign Aether Wyrm", "rarity": "gm_legendary", "level": 1})
+		else:
+			var wings_ref := str(char_data.get("equipped_wings", ""))
+			if not wings_ref.is_empty() and _player != null:
+				var pres := _player.get_node_or_null("Visual") as PlayerPresentation
+				if pres != null:
+					pres.equip_cosmetic_wings(wings_ref)
+			var pet_id := str(char_data.get("active_pet_species_id", ""))
+			if not pet_id.is_empty():
+				_spawn_active_pet({"species_id": pet_id, "level": int(char_data.get("active_pet_level", 1))})
 		if world_node != null and not _inventory_manager.legendary_acquired.is_connected(_on_world_legendary_drop):
 			_inventory_manager.legendary_acquired.connect(_on_world_legendary_drop)
 	if _profession_manager != null:
@@ -928,6 +944,25 @@ func _on_world_boss_hp_changed(bname: String, cur_hp: int, max_hp: int, phase: i
 func _on_world_boss_telegraph(wt: String, dur: float) -> void:
 	if _world_hud != null and _world_hud.get_event_hud() != null:
 		_world_hud.get_event_hud().show_boss_warning(wt, dur)
+
+
+func _spawn_active_pet(pet_data: Dictionary) -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	if _active_pet != null and is_instance_valid(_active_pet):
+		_active_pet.queue_free()
+	var world_node := get_node_or_null("World") as Node3D
+	if world_node == null:
+		return
+	_active_pet = PetCompanion.new()
+	_active_pet.name = "ActivePetCompanion"
+	world_node.add_child(_active_pet)
+	_active_pet.global_position = _player.global_position + Vector3(-1.35, 0.0, -1.1)
+	_active_pet.setup(pet_data, _player)
+
+
+func get_active_pet() -> PetCompanion:
+	return _active_pet
 
 
 func _on_player_leveled_up_stats(_new_level: int, _is_max: bool) -> void:

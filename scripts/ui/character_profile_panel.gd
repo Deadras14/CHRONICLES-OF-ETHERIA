@@ -325,6 +325,22 @@ func _rebuild_preview_character() -> void:
 			_preview_pivot.add_child(_preview_model)
 			CharacterModelRegistry.apply_modular_head_if_needed(_preview_model, resolved)
 			_apply_3d_appearance()
+			var wings_path := str(_char_data.get("equipped_wings", ""))
+			if not wings_path.is_empty() and ResourceLoader.exists(wings_path):
+				var wsc := load(wings_path) as PackedScene
+				var skel := _preview_model.find_child("Skeleton3D", true, false) as Skeleton3D
+				if wsc != null and skel != null:
+					var chest_idx := skel.find_bone("chest")
+					if chest_idx >= 0:
+						var ba := BoneAttachment3D.new()
+						ba.name = "PreviewDevilWings"
+						ba.bone_name = skel.get_bone_name(chest_idx)
+						skel.add_child(ba)
+						var winst := wsc.instantiate() as Node3D
+						if winst != null:
+							winst.scale = Vector3.ONE * 1.9
+							winst.position = Vector3(0.0, 0.15, -0.25)
+							ba.add_child(winst)
 
 
 func _effective_allocated() -> Dictionary:

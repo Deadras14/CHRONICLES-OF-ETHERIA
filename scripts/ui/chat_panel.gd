@@ -40,8 +40,7 @@ func bind_manager(sm: SocialManager) -> void:
 
 
 func _ready() -> void:
-	if ResourceLoader.exists(CLASSIC_THEME_PATH):
-		theme = load(CLASSIC_THEME_PATH) as Theme
+	KenneyUIBridge.apply_theme(self)
 	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_apply_size_offsets()
 	_apply_panel_style()
@@ -49,23 +48,7 @@ func _ready() -> void:
 
 
 func _apply_panel_style() -> void:
-	if ResourceLoader.exists(PANEL_TEX_PATH):
-		var tex := load(PANEL_TEX_PATH) as Texture2D
-		if tex != null:
-			var sb := StyleBoxTexture.new()
-			sb.texture = tex
-			sb.texture_margin_left = 18
-			sb.texture_margin_top = 18
-			sb.texture_margin_right = 18
-			sb.texture_margin_bottom = 18
-			sb.content_margin_left = 12
-			sb.content_margin_top = 10
-			sb.content_margin_right = 12
-			sb.content_margin_bottom = 10
-			sb.modulate_color = Color(1.0, 1.0, 1.0, 0.94)
-			add_theme_stylebox_override("panel", sb)
-			return
-	add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD))
 
 
 func _build_ui() -> void:

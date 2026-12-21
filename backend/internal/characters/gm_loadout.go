@@ -143,6 +143,14 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 			charID, it.Slot, it.ItemID, string(metaB),
 		)
 	}
+	// Idempotently equip Devil Wings for verified GAME_MASTER / DEVELOPER when owned
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO equipped_cosmetics (character_id, slot, product_id)
+		 SELECT $1, 'wings', 'cosmetic_devil_wings'
+		 WHERE EXISTS (SELECT 1 FROM cosmetic_ownership WHERE account_id = $2 AND product_id = 'cosmetic_devil_wings')
+		 ON CONFLICT (character_id, slot) DO NOTHING`,
+		charID, accountID,
+	)
 
 	// Idempotently provision Legendary pets (never duplicate existing pet species on this character)
 	type gmPet struct {
