@@ -661,6 +661,34 @@ func send_chat(channel: String, raw_content: String, target_name: String = "", s
 	return {"ok": true, "message": msg}
 
 
+func announce_world_boss_kill(killer_name: String, boss_name: String, boss_level: int = 1, zone_name: String = "") -> Dictionary:
+	var kname := killer_name.strip_edges()
+	if kname.is_empty():
+		kname = "An Adventurer"
+	var bname := boss_name.strip_edges()
+	if bname.is_empty():
+		bname = "World Boss"
+	var loc_suffix := (" in %s" % zone_name.strip_edges()) if not zone_name.strip_edges().is_empty() else ""
+	var text := "[BOSS SLAIN] %s defeated Lv.%d %s%s!" % [kname, maxi(boss_level, 1), bname, loc_suffix]
+	var msg_id := "bosskill_%d_%d" % [Time.get_ticks_msec(), _seq]
+	_seq += 1
+	var msg := {
+		"msg_id": msg_id,
+		"channel": "global",
+		"sender_id": 0,
+		"sender_name": "WORLD",
+		"target_id": 0,
+		"party_id": "",
+		"content": text,
+		"timestamp": Time.get_time_string_from_system().substr(0, 5),
+	}
+	deliver_chat_message(msg)
+	var nm := get_node_or_null("/root/NetworkManager")
+	if nm != null and nm.has_method("broadcast_chat_message"):
+		nm.broadcast_chat_message("global", 0, "WORLD", 0, "", text, msg_id)
+	return {"ok": true, "message": msg}
+
+
 func set_guild_id(guild_id: String, actor_id: int = -1) -> void:
 	var aid := get_self_id() if actor_id < 0 else actor_id
 	if guild_id.strip_edges().is_empty():

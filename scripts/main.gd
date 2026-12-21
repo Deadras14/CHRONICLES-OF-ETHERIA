@@ -900,6 +900,8 @@ func _on_dungeon_monster_defeated(monster: DungeonMonster) -> void:
 		return
 	_dungeon_mgr.record_monster_defeated(_active_instance_id, monster, _inventory_manager, _quest_manager)
 	_award_monster_progression(monster)
+	_announce_boss_kill_if_needed(monster, "Forgotten Catacombs")
+	_spawn_monster_loot_drops(monster, _active_dungeon if _active_dungeon != null else get_node_or_null("World") as Node3D)
 	if _world_hud != null and _world_hud.get_dungeon_hud() != null:
 		_world_hud.get_dungeon_hud().update_instance_state(_dungeon_mgr.get_instance(_active_instance_id))
 
@@ -909,6 +911,47 @@ func _on_world_monster_defeated(monster: DungeonMonster, _slot_id: String) -> vo
 		return
 	_quest_manager.record_objective_event("kill_monster", monster.target_name, 1)
 	_award_monster_progression(monster)
+	var loc_name := _current_map_id.replace("_", " ").capitalize()
+	_announce_boss_kill_if_needed(monster, loc_name)
+	_spawn_monster_loot_drops(monster, get_node_or_null("World") as Node3D)
+
+
+func _announce_boss_kill_if_needed(monster: DungeonMonster, zone_name: String) -> void:
+	if monster == null or _social_manager == null:
+		return
+	if not (monster.is_boss or monster.classification in ["boss", "mini_boss"]):
+		return
+	var killer_name := "Adventurer"
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw != null and gw.get("selected_character") is Dictionary:
+		var ch: Dictionary = gw.get("selected_character")
+		killer_name = str(ch.get("name", killer_name))
+	_social_manager.announce_world_boss_kill(killer_name, monster.target_name, monster.monster_level, zone_name)
+
+
+func _spawn_monster_loot_drops(monster: DungeonMonster, world_parent: Node3D) -> void:
+	if monster == null or world_parent == null or not is_instance_valid(world_parent):
+		return
+	var drops := WorldLootDrop.spawn_drops_for_monster(world_parent, monster, _player, _inventory_manager, _quest_manager)
+	for drop in drops:
+		drop.collected.connect(_on_world_loot_collected)
+
+
+func _on_world_loot_collected(drop_info: Dictionary, collector_name: String) -> void:
+	if _world_hud == null:
+		return
+	var who := "Pet (%s) collected" % collector_name if collector_name != "You" else "Collected"
+	var kind := str(drop_info.get("kind", "zeny"))
+	var msg := ""
+	if kind == "zeny":
+		msg = "%s +%d Zeny!" % [who, int(drop_info.get("zeny", 0))]
+	else:
+		var iname := str(drop_info.get("item_name", "Item"))
+		var qty := int(drop_info.get("quantity", 1))
+		var r := str(drop_info.get("rarity", "common")).capitalize()
+		msg = "%s [%s] %s x%d!" % [who, r, iname, qty]
+	if _world_hud.has_method("push_system_message"):
+		_world_hud.call("push_system_message", msg)
 
 
 func _award_monster_progression(monster: DungeonMonster) -> void:

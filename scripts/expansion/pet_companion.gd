@@ -96,12 +96,41 @@ func _play_pet_anim(key: String, loop: bool = true) -> void:
 	_current_anim_key = key
 
 
+func _find_nearby_loot_drop() -> Node3D:
+	if not is_inside_tree() or _owner_node == null or not is_instance_valid(_owner_node):
+		return null
+	var best: Node3D
+	var best_d2 := 11.0 * 11.0
+	for node in get_tree().get_nodes_in_group("world_loot_drops"):
+		if not (node is Node3D) or not node.has_method("collect"):
+			continue
+		var drop := node as Node3D
+		if (drop.has_method("is_collected") and bool(drop.call("is_collected"))) or not bool(drop.call("is_ready_for_pickup")):
+			continue
+		var d2 := _owner_node.global_position.distance_squared_to(drop.global_position)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = drop
+	return best
+
+
 func _process(delta: float) -> void:
 	_hover_t += delta
 	_skill_cd = maxf(_skill_cd - delta, 0.0)
 	_attack_anim_timer = maxf(_attack_anim_timer - delta, 0.0)
 	var is_moving := false
-	if _owner_node != null and is_instance_valid(_owner_node):
+	var loot_target := _find_nearby_loot_drop()
+	if loot_target != null:
+		var flat_loot := Vector3(loot_target.global_position.x - global_position.x, 0.0, loot_target.global_position.z - global_position.z)
+		var ldist := flat_loot.length()
+		if ldist <= 1.55:
+			loot_target.call("collect", nickname)
+		else:
+			is_moving = true
+			var move_speed := 8.8 if _move_mode == "fly" else 7.8
+			global_position += flat_loot.normalized() * minf(ldist, delta * move_speed)
+			rotation.y = lerp_angle(rotation.y, atan2(flat_loot.x, flat_loot.z), clampf(delta * 10.0, 0.0, 1.0))
+	elif _owner_node != null and is_instance_valid(_owner_node):
 		var desired := _owner_node.global_position + Vector3(-1.35, 0.0, -1.1)
 		var flat := Vector3(desired.x - global_position.x, 0.0, desired.z - global_position.z)
 		var dist := flat.length()
