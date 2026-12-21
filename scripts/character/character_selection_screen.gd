@@ -31,7 +31,6 @@ var _dates_label: Label
 var _status_banner: Dictionary = {}
 var _enter_button: Button
 var _try_class_button: Button
-var _create_button: Button
 var _left_create_btn: Button
 var _delete_button: Button
 var _delete_modal: Control
@@ -374,14 +373,6 @@ func _build_ui() -> void:
 	_delete_button.custom_minimum_size = Vector2(185, 48)
 	_delete_button.pressed.connect(_on_delete_pressed)
 	bot_row.add_child(_delete_button)
-
-	_create_button = Button.new()
-	_create_button.text = "+ NEW CHARACTER"
-	EtheriaAuthTheme.style_secondary_button(_create_button)
-	_create_button.custom_minimum_size = Vector2(195, 48)
-	_create_button.visible = false
-	_create_button.pressed.connect(_on_create_pressed)
-	bot_row.add_child(_create_button)
 
 	var bot_spacer := Control.new()
 	bot_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -809,8 +800,6 @@ func _select_character(idx: int, silent: bool = false) -> void:
 		_delete_button.visible = false
 		_delete_button.disabled = true
 		var can_create_empty := _selected_slot >= 1 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
-		_create_button.visible = can_create_empty
-		_create_button.disabled = not can_create_empty
 		if _left_create_btn != null:
 			_left_create_btn.visible = can_create_empty
 			_left_create_btn.disabled = not can_create_empty
@@ -877,8 +866,6 @@ func _select_character(idx: int, silent: bool = false) -> void:
 	_delete_button.visible = true
 	_delete_button.disabled = false
 	# Occupied slot selected -> + NEW CHARACTER must be hidden completely!
-	_create_button.visible = false
-	_create_button.disabled = true
 	if _left_create_btn != null:
 		_left_create_btn.visible = false
 		_left_create_btn.disabled = true
@@ -887,9 +874,11 @@ func _select_character(idx: int, silent: bool = false) -> void:
 func _populate_skill_showcase(class_id: String) -> void:
 	if _skill_vbox == null or _showcase_ctrl == null:
 		return
-	for child in _skill_vbox.get_children():
-		child.queue_free()
+	var old_children := _skill_vbox.get_children()
 	_skill_btn_map.clear()
+	for child in old_children:
+		if is_instance_valid(child):
+			child.queue_free()
 
 	var skills := _showcase_ctrl.configure_for_class(class_id)
 	for i in skills.size():
@@ -915,28 +904,42 @@ func _populate_skill_showcase(class_id: String) -> void:
 		_skill_feedback_lbl.text = "Click a skill or watch the live showcase"
 
 
+func _exit_tree() -> void:
+	if _showcase_ctrl != null and is_instance_valid(_showcase_ctrl):
+		_showcase_ctrl.set_paused(true)
+		if _showcase_ctrl.skill_triggered.is_connected(_on_showcase_skill_triggered):
+			_showcase_ctrl.skill_triggered.disconnect(_on_showcase_skill_triggered)
+		if _showcase_ctrl.cooldowns_updated.is_connected(_on_showcase_cooldowns_updated):
+			_showcase_ctrl.cooldowns_updated.disconnect(_on_showcase_cooldowns_updated)
+	_skill_btn_map.clear()
+
+
 func _on_showcase_skill_triggered(skill: SkillData, is_auto: bool) -> void:
-	if skill == null:
+	if not is_inside_tree() or skill == null:
 		return
-	_preview.play_skill_showcase(skill)
+	if _preview != null and is_instance_valid(_preview):
+		_preview.play_skill_showcase(skill)
 	if _skill_btn_map.has(skill.skill_id):
-		var slot := _skill_btn_map[skill.skill_id].get("slot") as SkillSlotButton
-		if slot != null:
-			slot.play_activation_flash()
-	if not is_auto and _audio != null:
+		var raw_slot: Variant = _skill_btn_map[skill.skill_id].get("slot", null)
+		if is_instance_valid(raw_slot) and raw_slot is SkillSlotButton:
+			(raw_slot as SkillSlotButton).play_activation_flash()
+	if not is_auto and _audio != null and is_instance_valid(_audio):
 		_audio.play_sfx(skill.sfx_id)
-	if _skill_feedback_lbl != null:
+	if _skill_feedback_lbl != null and is_instance_valid(_skill_feedback_lbl):
 		var tag := "[Auto Demo]" if is_auto else "[Skill]"
 		_skill_feedback_lbl.text = "%s %s — %s" % [tag, skill.skill_name, skill.description]
 
 
 func _on_showcase_cooldowns_updated(remaining: Dictionary, totals: Dictionary) -> void:
+	if not is_inside_tree():
+		return
 	for sid in _skill_btn_map.keys():
 		var entry: Dictionary = _skill_btn_map[sid]
-		var slot := entry.get("slot") as SkillSlotButton
+		var raw_slot: Variant = entry.get("slot", null)
 		var skill := entry.get("skill") as SkillData
-		if slot == null or skill == null:
+		if not is_instance_valid(raw_slot) or not (raw_slot is SkillSlotButton) or skill == null:
 			continue
+		var slot := raw_slot as SkillSlotButton
 		var rem := float(remaining.get(sid, 0.0))
 		var tot := float(totals.get(sid, skill.cooldown))
 		slot.set_cooldown(rem, tot)
@@ -1115,10 +1118,6 @@ func _set_busy(busy: bool) -> void:
 	if _delete_button != null:
 		_delete_button.visible = has_occ
 		_delete_button.disabled = busy or not has_occ
-	if _create_button != null:
-		var can_create := _selected_slot > 0 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
-		_create_button.visible = can_create
-		_create_button.disabled = busy or not can_create
 	if _left_create_btn != null:
 		var can_create2 := _selected_slot > 0 and not _slot_map.has(_selected_slot) and _characters.size() < _max_slots
 		_left_create_btn.visible = can_create2

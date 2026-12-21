@@ -57,8 +57,13 @@ func trigger_manual_skill(skill_id: String) -> bool:
 	return true
 
 
+func _exit_tree() -> void:
+	_active = false
+	_skills.clear()
+
+
 func trigger_auto_demo() -> void:
-	if _skills.is_empty():
+	if not is_inside_tree() or not _active or _skills.is_empty():
 		return
 	var skill := _skills[_auto_index % _skills.size()]
 	_auto_index = (_auto_index + 1) % _skills.size()
@@ -74,6 +79,8 @@ func get_remaining_cooldown(skill_id: String) -> float:
 
 
 func _process(delta: float) -> void:
+	if not is_inside_tree():
+		return
 	var changed := false
 	for sid in _cooldowns.keys():
 		var rem := float(_cooldowns[sid])
