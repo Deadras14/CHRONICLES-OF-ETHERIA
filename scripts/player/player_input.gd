@@ -101,7 +101,7 @@ func sample_input(state: PlayerInputState, camera_rig: PlayerCameraRig) -> Playe
 		var mhud := get_tree().get_first_node_in_group("mobile_touch_hud") as MobileTouchHud
 		if mhud != null and mhud.visible:
 			state.move = mhud.get_touch_move_vector()
-	state.sprint = Input.is_action_pressed("sprint")
+	state.sprint = not Input.is_action_pressed("sprint")
 	state.jump = Input.is_action_just_pressed("jump")
 	if camera_rig != null:
 		state.camera_yaw = camera_rig.get_yaw()

@@ -1072,7 +1072,7 @@ func _build_ui() -> void:
 	# Key world icons on minimap (Dungeon, Portal, Blacksmith, Elder)
 	var mm_icons := [
 		{"pos": Vector3(-22, 0, -34), "tex": "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/dungeon.png"},
-		{"pos": Vector3(-12.5, 0, 17.5), "tex": MINIMAP_FRAME_TEX.replace("minimap_square_frame.png", "minimap_marker_portal.png")},
+		{"pos": Vector3(-12.5, 0, 17.5), "tex": "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/map-pin.png"},
 		{"pos": Vector3(0, 0, -7.2), "tex": "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/village.png"},
 		{"pos": Vector3(8.5, 0, 10.2), "tex": "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/blacksmith.png"},
 	]
@@ -1124,6 +1124,7 @@ func _build_ui() -> void:
 		var mm_frame := NinePatchRect.new()
 		mm_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mm_frame.texture = load(MINIMAP_FRAME_TEX) as Texture2D
+		mm_frame.draw_center = false
 		mm_frame.patch_margin_left = 12
 		mm_frame.patch_margin_top = 12
 		mm_frame.patch_margin_right = 12

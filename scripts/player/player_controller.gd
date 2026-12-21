@@ -26,13 +26,13 @@ enum AuthorityMode {
 @export var starting_hit_points: int = 100
 @export var starting_skill_points: int = 50
 @export var walk_speed: float = 3.2
-@export var run_speed: float = 6.0
-@export var acceleration: float = 24.0
-@export var deceleration: float = 28.0
+@export var run_speed: float = 6.2
+@export var acceleration: float = 32.0
+@export var deceleration: float = 34.0
 @export var air_control: float = 0.35
 @export var jump_height: float = 1.3
 @export var gravity: float = 20.0
-@export var rotation_smoothing: float = 12.0
+@export var rotation_smoothing: float = 20.0
 @export var remote_position_smoothing: float = 14.0
 @export var initial_network_id: int = 0
 @export var local_player: bool = false

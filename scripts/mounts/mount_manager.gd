@@ -29,11 +29,14 @@ func _process(delta: float) -> void:
 	if moving != _mount_motion_state:
 		_mount_motion_state = moving
 		update_mount_motion(moving)
-	var forward := _mounted_player.get_forward_direction()
-	# All creature mount models face +Z in local space; atan2(fx, fz) aligns +Z with movement forward.
-	_mount_visual_root.rotation.y = atan2(forward.x, forward.z)
-
 	var mdef := MountCatalog.get_mount(_active_mount_id)
+	var yaw_offset := deg_to_rad(float(mdef.get("yaw_offset_deg", 180.0)))
+	var pres := _mounted_player.get_presentation()
+	if pres != null and _mount_visual_root.get_parent() == pres:
+		_mount_visual_root.rotation.y = yaw_offset
+	else:
+		var forward := _mounted_player.get_forward_direction()
+		_mount_visual_root.rotation.y = atan2(-forward.x, -forward.z) + yaw_offset
 	var is_flying := bool(mdef.get("is_flying", false))
 	var t := float(Time.get_ticks_msec()) * 0.001
 	var hover_y := 0.0
@@ -48,9 +51,9 @@ func _process(delta: float) -> void:
 		_mount_visual_root.position.y = lerpf(_mount_visual_root.position.y, hover_y, clampf(delta * 14.0, 0.0, 1.0))
 		_mount_visual_root.rotation.x = lerpf(_mount_visual_root.rotation.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 
-	var pres := _mounted_player.get_presentation()
-	if pres != null:
-		pres.set_mounted_y_offset(_mount_visual_root.position.y)
+	var pres_check := _mounted_player.get_presentation()
+	if pres_check != null:
+		pres_check.set_mounted_y_offset(_mount_visual_root.position.y)
 
 
 func setup_server_state(character_id: int) -> void:
@@ -255,17 +258,21 @@ func _summon_mount_local(player: PlayerController, mid: String, server_data: Dic
 	var sprint_mult := float(server_data.get("sprint_mult", mdef.get("sprint_mult", 1.55)))
 	player.set_mounted_state(true, walk_mult, sprint_mult)
 
-	# Attach 3D mount model under PlayerPresentation (preserves player male/female appearance & orientation)
+	# Attach 3D mount model under PlayerPresentation so mount & rider rotate in lockstep
 	var pres := player.get_presentation()
-	var host := player
+	var host: Node3D = pres if pres != null else player
 	_mount_visual_root = Node3D.new()
 	_mount_visual_root.name = "ActiveMountVisual"
 	host.add_child(_mount_visual_root)
 	var saddle_y := float(mdef.get("saddle_y", 1.0))
 	var init_hover := float(mdef.get("hover_height", 1.15)) if bool(mdef.get("is_flying", false)) else 0.0
 	_mount_visual_root.position = Vector3(0.0, init_hover, 0.0)
-	var init_fwd := player.get_forward_direction()
-	_mount_visual_root.rotation.y = atan2(init_fwd.x, init_fwd.z)
+	var yaw_offset := deg_to_rad(float(mdef.get("yaw_offset_deg", 180.0)))
+	if pres != null:
+		_mount_visual_root.rotation.y = yaw_offset
+	else:
+		var init_fwd := player.get_forward_direction()
+		_mount_visual_root.rotation.y = atan2(-init_fwd.x, -init_fwd.z) + yaw_offset
 
 	var path := str(mdef.get("asset_path", ""))
 	if not path.is_empty() and ResourceLoader.exists(path):
