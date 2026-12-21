@@ -198,9 +198,7 @@ func _on_client_disconnected(reason: String) -> void:
 		_debug_overlay.bind_player(null)
 
 func show_auth_screen() -> void:
-	# In a full implementation, this would show the auth_screen.tscn
-	# For now, just print a message and proceed with local play
-	print("Auth screen - showing login prompt")
+	# Authentication completes in login_screen -> server_selection -> character_selection before MainScene loads.
 	_is_showing_auth = false
 
 func spawn_local_player() -> PlayerController:
@@ -710,7 +708,7 @@ func travel_to_map(dest_map_id: String) -> bool:
 
 
 func _save_last_location(force: bool = false) -> void:
-	if _player == null or not is_instance_valid(_player) or _player.is_dead():
+	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree() or _player.is_dead():
 		return
 	if not force and _last_saved_map == _current_map_id and _last_saved_pos.is_finite() and _player.global_position.distance_to(_last_saved_pos) < 1.5:
 		return

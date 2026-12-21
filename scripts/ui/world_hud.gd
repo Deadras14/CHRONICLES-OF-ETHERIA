@@ -836,7 +836,7 @@ func _build_ui() -> void:
 	_hp_bar = ProgressBar.new()
 	_hp_bar.show_percentage = false
 	_hp_bar.custom_minimum_size = Vector2(0, 14)
-	_hp_bar.add_theme_stylebox_override("fill", EtheriaAuthTheme.make_bar_style(Color(0.82, 0.22, 0.26, 0.96)))
+	KenneyUIBridge.style_progress_bar(_hp_bar, "hp")
 	tl_vbox.add_child(_hp_bar)
 
 	_hp_label = Label.new()
@@ -852,7 +852,7 @@ func _build_ui() -> void:
 	var sp_fill := StyleBoxFlat.new()
 	sp_fill.bg_color = Color(0.18, 0.48, 0.92, 0.95)
 	sp_fill.set_corner_radius_all(3)
-	_sp_bar.add_theme_stylebox_override("fill", sp_fill)
+	KenneyUIBridge.style_progress_bar(_sp_bar, "mp")
 	tl_vbox.add_child(_sp_bar)
 
 	_sp_label = Label.new()
@@ -866,7 +866,7 @@ func _build_ui() -> void:
 	_exp_bar = ProgressBar.new()
 	_exp_bar.show_percentage = false
 	_exp_bar.custom_minimum_size = Vector2(0, 10)
-	_exp_bar.add_theme_stylebox_override("fill", EtheriaAuthTheme.make_bar_style(Color(0.88, 0.72, 0.26, 0.95)))
+	KenneyUIBridge.style_progress_bar(_exp_bar, "gold")
 	tl_vbox.add_child(_exp_bar)
 
 	_exp_label = Label.new()
@@ -1493,7 +1493,7 @@ func _build_ui() -> void:
 	var thp_fill := StyleBoxFlat.new()
 	thp_fill.bg_color = Color(0.84, 0.20, 0.22)
 	thp_fill.set_corner_radius_all(3)
-	_target_hp_bar.add_theme_stylebox_override("fill", thp_fill)
+	KenneyUIBridge.style_progress_bar(_target_hp_bar, "hp")
 	tvbox.add_child(_target_hp_bar)
 
 	_target_hp_lbl = Label.new()
@@ -1508,7 +1508,7 @@ func _build_ui() -> void:
 	var tmp_fill := StyleBoxFlat.new()
 	tmp_fill.bg_color = Color(0.22, 0.56, 0.94)
 	tmp_fill.set_corner_radius_all(3)
-	_target_mp_bar.add_theme_stylebox_override("fill", tmp_fill)
+	KenneyUIBridge.style_progress_bar(_target_mp_bar, "mp")
 	tvbox.add_child(_target_mp_bar)
 
 	_target_mp_lbl = Label.new()
@@ -1913,25 +1913,4 @@ func get_dungeon_hud() -> DungeonHud:
 
 
 func _panel_style() -> StyleBox:
-	if ResourceLoader.exists(PANEL_IRON_TEX):
-		var tex := load(PANEL_IRON_TEX) as Texture2D
-		if tex != null:
-			var st := StyleBoxTexture.new()
-			st.texture = tex
-			st.texture_margin_left = 18
-			st.texture_margin_top = 18
-			st.texture_margin_right = 18
-			st.texture_margin_bottom = 18
-			st.content_margin_left = 12
-			st.content_margin_top = 10
-			st.content_margin_right = 12
-			st.content_margin_bottom = 10
-			st.modulate_color = Color(1.0, 1.0, 1.0, 0.92)
-			return st
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.07, 0.14, 0.85)
-	sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(10)
-	return sb
+	return KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD)

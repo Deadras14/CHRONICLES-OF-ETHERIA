@@ -126,7 +126,8 @@ static func apply_resolution(size: Vector2i, tree: SceneTree) -> bool:
 		return false
 	if size.x < 800 or size.y < 600:
 		return false
-	DisplayServer.window_set_size(size)
+	if not Engine.is_embedded_in_editor():
+		DisplayServer.window_set_size(size)
 	return true
 
 

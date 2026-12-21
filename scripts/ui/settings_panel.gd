@@ -475,7 +475,7 @@ func apply_settings(save_to_disk: bool = true) -> void:
 		vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_4X)
 		vp.content_scale_factor = float(_data["ui_scale"])
 
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor():
 		var dm := int(_data["display_mode"])
 		if dm == 1:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

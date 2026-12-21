@@ -2,8 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_l3cfh"]
 [ext_resource type="PackedScene" path="res://scenes/world/regions/first_frontier_world.tscn" id="2_6q06x"]
-[ext_resource type="PackedScene" path="res://scenes/ui/player_hud.tscn" id="3_ow5a4"]
-[ext_resource type="Script" path="res://scripts/ui/player_hud.gd" id="4_hujxm"]
 
 [node name="Main" type="Node3D" unique_id=1245077878]
 script = ExtResource("1_l3cfh")
@@ -12,7 +10,3 @@ script = ExtResource("1_l3cfh")
 
 [node name="UILayer" type="CanvasLayer" parent="." unique_id=1592670557]
 layer = 5
-
-[node name="PlayerHUD" type="CanvasLayer" parent="UILayer" unique_id=2105050237 instance=ExtResource("3_ow5a4")]
-layer = 10
-script = ExtResource("4_hujxm")
