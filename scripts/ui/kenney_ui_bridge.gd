@@ -13,16 +13,24 @@ const BASE_RED := "res://assets/ui/kenney_ui/PNG/Red/Default/"
 const BASE_BLUE := "res://assets/ui/kenney_ui/PNG/Blue/Default/"
 const BASE_GREEN := "res://assets/ui/kenney_ui/PNG/Green/Default/"
 
-const CLASSIC_UI_DIR := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/"
-const TEX_BTN_RECT_BORDER := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_normal.png"
-const TEX_BTN_RECT_FLAT := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_pressed.png"
-const TEX_BTN_RECT_GLOSS := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_hover.png"
-const TEX_BTN_RECT_DISABLED := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_disabled.png"
-const TEX_BTN_CRIMSON_NORMAL := CLASSIC_UI_DIR + "buttons_tabs/btn_crimson_normal.png"
-const TEX_BTN_CRIMSON_HOVER := CLASSIC_UI_DIR + "buttons_tabs/btn_crimson_hover.png"
-const TEX_BTN_CRIMSON_PRESSED := CLASSIC_UI_DIR + "buttons_tabs/btn_crimson_pressed.png"
-const TEX_BTN_ROUND_BORDER := CLASSIC_UI_DIR + "slots_inventory/slot_normal.png"
-const TEX_PANEL_IRON := CLASSIC_UI_DIR + "windows_panels/panel_iron_dark.png"
+const TEX_BTN_RECT_BORDER := BASE_BLUE + "button_rectangle_depth_border.png"
+const TEX_BTN_RECT_FLAT := BASE_BLUE + "button_rectangle_depth_flat.png"
+const TEX_BTN_RECT_GLOSS := BASE_BLUE + "button_rectangle_depth_gloss.png"
+const TEX_BTN_RECT_DISABLED := BASE_GREY + "button_rectangle_depth_line.png"
+const TEX_BTN_GOLD_NORMAL := BASE_YELLOW + "button_rectangle_depth_border.png"
+const TEX_BTN_GOLD_HOVER := BASE_YELLOW + "button_rectangle_depth_gloss.png"
+const TEX_BTN_GOLD_PRESSED := BASE_YELLOW + "button_rectangle_depth_flat.png"
+const TEX_BTN_GREEN_NORMAL := BASE_GREEN + "button_rectangle_depth_border.png"
+const TEX_BTN_GREEN_HOVER := BASE_GREEN + "button_rectangle_depth_gloss.png"
+const TEX_BTN_GREEN_PRESSED := BASE_GREEN + "button_rectangle_depth_flat.png"
+const TEX_BTN_CRIMSON_NORMAL := BASE_RED + "button_rectangle_depth_border.png"
+const TEX_BTN_CRIMSON_HOVER := BASE_RED + "button_rectangle_depth_gloss.png"
+const TEX_BTN_CRIMSON_PRESSED := BASE_RED + "button_rectangle_depth_flat.png"
+const TEX_BTN_ROUND_BORDER := BASE_YELLOW + "button_round_depth_border.png"
+const TEX_PANEL_IRON := BASE_GREY + "button_square_depth_flat.png"
+const TEX_SLOT_NORMAL := BASE_GREY + "button_square_depth_line.png"
+const TEX_SLOT_HOVER := BASE_BLUE + "button_square_depth_gloss.png"
+const TEX_SLOT_SELECTED := BASE_YELLOW + "button_square_depth_border.png"
 const TEX_SLIDE_TRACK := BASE_GREY + "slide_horizontal_grey.png"
 const TEX_SLIDE_FILL_GOLD := BASE_YELLOW + "slide_horizontal_color.png"
 const TEX_SLIDE_FILL_RED := BASE_RED + "slide_horizontal_color.png"
@@ -53,23 +61,29 @@ static var _cached_global_theme: Theme = null
 static func make_dark_fantasy_button_style(hovered: bool = false, pressed: bool = false, variant: String = "default") -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	var tex_path := TEX_BTN_RECT_FLAT if pressed else (TEX_BTN_RECT_GLOSS if hovered else TEX_BTN_RECT_BORDER)
-	if variant == "danger":
-		tex_path = TEX_BTN_CRIMSON_PRESSED if pressed else (TEX_BTN_CRIMSON_HOVER if hovered else TEX_BTN_CRIMSON_NORMAL)
+	match variant:
+		"gold":
+			tex_path = TEX_BTN_GOLD_PRESSED if pressed else (TEX_BTN_GOLD_HOVER if hovered else TEX_BTN_GOLD_NORMAL)
+		"confirm":
+			tex_path = TEX_BTN_GREEN_PRESSED if pressed else (TEX_BTN_GREEN_HOVER if hovered else TEX_BTN_GREEN_NORMAL)
+		"danger":
+			tex_path = TEX_BTN_CRIMSON_PRESSED if pressed else (TEX_BTN_CRIMSON_HOVER if hovered else TEX_BTN_CRIMSON_NORMAL)
 	if ResourceLoader.exists(tex_path):
 		sb.texture = load(tex_path) as Texture2D
-	sb.texture_margin_left = 14.0
-	sb.texture_margin_top = 12.0
-	sb.texture_margin_right = 14.0
+	sb.texture_margin_left = 12.0
+	sb.texture_margin_top = 10.0
+	sb.texture_margin_right = 12.0
 	sb.texture_margin_bottom = 12.0
 	sb.content_margin_left = 12.0
 	sb.content_margin_right = 12.0
 	sb.content_margin_top = 7.0
-	sb.content_margin_bottom = 8.0
+	sb.content_margin_bottom = 9.0
 	match variant:
-		"gold": sb.modulate_color = Color(1.0, 0.86, 0.58, 1.0)
-		"confirm": sb.modulate_color = Color(0.70, 1.0, 0.76, 1.0)
-		"danger": sb.modulate_color = Color(1.0, 0.72, 0.72, 1.0)
-		"violet": sb.modulate_color = Color(0.84, 0.72, 1.0, 1.0)
+		"gold": sb.modulate_color = Color(0.92, 0.80, 0.50, 1.0)
+		"confirm": sb.modulate_color = Color(0.62, 0.92, 0.70, 1.0)
+		"danger": sb.modulate_color = Color(0.94, 0.58, 0.60, 1.0)
+		"violet": sb.modulate_color = Color(0.76, 0.58, 1.0, 1.0)
+		_: sb.modulate_color = Color(0.45, 0.58, 0.82, 0.96)
 	return sb
 
 
@@ -77,30 +91,28 @@ static func make_iron_panel_style() -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	if ResourceLoader.exists(TEX_PANEL_IRON):
 		sb.texture = load(TEX_PANEL_IRON) as Texture2D
-	sb.texture_margin_left = 20.0
-	sb.texture_margin_top = 20.0
-	sb.texture_margin_right = 20.0
-	sb.texture_margin_bottom = 20.0
-	sb.content_margin_left = 22.0
-	sb.content_margin_top = 18.0
-	sb.content_margin_right = 22.0
-	sb.content_margin_bottom = 20.0
+	sb.modulate_color = Color(0.11, 0.14, 0.22, 0.96)
+	sb.texture_margin_left = 16.0
+	sb.texture_margin_top = 16.0
+	sb.texture_margin_right = 16.0
+	sb.texture_margin_bottom = 18.0
+	sb.content_margin_left = 20.0
+	sb.content_margin_top = 16.0
+	sb.content_margin_right = 20.0
+	sb.content_margin_bottom = 18.0
 	return sb
 
 
 static func make_inventory_slot_style(selected: bool = false, hovered: bool = false) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
-	var path := CLASSIC_UI_DIR + "slots_inventory/slot_normal.png"
-	if selected:
-		path = CLASSIC_UI_DIR + "slots_inventory/slot_selected.png"
-	elif hovered:
-		path = CLASSIC_UI_DIR + "slots_inventory/slot_hover.png"
+	var path := TEX_SLOT_SELECTED if selected else (TEX_SLOT_HOVER if hovered else TEX_SLOT_NORMAL)
 	if ResourceLoader.exists(path):
 		sb.texture = load(path) as Texture2D
-	sb.texture_margin_left = 8.0
-	sb.texture_margin_top = 8.0
-	sb.texture_margin_right = 8.0
-	sb.texture_margin_bottom = 8.0
+	sb.modulate_color = Color(1.0, 0.88, 0.45, 1.0) if selected else (Color(0.68, 0.84, 1.0, 0.96) if hovered else Color(0.24, 0.29, 0.42, 0.94))
+	sb.texture_margin_left = 10.0
+	sb.texture_margin_top = 10.0
+	sb.texture_margin_right = 10.0
+	sb.texture_margin_bottom = 10.0
 	return sb
 
 

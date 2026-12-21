@@ -8,19 +8,22 @@ const FONT_TITLE_PATH := "res://fieldward/fieldward/fonts/Cinzel-Bold.ttf"
 const FONT_BODY_PATH := "res://fieldward/fieldward/fonts/EBGaramond-Medium.ttf"
 const FONT_BODY_BOLD_PATH := "res://fieldward/fieldward/fonts/EBGaramond-Bold.ttf"
 
-const CLASSIC_UI_DIR := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/"
-const TEX_PANEL_FRAME := CLASSIC_UI_DIR + "windows_panels/panel_iron_dark.png"
-const TEX_CARD_FRAME := CLASSIC_UI_DIR + "windows_panels/panel_recessed_well.png"
-const TEX_BTN_DARK_NORMAL := CLASSIC_UI_DIR + "buttons_tabs/btn_square_normal.png"
-const TEX_BTN_DARK_HOVER := CLASSIC_UI_DIR + "buttons_tabs/btn_square_hover.png"
-const TEX_BTN_DARK_PRESSED := CLASSIC_UI_DIR + "buttons_tabs/btn_square_pressed.png"
-const TEX_BTN_DARK_DISABLED := CLASSIC_UI_DIR + "buttons_tabs/btn_square_disabled.png"
-const TEX_BTN_GREEN_NORMAL := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_normal.png"
-const TEX_BTN_GREEN_HOVER := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_hover.png"
-const TEX_BTN_GREEN_PRESSED := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_pressed.png"
-const TEX_BTN_GREEN_DISABLED := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_disabled.png"
-const TEX_CHECK_ON := CLASSIC_UI_DIR + "controls_widgets/checkbox_checked.png"
-const TEX_CHECK_OFF := CLASSIC_UI_DIR + "controls_widgets/checkbox_unchecked.png"
+const KENNEY_GREY := "res://assets/ui/kenney_ui/PNG/Grey/Default/"
+const KENNEY_BLUE := "res://assets/ui/kenney_ui/PNG/Blue/Default/"
+const KENNEY_YELLOW := "res://assets/ui/kenney_ui/PNG/Yellow/Default/"
+const KENNEY_GREEN := "res://assets/ui/kenney_ui/PNG/Green/Default/"
+const TEX_PANEL_FRAME := KENNEY_GREY + "button_square_depth_flat.png"
+const TEX_CARD_FRAME := KENNEY_GREY + "button_square_depth_line.png"
+const TEX_BTN_DARK_NORMAL := KENNEY_BLUE + "button_rectangle_depth_border.png"
+const TEX_BTN_DARK_HOVER := KENNEY_BLUE + "button_rectangle_depth_gloss.png"
+const TEX_BTN_DARK_PRESSED := KENNEY_BLUE + "button_rectangle_depth_flat.png"
+const TEX_BTN_DARK_DISABLED := KENNEY_GREY + "button_rectangle_depth_line.png"
+const TEX_BTN_GREEN_NORMAL := KENNEY_YELLOW + "button_rectangle_depth_border.png"
+const TEX_BTN_GREEN_HOVER := KENNEY_YELLOW + "button_rectangle_depth_gloss.png"
+const TEX_BTN_GREEN_PRESSED := KENNEY_YELLOW + "button_rectangle_depth_flat.png"
+const TEX_BTN_GREEN_DISABLED := KENNEY_GREY + "button_rectangle_depth_line.png"
+const TEX_CHECK_ON := KENNEY_GREEN + "check_square_color_checkmark.png"
+const TEX_CHECK_OFF := KENNEY_GREY + "check_square_grey.png"
 
 # Modern dark-fantasy palette: midnight navy, charcoal, antique gold, sapphire, violet
 const COL_BG_DEEP := Color(0.035, 0.047, 0.094, 1.0)
@@ -76,11 +79,11 @@ static func make_glass_panel_style() -> StyleBoxFlat:
 static func make_fieldward_panel_overlay() -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	sb.texture = load(TEX_PANEL_FRAME) as Texture2D
-	sb.texture_margin_left = 46
-	sb.texture_margin_top = 46
-	sb.texture_margin_right = 46
-	sb.texture_margin_bottom = 46
-	sb.modulate_color = Color(0.92, 0.88, 0.98, 0.92)
+	sb.texture_margin_left = 16
+	sb.texture_margin_top = 16
+	sb.texture_margin_right = 16
+	sb.texture_margin_bottom = 18
+	sb.modulate_color = Color(0.11, 0.14, 0.22, 0.95)
 	return sb
 
 

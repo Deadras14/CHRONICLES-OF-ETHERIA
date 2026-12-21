@@ -196,7 +196,8 @@ func _build_ui() -> void:
 
 	var close_btn := Button.new()
 	close_btn.text = ""
-	close_btn.icon = load(KenneyUIBridge.CLASSIC_UI_DIR + "controls_widgets/glyph_close.png") as Texture2D
+	close_btn.icon = load(KenneyUIBridge.TEX_ICON_CROSS) as Texture2D
+	close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close_btn.tooltip_text = "Close map (M)"
 	close_btn.custom_minimum_size = Vector2(40, 36)
 	KenneyUIBridge.style_button(close_btn, "danger")
@@ -250,13 +251,13 @@ func _build_ui() -> void:
 	bar.add_child(_zoom_lbl)
 
 	for zdef in [
-		{"icon": "glyph_plus.png", "tip": "Zoom in", "fn": func() -> void: set_zoom(_zoom + 0.25)},
-		{"icon": "glyph_minus.png", "tip": "Zoom out", "fn": func() -> void: set_zoom(_zoom - 0.25)},
-		{"icon": "glyph_info.png", "tip": "Reset map view", "fn": func() -> void: reset_view()},
+		{"txt": "+", "tip": "Zoom in", "fn": func() -> void: set_zoom(_zoom + 0.25)},
+		{"txt": "-", "tip": "Zoom out", "fn": func() -> void: set_zoom(_zoom - 0.25)},
+		{"txt": "1:1", "tip": "Reset map view", "fn": func() -> void: reset_view()},
 	]:
 		var zb := Button.new()
-		zb.text = ""
-		zb.icon = load(KenneyUIBridge.CLASSIC_UI_DIR + "controls_widgets/" + str(zdef["icon"])) as Texture2D
+		zb.text = str(zdef["txt"])
+		zb.add_theme_font_size_override("font_size", 13)
 		zb.tooltip_text = str(zdef["tip"])
 		zb.custom_minimum_size = Vector2(38, 34)
 		KenneyUIBridge.style_button(zb, "default")

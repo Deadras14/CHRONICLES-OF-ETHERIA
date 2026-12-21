@@ -5,7 +5,7 @@ extends Control
 
 signal raid_panel_closed
 
-const BOSS_BAR_FRAME_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/boss_bar_frame.png"
+const BOSS_BAR_FRAME_TEX := "res://assets/ui/kenney_ui/PNG/Red/Default/button_rectangle_depth_border.png"
 
 var _mgr: RaidInstanceManager
 var _boss: VorathDragonBoss

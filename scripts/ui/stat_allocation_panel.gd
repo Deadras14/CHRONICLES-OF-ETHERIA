@@ -142,17 +142,7 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(600, 500)
-	var frame: StyleBox = StyleBoxTexture.new()
-	var frame_tex := load("res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/windows_panels/panel_iron_dark.png") as Texture2D
-	if frame_tex != null:
-		frame.texture = frame_tex
-		frame.texture_margin_left = 18.0
-		frame.texture_margin_right = 18.0
-		frame.texture_margin_top = 18.0
-		frame.texture_margin_bottom = 18.0
-	else:
-		frame = KenneyUIBridge.make_iron_panel_style()
-	panel.add_theme_stylebox_override("panel", frame)
+	panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()

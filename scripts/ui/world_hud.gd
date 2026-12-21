@@ -9,8 +9,8 @@ signal logout_requested()
 signal active_pet_changed(pet_data: Dictionary)
 
 # Unified Kenney UI Pack 2.0 Dark-Fantasy Theme (replaces legacy Classic Dark Fantasy theme)
-const MINIMAP_FRAME_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/minimap_square_frame.png"
-const MINIMAP_ARROW_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/minimap_player_arrow.png"
+const MINIMAP_FRAME_TEX := "res://assets/ui/kenney_ui/PNG/Yellow/Default/button_square_depth_border.png"
+const MINIMAP_ARROW_TEX := "res://assets/ui/kenney_ui/PNG/Yellow/Default/arrow_decorative_n.png"
 
 const CLASS_ICONS := {
 	"warrior": "res://extracted_assets/Classic-MMO-RPG-UI-Free-Sample/Icons/Color/1x/sword.png",
@@ -2130,7 +2130,7 @@ func clear_monster_target() -> void:
 		_monster_target_box.visible = false
 
 
-const BOSS_BAR_FRAME_TEX := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/hud_bars_globes/boss_bar_frame.png"
+const BOSS_BAR_FRAME_TEX := "res://assets/ui/kenney_ui/PNG/Red/Default/button_rectangle_depth_border.png"
 
 func _boss_target_style() -> StyleBox:
 	if ResourceLoader.exists(BOSS_BAR_FRAME_TEX):
