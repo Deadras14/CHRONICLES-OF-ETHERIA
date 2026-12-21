@@ -19,8 +19,10 @@ var _gateway: Node = null
 var _mount_motion_state: bool = false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _is_mounted or _mounted_player == null or not is_instance_valid(_mounted_player):
+		return
+	if _mount_visual_root == null or not is_instance_valid(_mount_visual_root):
 		return
 	var flat_speed := Vector2(_mounted_player.velocity.x, _mounted_player.velocity.z).length()
 	var moving := flat_speed > 0.25
@@ -28,7 +30,27 @@ func _process(_delta: float) -> void:
 		_mount_motion_state = moving
 		update_mount_motion(moving)
 	var forward := _mounted_player.get_forward_direction()
-	_mount_visual_root.rotation.y = atan2(-forward.x, -forward.z)
+	# All creature mount models face +Z in local space; atan2(fx, fz) aligns +Z with movement forward.
+	_mount_visual_root.rotation.y = atan2(forward.x, forward.z)
+
+	var mdef := MountCatalog.get_mount(_active_mount_id)
+	var is_flying := bool(mdef.get("is_flying", false))
+	var t := float(Time.get_ticks_msec()) * 0.001
+	var hover_y := 0.0
+	if is_flying:
+		var base_hover := float(mdef.get("hover_height", 1.15))
+		var amp := float(mdef.get("bob_amp", 0.16))
+		hover_y = base_hover + sin(t * 4.2) * amp
+		_mount_visual_root.position.y = lerpf(_mount_visual_root.position.y, hover_y, clampf(delta * 10.0, 0.0, 1.0))
+		_mount_visual_root.rotation.x = lerpf(_mount_visual_root.rotation.x, 0.08 if moving else 0.0, clampf(delta * 6.0, 0.0, 1.0))
+	else:
+		hover_y = (sin(t * 14.0) * 0.035) if moving else 0.0
+		_mount_visual_root.position.y = lerpf(_mount_visual_root.position.y, hover_y, clampf(delta * 14.0, 0.0, 1.0))
+		_mount_visual_root.rotation.x = lerpf(_mount_visual_root.rotation.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+
+	var pres := _mounted_player.get_presentation()
+	if pres != null:
+		pres.set_mounted_y_offset(_mount_visual_root.position.y)
 
 
 func setup_server_state(character_id: int) -> void:
@@ -240,7 +262,10 @@ func _summon_mount_local(player: PlayerController, mid: String, server_data: Dic
 	_mount_visual_root.name = "ActiveMountVisual"
 	host.add_child(_mount_visual_root)
 	var saddle_y := float(mdef.get("saddle_y", 1.0))
-	_mount_visual_root.position = Vector3.ZERO
+	var init_hover := float(mdef.get("hover_height", 1.15)) if bool(mdef.get("is_flying", false)) else 0.0
+	_mount_visual_root.position = Vector3(0.0, init_hover, 0.0)
+	var init_fwd := player.get_forward_direction()
+	_mount_visual_root.rotation.y = atan2(init_fwd.x, init_fwd.z)
 
 	var path := str(mdef.get("asset_path", ""))
 	if not path.is_empty() and ResourceLoader.exists(path):
@@ -264,6 +289,7 @@ func _summon_mount_local(player: PlayerController, mid: String, server_data: Dic
 		mount_feedback.emit("Mount asset is missing; using riding speed without a model.")
 	if pres != null:
 		pres.set_mounted_visual(true, saddle_y)
+		pres.set_mounted_y_offset(init_hover)
 
 	# Legendary Ethereal Aura (low-end friendly OmniLight3D)
 	if str(mdef.get("rarity", "")) == "legendary":
@@ -305,6 +331,8 @@ func _play_mount_animation(ap: AnimationPlayer, animation_name: String) -> void:
 func dismount(player: PlayerController = null, reason: String = "") -> void:
 	var target := player if player != null else _mounted_player
 	if _mount_visual_root != null and is_instance_valid(_mount_visual_root):
+		if _mount_visual_root.get_parent() != null:
+			_mount_visual_root.get_parent().remove_child(_mount_visual_root)
 		_mount_visual_root.queue_free()
 	_mount_visual_root = null
 	if target != null and is_instance_valid(target):

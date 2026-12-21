@@ -54,6 +54,8 @@ var _land_lock: float = 0.0
 var _initialized: bool = false
 var _action_lock_token: int = 0
 var _in_skill_action: bool = false
+var _mounted_visual: bool = false
+var _pre_mount_position: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -231,6 +233,9 @@ func get_weapon_muzzle_position(slot_name: String = "handslot_r") -> Vector3:
 func update_state(horizontal_speed: float, vertical_velocity: float, on_floor: bool, delta: float) -> String:
 	if not _initialized:
 		return _current_state
+	if _mounted_visual:
+		request_state("Idle")
+		return _current_state
 	var next_state := "Idle"
 	if not on_floor:
 		_land_lock = 0.0
@@ -248,6 +253,28 @@ func update_state(horizontal_speed: float, vertical_velocity: float, on_floor: b
 		next_state = _locomotion_state(horizontal_speed)
 	request_state(next_state)
 	return _current_state
+
+
+func set_mounted_visual(mounted: bool, saddle_height: float = 1.0) -> void:
+	if mounted:
+		if not _mounted_visual:
+			_pre_mount_position = position
+		_mounted_visual = true
+		_mount_saddle_offset = maxf(saddle_height - 0.65, 0.0)
+		position = _pre_mount_position + Vector3(0.0, _mount_saddle_offset, 0.0)
+		request_state("Idle")
+	else:
+		_mounted_visual = false
+		_mount_saddle_offset = 0.0
+		position = _pre_mount_position
+
+
+var _mount_saddle_offset: float = 0.0
+
+
+func set_mounted_y_offset(hover_y: float) -> void:
+	if _mounted_visual:
+		position = _pre_mount_position + Vector3(0.0, _mount_saddle_offset + hover_y, 0.0)
 
 
 func _locomotion_state(horizontal_speed: float) -> String:
