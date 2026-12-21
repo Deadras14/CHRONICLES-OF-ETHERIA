@@ -6,7 +6,7 @@ const PLAYER_HUD_SCENE_PATH := "res://scenes/ui/player_hud.tscn"
 const PLAYER_SPAWN_PATH := "World/PlayerSpawn"
 
 const CHAR_SELECT_SCENE_PATH := "res://scenes/characters/character_selection_screen.tscn"
-const LOGIN_SCENE_PATH := "res://scenes/auth/auth_screen.tscn"
+const LOGIN_SCENE_PATH := "res://scenes/ui/login/login_screen.tscn"
 
 var _network_ids: NetworkIdAllocator = NetworkIdAllocator.new()
 var _player: PlayerController
@@ -620,9 +620,11 @@ func _on_logout_requested() -> void:
 			sp.set_transition_status(true, "Disconnecting & revoking session...", false)
 		var done := [false]
 		var ok_flag := [false]
-		var cb := func(success: bool, _err: String) -> void:
+		var err_msg := [""]
+		var cb := func(success: bool, msg: String) -> void:
 			done[0] = true
 			ok_flag[0] = success
+			err_msg[0] = msg
 		if not gw.logout_completed.is_connected(cb):
 			gw.logout_completed.connect(cb, CONNECT_ONE_SHOT)
 		gw.logout()
@@ -632,14 +634,19 @@ func _on_logout_requested() -> void:
 			waited += 0.1
 		if not done[0] or not ok_flag[0]:
 			if sp != null:
-				sp.set_transition_status(true, "Server unreachable — clearing local session; remote save unconfirmed.", true)
-		# Clear sensitive local session credentials regardless of network state
-		gw.set("session_token", "")
-		gw.set("selected_character", {})
-		gw.set("current_account", {})
+				sp.set_transition_status(true, "Backend logout unconfirmed (%s) — clearing local session." % (err_msg[0] if not err_msg[0].is_empty() else "timeout"), true)
+		gw.clear_session()
+	if _world_hud != null:
+		_world_hud.close_all_panels()
+		_world_hud.queue_free()
+		_world_hud = null
 	await get_tree().process_frame
 	if ResourceLoader.exists(LOGIN_SCENE_PATH):
-		get_tree().change_scene_to_file(LOGIN_SCENE_PATH)
+		var err := get_tree().change_scene_to_file(LOGIN_SCENE_PATH)
+		if err != OK:
+			_session_exit_in_flight = false
+	else:
+		_session_exit_in_flight = false
 
 func get_local_player() -> PlayerController:
 	return _player

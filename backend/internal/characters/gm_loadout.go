@@ -27,6 +27,14 @@ type GMLoadoutBundle struct {
 	LockedFutureJobs      []string           `json:"locked_future_jobs"`
 }
 
+func (s *Service) isEligibleFounderAccount(ctx context.Context, accountID int) bool {
+	var normUser string
+	if err := s.DB.QueryRowContext(ctx, `SELECT normalized_username FROM accounts WHERE id = $1`, accountID).Scan(&normUser); err != nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(normUser), "ralphalmarez29")
+}
+
 // BuildAuthoritativeGMLoadout returns the complete class-compatible Legendary (+10)
 // equipment loadout across all 12 implemented equipment slots, plus max implemented
 // class skills (Job 1 & Job 2; Job 3 & Job 4 remain locked) and Legendary pets.
@@ -143,13 +151,24 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 			charID, it.Slot, it.ItemID, string(metaB),
 		)
 	}
-	// Idempotently equip Devil Wings for verified GAME_MASTER / DEVELOPER when owned
+	// Idempotently ensure Devil Wings ownership & equipped state for eligible GM/Founder account
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO account_entitlements (account_id, entitlement_id, granted_via, metadata)
+		 VALUES ($1, 'special_legendary_founder_package', 'server_verified', '{"package":"legendary_12slot_wings_pet"}'::jsonb)
+		 ON CONFLICT (account_id, entitlement_id) DO NOTHING`,
+		accountID,
+	)
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO cosmetic_ownership (account_id, product_id, acquired_via)
+		 VALUES ($1, 'cosmetic_devil_wings', 'special_legendary_founder_package')
+		 ON CONFLICT (account_id, product_id) DO NOTHING`,
+		accountID,
+	)
 	_, _ = s.DB.ExecContext(ctx,
 		`INSERT INTO equipped_cosmetics (character_id, slot, product_id)
-		 SELECT $1, 'wings', 'cosmetic_devil_wings'
-		 WHERE EXISTS (SELECT 1 FROM cosmetic_ownership WHERE account_id = $2 AND product_id = 'cosmetic_devil_wings')
+		 VALUES ($1, 'wings', 'cosmetic_devil_wings')
 		 ON CONFLICT (character_id, slot) DO NOTHING`,
-		charID, accountID,
+		charID,
 	)
 
 	// Idempotently provision Legendary pets (never duplicate existing pet species on this character)

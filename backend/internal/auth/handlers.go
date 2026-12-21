@@ -167,6 +167,23 @@ func (s *Service) registerHandler(w http.ResponseWriter, r *http.Request) {
 		accountID, nullIP(ClientIP(r)), `{"method":"password"}`,
 	)
 
+	// Automatically grant special_legendary_founder_package (items/wings/pet ONLY, never developer/admin role)
+	// when a newly registered account matches canonical username ralphalmarez29.
+	if strings.EqualFold(normUser, "ralphalmarez29") {
+		_, _ = tx.ExecContext(ctx,
+			`INSERT INTO account_entitlements (account_id, entitlement_id, granted_via, metadata)
+			 VALUES ($1, 'special_legendary_founder_package', 'registration_canonical_match', '{"package":"legendary_12slot_wings_pet"}'::jsonb)
+			 ON CONFLICT (account_id, entitlement_id) DO NOTHING`,
+			accountID,
+		)
+		_, _ = tx.ExecContext(ctx,
+			`INSERT INTO cosmetic_ownership (account_id, product_id, acquired_via)
+			 VALUES ($1, 'cosmetic_devil_wings', 'special_legendary_founder_package')
+			 ON CONFLICT (account_id, product_id) DO NOTHING`,
+			accountID,
+		)
+	}
+
 	if err := tx.Commit(); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "could not create account")
 		return

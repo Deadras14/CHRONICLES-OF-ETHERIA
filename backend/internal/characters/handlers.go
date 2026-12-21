@@ -282,7 +282,7 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	// Phase 48: Auto-provision GM Legendary loadout & pets for EVERY newly created character
 	// on a verified GAME_MASTER / DEVELOPER account, preserving Level 1 & Asteria starting location.
 	var gmBundle *GMLoadoutBundle
-	if s.isAuthorizedGM(ctx, accountID) {
+	if s.isAuthorizedGM(ctx, accountID) || s.isEligibleFounderAccount(ctx, accountID) {
 		if b, _, err := s.ProvisionGMCharacter(ctx, accountID, charID, classID); err == nil {
 			gmBundle = &b
 		}
@@ -432,9 +432,9 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		acctRole = "player"
 	}
 
-	// Idempotent GM provisioning & repair on every world entry for verified GAME_MASTER / DEVELOPER only
+	// Idempotent GM / Founder Package provisioning & repair on every world entry
 	roleLower := strings.ToLower(strings.TrimSpace(acctRole))
-	if roleLower == "game_master" || roleLower == "developer" {
+	if roleLower == "game_master" || roleLower == "developer" || s.isEligibleFounderAccount(ctx, accountID) {
 		_, _, _ = s.ProvisionGMCharacter(ctx, accountID, charID, classID)
 	}
 
