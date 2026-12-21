@@ -53,6 +53,19 @@ static func play_skill(
 		"warrior_shield_guard":
 			_spawn_rune_circle(parent, caster_origin, Color(0.35, 0.72, 1.0), Color(1.0, 0.86, 0.38), 1.7, 1.2, 0.0)
 			_spawn_barrier_dome(parent, caster_origin, Color(0.38, 0.76, 1.0), Color(0.95, 0.88, 0.45), 1.15, 1.1)
+		"warrior_cleave", "warrior_meteor_slash", "warrior_heavy_slash", "warrior_armor_break":
+			_spawn_prep_glint(parent, muzzle_pos, skill.accent_color, 0.16)
+			_spawn_slash_arc(parent, caster_origin, yaw, skill.accent_color, Color(1.0, 0.85, 0.35), 3.3, 45.0, 0.34)
+			_spawn_shockwave_ring(parent, target_pos, skill.accent_color, 3.2, 0.45, 0.10)
+			_spawn_impact_sparks(parent, target_pos + Vector3(0, 0.9, 0), skill.accent_color, 22, 0.10)
+		"warrior_earth_shatter", "warrior_blade_storm", "warrior_judgment":
+			var w_anchor := caster_node if caster_node != null and is_instance_valid(caster_node) else parent
+			var w_local := Vector3.ZERO if w_anchor == caster_node else caster_origin
+			_spawn_whirlwind_vfx(w_anchor, w_local, skill.accent_color, Color(1.0, 0.88, 0.35), 3.6, 0.85)
+			_spawn_rune_circle(parent, caster_origin, skill.accent_color, Color(1.0, 0.82, 0.25), 4.2, 1.1, 0.0)
+			_spawn_shockwave_ring(parent, caster_origin, skill.accent_color, 4.5, 0.50, 0.08)
+			_spawn_shockwave_ring(parent, caster_origin, Color(1.0, 0.85, 0.32), 5.0, 0.55, 0.22)
+			_spawn_impact_sparks(parent, caster_origin + Vector3(0, 0.8, 0), skill.accent_color, 30, 0.12)
 
 		# ======================== MAGE ========================
 		"mage_bolt":
@@ -72,6 +85,19 @@ static func play_skill(
 			_spawn_rune_circle(parent, caster_origin, Color(0.38, 0.92, 1.0), Color(0.90, 0.98, 1.0), 3.8, 1.15, 0.0)
 			_spawn_shockwave_ring(parent, caster_origin, Color(0.45, 0.95, 1.0), 4.0, 0.55, 0.06)
 			_spawn_frost_crystals(parent, caster_origin, 3.0, 1.05)
+		"mage_meteor_storm", "mage_astral_cataclysm":
+			_spawn_rune_circle(parent, target_pos, skill.accent_color, Color(1.0, 0.85, 0.35), 4.8, 1.35, 0.0)
+			for off in [Vector3.ZERO, Vector3(1.6, 0, 1.2), Vector3(-1.5, 0, -1.1)]:
+				_spawn_divine_column(parent, target_pos + off, skill.accent_color, 0.75)
+			_spawn_shockwave_ring(parent, target_pos, skill.accent_color, 4.8, 0.55, 0.08)
+			_spawn_shockwave_ring(parent, target_pos, Color(1.0, 0.82, 0.32), 5.2, 0.65, 0.24)
+			_spawn_impact_sparks(parent, target_pos + Vector3(0, 1.0, 0), skill.accent_color, 32, 0.12)
+		"mage_blizzard", "mage_thunderstorm", "mage_void_explosion":
+			var m_center := caster_origin if skill.kind == "nova" else target_pos
+			_spawn_rune_circle(parent, m_center, skill.accent_color, Color.WHITE, 4.5, 1.25, 0.0)
+			_spawn_shockwave_ring(parent, m_center, skill.accent_color, 4.6, 0.55, 0.06)
+			_spawn_frost_crystals(parent, m_center, 3.6, 1.1)
+			_spawn_impact_sparks(parent, m_center + Vector3(0, 1.0, 0), skill.accent_color, 28, 0.10)
 
 		# ======================== ARCHER ========================
 		"archer_quick_shot":
@@ -91,6 +117,18 @@ static func play_skill(
 		"archer_evasive_step":
 			_spawn_shockwave_ring(parent, caster_origin, Color(0.35, 0.95, 0.60), 2.0, 0.38, 0.0)
 			_spawn_shadow_afterimage(parent, caster_origin, yaw, Color(0.35, 0.95, 0.65, 0.45), 0.45)
+		"archer_phantom_volley":
+			var p_dist := maxf(caster_origin.distance_to(target_pos), 6.0)
+			var p_time := travel_time_override if travel_time_override > 0.0 else 0.24
+			for ang in [-20.0, -10.0, 0.0, 10.0, 20.0]:
+				var dir := flat_dir.rotated(Vector3.UP, deg_to_rad(ang))
+				_spawn_arrow_projectile(parent, muzzle_pos, caster_origin + dir * p_dist + Vector3(0, 1.0, 0), skill.accent_color, p_time, ang == 0.0)
+		"archer_arrow_rain", "archer_storm_arrows", "archer_celestial_barrage", "archer_explosive_arrow":
+			_spawn_rune_circle(parent, target_pos, skill.accent_color, Color(0.95, 0.92, 0.45), 4.4, 1.15, 0.0)
+			for off in [Vector3(0.45, 5.5, 0.35), Vector3(1.2, 5.8, 0.9), Vector3(-1.1, 5.4, -0.8)]:
+				_spawn_arrow_projectile(parent, target_pos + off, target_pos + Vector3(off.x * 0.4, 0.2, off.z * 0.4), skill.accent_color, 0.26, true)
+			_spawn_shockwave_ring(parent, target_pos, skill.accent_color, 4.2, 0.50, 0.18)
+			_spawn_impact_sparks(parent, target_pos + Vector3(0, 0.8, 0), skill.accent_color, 26, 0.22)
 
 		# ======================== THIEF ========================
 		"thief_dagger_strike":
@@ -107,6 +145,18 @@ static func play_skill(
 		"thief_smoke_veil":
 			_spawn_rune_circle(parent, caster_origin, Color(0.42, 0.18, 0.68), Color(0.72, 0.35, 0.98), 2.4, 1.0, 0.0)
 			_spawn_smoke_burst(parent, caster_origin, Color(0.28, 0.14, 0.42), 26, 1.2)
+		"thief_backstab", "thief_phantom_exec", "thief_nightfall":
+			_spawn_shadow_afterimage(parent, caster_origin, yaw, Color(0.55, 0.22, 0.88, 0.60), 0.50)
+			_spawn_slash_arc(parent, caster_origin, yaw, skill.accent_color, Color(0.95, 0.25, 0.48), 2.6, -38.0, 0.24)
+			_spawn_slash_arc(parent, caster_origin, yaw, Color(0.95, 0.25, 0.48), skill.accent_color, 2.6, 38.0, 0.26, 0.10)
+			_spawn_smoke_burst(parent, target_pos, Color(0.42, 0.18, 0.68), 18, 0.65, 0.08)
+			_spawn_impact_sparks(parent, target_pos + Vector3(0, 1.0, 0), skill.accent_color, 24, 0.10)
+		"thief_death_blossom", "thief_crimson_dance", "thief_shadow_clone":
+			_spawn_rune_circle(parent, caster_origin, skill.accent_color, Color(0.95, 0.28, 0.45), 3.6, 0.95, 0.0)
+			for rot_off in [-40.0, 0.0, 40.0]:
+				_spawn_slash_arc(parent, caster_origin, yaw + deg_to_rad(rot_off), skill.accent_color, Color(0.95, 0.28, 0.48), 3.0, rot_off, 0.26)
+			_spawn_shockwave_ring(parent, caster_origin, skill.accent_color, 3.8, 0.45, 0.08)
+			_spawn_impact_sparks(parent, caster_origin + Vector3(0, 1.0, 0), skill.accent_color, 26, 0.10)
 
 		# ======================== CLERIC ========================
 		"cleric_heal":
@@ -129,6 +179,20 @@ static func play_skill(
 				if bg != null:
 					bg.position = caster_origin
 					parent.add_child(bg)
+		"cleric_divine_judgment", "cleric_radiant_nova", "cleric_sanctuary":
+			var c_center := caster_origin if skill.kind == "nova" else target_pos
+			_spawn_rune_circle(parent, c_center, Color(1.0, 0.88, 0.38), Color(1.0, 0.98, 0.85), 4.6, 1.35, 0.0)
+			_spawn_divine_column(parent, c_center, Color(1.0, 0.92, 0.52), 1.15)
+			_spawn_shockwave_ring(parent, c_center, Color(1.0, 0.88, 0.40), 4.4, 0.55, 0.10)
+			_spawn_rising_motes(parent, c_center, Color(1.0, 0.95, 0.68), 26, 1.05)
+		"cleric_seraphic_heal", "cleric_heavens_grace", "cleric_purification":
+			_spawn_rune_circle(parent, caster_origin, Color(1.0, 0.90, 0.45), Color(0.75, 0.98, 0.72), 2.8, 1.25, 0.0)
+			_spawn_rising_motes(parent, caster_origin, Color(1.0, 0.94, 0.62), 24, 1.2)
+			if ResourceLoader.exists(REEBOO_BUFF_GAIN):
+				var cbg := (load(REEBOO_BUFF_GAIN) as PackedScene).instantiate() as Node3D
+				if cbg != null:
+					cbg.position = caster_origin
+					parent.add_child(cbg)
 		_:
 			# Progression-tree skills get a class-colored fallback effect even when they
 			# do not have a bespoke signature sequence above.
