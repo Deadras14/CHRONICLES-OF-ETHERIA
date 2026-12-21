@@ -5,7 +5,7 @@ extends Control
 ## compact non-overlapping icon markers with hover/click tooltips, player facing,
 ## legend, and the 10-region progression selector.
 
-const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
+# Unified Kenney UI Pack 2.0 Dark-Fantasy Theme (replaces legacy Classic Dark Fantasy theme)
 const MARKER_DIR := "res://assets/ui/map_quest_markers/Map-and-Quest-Markers-Free-Sampler/png/no-tile/64px/"
 
 const MARKER_ICONS := {

@@ -5,8 +5,7 @@ extends PanelContainer
 ## Supports Global, Local, Party, Guild, Whisper (/r reply), System announcements,
 ## clickable player context actions, unread badge, resize, collapse, and notification SFX.
 
-const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
-const PANEL_TEX_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/windows_panels/panel_iron_dark.png"
+# Unified Kenney UI Pack 2.0 Dark-Fantasy Theme (replaces legacy Classic Dark Fantasy theme)
 
 const CHANNELS: Array[String] = ["global", "local", "party", "guild", "whisper"]
 const MAX_RENDERED_LINES := 120

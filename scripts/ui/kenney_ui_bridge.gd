@@ -192,10 +192,44 @@ static func build_global_theme() -> Theme:
 	t.set_stylebox("background", "ProgressBar", make_progress_bg_style())
 	t.set_stylebox("fill", "ProgressBar", make_progress_fill_style("gold"))
 
+	# Unified LineEdits & Tooltips & ScrollBars
+	var le_norm := make_panel_style(true, Color(0.36, 0.42, 0.56, 0.72))
+	le_norm.content_margin_left = 10
+	le_norm.content_margin_right = 10
+	le_norm.content_margin_top = 6
+	le_norm.content_margin_bottom = 6
+	var le_focus := make_panel_style(true, COL_GOLD)
+	le_focus.content_margin_left = 10
+	le_focus.content_margin_right = 10
+	le_focus.content_margin_top = 6
+	le_focus.content_margin_bottom = 6
+	t.set_stylebox("normal", "LineEdit", le_norm)
+	t.set_stylebox("focus", "LineEdit", le_focus)
+	t.set_color("font_color", "LineEdit", COL_TEXT_PRIMARY)
+	t.set_color("font_placeholder_color", "LineEdit", COL_TEXT_MUTED)
+	t.set_stylebox("panel", "TooltipPanel", make_panel_style(false, COL_GOLD))
+	t.set_color("font_color", "TooltipLabel", COL_TEXT_PRIMARY)
+
+	var sb_grab := StyleBoxFlat.new()
+	sb_grab.bg_color = Color(0.84, 0.68, 0.38, 0.75)
+	sb_grab.set_corner_radius_all(4)
+	var sb_track := StyleBoxFlat.new()
+	sb_track.bg_color = Color(0.05, 0.07, 0.13, 0.85)
+	sb_track.set_corner_radius_all(4)
+	t.set_stylebox("grabber", "VScrollBar", sb_grab)
+	t.set_stylebox("grabber_highlight", "VScrollBar", sb_grab)
+	t.set_stylebox("scroll", "VScrollBar", sb_track)
+	t.set_stylebox("grabber", "HScrollBar", sb_grab)
+	t.set_stylebox("scroll", "HScrollBar", sb_track)
+
 	# Unified Labels
 	t.set_color("font_color", "Label", COL_TEXT_PRIMARY)
 	_cached_global_theme = t
 	return t
+
+
+static func save_theme_resource(path: String = "res://assets/ui/etheria_kenney_theme.tres") -> Error:
+	return ResourceSaver.save(build_global_theme(), path)
 
 
 static func apply_theme(target: Node) -> void:

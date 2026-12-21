@@ -5,7 +5,7 @@ extends Control
 ## Tabs: Job Advancement (Jobs 1-4), Pet Companions & Hatching (75/23/2%),
 ## Daily 28-Day Login Calendar & Weekly, Fair Gameplay Shop (Earned Gold), and Achievements.
 
-const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
+# Unified Kenney UI Pack 2.0 Dark-Fantasy Theme (replaces legacy Classic Dark Fantasy theme)
 
 signal advance_job_requested()
 signal stat_allocate_requested(stat_key: String)
@@ -35,8 +35,7 @@ var _gold: int = 0
 
 
 func _ready() -> void:
-	if ResourceLoader.exists(CLASSIC_THEME_PATH):
-		theme = load(CLASSIC_THEME_PATH) as Theme
+	KenneyUIBridge.apply_theme(self)
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()

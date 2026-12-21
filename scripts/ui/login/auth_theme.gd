@@ -151,12 +151,7 @@ static func style_primary_button(btn: Button) -> void:
 	btn.add_theme_color_override("font_disabled_color", Color(0.65, 0.65, 0.68, 0.6))
 	btn.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.14, 0.85))
 	btn.add_theme_constant_override("outline_size", 2)
-	# FIELDWARD ornate green-gold frame subtly deepened for modern dark-fantasy contrast
-	btn.add_theme_stylebox_override("normal", _make_fw_button_sb(TEX_BTN_GREEN_NORMAL, 28.0, Color(0.76, 0.88, 1.08, 1.0)))
-	btn.add_theme_stylebox_override("hover", _make_fw_button_sb(TEX_BTN_GREEN_HOVER, 28.0, Color(0.94, 1.04, 1.18, 1.0)))
-	btn.add_theme_stylebox_override("pressed", _make_fw_button_sb(TEX_BTN_GREEN_PRESSED, 28.0, Color(0.68, 0.78, 0.96, 1.0)))
-	btn.add_theme_stylebox_override("focus", _make_fw_button_sb(TEX_BTN_GREEN_HOVER, 28.0, Color(0.90, 0.98, 1.15, 1.0)))
-	btn.add_theme_stylebox_override("disabled", _make_fw_button_sb(TEX_BTN_GREEN_DISABLED, 28.0, Color(0.65, 0.70, 0.78, 0.75)))
+	KenneyUIBridge.style_button(btn, "gold")
 
 
 static func style_secondary_button(btn: Button) -> void:
@@ -172,11 +167,7 @@ static func style_secondary_button(btn: Button) -> void:
 	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.56, 0.62, 0.6))
 	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.85))
 	btn.add_theme_constant_override("outline_size", 2)
-	btn.add_theme_stylebox_override("normal", _make_fw_button_sb(TEX_BTN_DARK_NORMAL, 26.0, Color(0.84, 0.88, 1.04, 1.0)))
-	btn.add_theme_stylebox_override("hover", _make_fw_button_sb(TEX_BTN_DARK_HOVER, 26.0, Color(1.0, 1.0, 1.12, 1.0)))
-	btn.add_theme_stylebox_override("pressed", _make_fw_button_sb(TEX_BTN_DARK_PRESSED, 26.0, Color(0.75, 0.80, 0.94, 1.0)))
-	btn.add_theme_stylebox_override("focus", _make_fw_button_sb(TEX_BTN_DARK_HOVER, 26.0, Color(0.95, 0.98, 1.08, 1.0)))
-	btn.add_theme_stylebox_override("disabled", _make_fw_button_sb(TEX_BTN_DARK_DISABLED, 26.0, Color(0.65, 0.68, 0.75, 0.75)))
+	KenneyUIBridge.style_button(btn, "default")
 
 
 static func style_link_button(btn: Button) -> void:

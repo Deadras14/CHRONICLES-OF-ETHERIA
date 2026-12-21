@@ -5,7 +5,7 @@ extends Control
 ## Tabs: PvP Arena (1v1/3v3), 5v5 Guild Battle (Crystal Conquest),
 ## Top 10 Leaderboards (Individual & Guild), Mail Inbox, and Redeem Reward Code.
 
-const CLASSIC_THEME_PATH := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/godot_theme/classic_rpg_theme.tres"
+# Unified Kenney UI Pack 2.0 Dark-Fantasy Theme (replaces legacy Classic Dark Fantasy theme)
 
 signal queue_join_requested(mode: String)
 signal queue_leave_requested()
@@ -24,8 +24,7 @@ var _queued_mode: String = ""
 
 
 func _ready() -> void:
-	if ResourceLoader.exists(CLASSIC_THEME_PATH):
-		theme = load(CLASSIC_THEME_PATH) as Theme
+	KenneyUIBridge.apply_theme(self)
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
