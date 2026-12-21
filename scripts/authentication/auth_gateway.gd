@@ -197,6 +197,35 @@ func _create_http_request(timeout_sec: float) -> HTTPRequest:
 	return http
 
 
+## Generic authenticated JSON request to the Go backend (single shared client API layer).
+## on_done signature: func(ok: bool, http_code: int, data: Dictionary) -> void
+## Never logs the session token. Returns ERR_UNAUTHORIZED when not logged in.
+func api_request(method: int, path: String, body: Dictionary, on_done: Callable) -> Error:
+	if session_token.is_empty():
+		if on_done.is_valid():
+			on_done.call(false, 401, {"error": "Not authenticated."})
+		return ERR_UNAUTHORIZED
+	var http := _create_http_request(REQUEST_TIMEOUT_SECONDS)
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, resp: PackedByteArray) -> void:
+		http.queue_free()
+		var data := _parse_json_dict(resp)
+		var ok := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
+		if on_done.is_valid():
+			on_done.call(ok, code if result == HTTPRequest.RESULT_SUCCESS else 0, data)
+	)
+	var headers := PackedStringArray(["Authorization: Bearer " + session_token])
+	var payload := ""
+	if method != HTTPClient.METHOD_GET:
+		headers.append("Content-Type: application/json")
+		payload = JSON.stringify(body)
+	var err := http.request(base_url + path, headers, method, payload)
+	if err != OK:
+		http.queue_free()
+		if on_done.is_valid():
+			on_done.call(false, 0, {"error": "Could not start request."})
+	return err
+
+
 func _load_dev_ca_cert() -> X509Certificate:
 	if not FileAccess.file_exists(DEV_TLS_CERT_PATH):
 		return null

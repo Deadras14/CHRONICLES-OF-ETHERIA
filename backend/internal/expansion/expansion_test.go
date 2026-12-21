@@ -56,15 +56,15 @@ func TestJob3And4LockedFutureContent(t *testing.T) {
 
 func TestStatAllocationManualAndAuto(t *testing.T) {
 	st := StatBlock{STR: 5, AGI: 5, VIT: 5, INT: 5, DEX: 5, LUK: 5, Unspent: 10}
-	if StatIncreaseCost(5) != 2 || StatIncreaseCost(11) != 3 {
-		t.Fatalf("unexpected stat threshold costs")
+	if StatIncreaseCost(5) != 1 || StatIncreaseCost(11) != 1 {
+		t.Fatalf("expected one stat point per +1 stat")
 	}
-	if ok, rsn := AllocateSingleStat(&st, "str"); !ok || st.STR != 6 || st.Unspent != 8 {
+	if ok, rsn := AllocateSingleStat(&st, "str"); !ok || st.STR != 6 || st.Unspent != 9 {
 		t.Fatalf("manual allocate failed: %v %s", ok, rsn)
 	}
-	// Auto allocate must preserve STR=6 and spend remaining 8 points
+	// Auto allocate must preserve STR=6 and spend the remaining nine points.
 	inc, okP := AutoAllocateStats(&st, "tank")
-	if !okP || inc != 4 || st.STR < 6 || st.VIT <= 5 {
+	if !okP || inc != 9 || st.STR < 6 || st.VIT <= 5 {
 		t.Fatalf("auto allocate failed: inc=%d st=%+v", inc, st)
 	}
 	jlv, _, gained := ApplyJobXP(1, 0, 500)

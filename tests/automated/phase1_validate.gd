@@ -154,8 +154,8 @@ func _check_script_parsing() -> void:
 			continue
 		_check(script.can_instantiate(), "Script cannot be instantiated: " + path)
 	_check(
-		str(ProjectSettings.get_setting("application/run/main_scene", "")) == MAIN_SCENE,
-		"Main scene must be " + MAIN_SCENE
+		str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/ui/login/login_screen.tscn",
+		"Project should launch through the login screen"
 	)
 	print("  scripts_checked=%d" % PHASE1_SCRIPTS.size())
 
@@ -172,7 +172,7 @@ func _check_resources_and_scenes() -> void:
 	var main_instance := (load(MAIN_SCENE) as PackedScene).instantiate()
 	_check(main_instance is MainScene, "Main scene root must use MainScene script")
 	_check(main_instance.get_node_or_null("World") != null, "Main scene must contain World")
-	_check(main_instance.get_node_or_null("UILayer/PlayerHUD") is PlayerHud, "Main scene must contain UILayer/PlayerHUD")
+	_check(main_instance.get_node_or_null("UILayer") is CanvasLayer, "Main scene must contain the UI canvas layer")
 	_check(main_instance.get_node_or_null("World/PlayerSpawn") is Marker3D, "Main scene must contain World/PlayerSpawn")
 	main_instance.free()
 
@@ -563,7 +563,8 @@ func _check_camera() -> void:
 			await _free_arena()
 			return
 		_check(rig.get_parent() == player, "CameraRig must be attached to the player root, not the visual")
-		_check(is_equal_approx(rig.min_distance, 2.5) and is_equal_approx(rig.max_distance, 9.0), "Camera zoom limits should be 2.5m to 9.0m")
+		_check(is_equal_approx(rig.min_distance, 3.2) and is_equal_approx(rig.max_distance, 9.5), "Camera zoom limits should be 3.2m to 9.5m")
+		rig.smooth_rotation = false
 
 		rig.set_orbit(0.0, deg_to_rad(20.0))
 		rig.set_distance(5.5, true)
@@ -641,7 +642,8 @@ func _check_input_handling() -> void:
 		player.free()
 		return
 	_check(input_node.is_input_enabled(), "Local authority should enable input")
-	_check(input_node.is_mouse_captured(), "Local authority should capture the mouse")
+	_check(not input_node.is_mouse_captured(), "Local authority should leave the cursor available for UI; camera orbit starts with right mouse")
+	rig.smooth_rotation = false
 	rig.set_orbit(0.0, deg_to_rad(20.0))
 	rig.set_distance(5.5, true)
 
@@ -659,10 +661,21 @@ func _check_input_handling() -> void:
 	_check(sampled.sequence == 1, "sample_input should produce sequence 1, got %d" % sampled.sequence)
 	_check(is_equal_approx(sampled.camera_yaw, rig.get_yaw()), "sample_input should stamp the camera yaw")
 
+	var orbit_press := InputEventMouseButton.new()
+	orbit_press.button_index = MOUSE_BUTTON_RIGHT
+	orbit_press.pressed = true
+	input_node._unhandled_input(orbit_press)
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(100.0, 0.0)
 	input_node._unhandled_input(motion)
-	_check(absf(rig.get_yaw() - (-0.25)) < 0.0001, "Captured mouse motion should orbit yaw by -100*sensitivity, got %.4f" % rig.get_yaw())
+	_check(absf(rig.get_yaw() - (-0.25)) < 0.0001, "Right-button mouse motion should orbit yaw by -100*sensitivity, got %.4f" % rig.get_yaw())
+	var orbit_release := InputEventMouseButton.new()
+	orbit_release.button_index = MOUSE_BUTTON_RIGHT
+	orbit_release.pressed = false
+	input_node._unhandled_input(orbit_release)
+	var yaw_after_orbit_release: float = rig.get_yaw()
+	input_node._unhandled_input(motion)
+	_check(is_equal_approx(rig.get_yaw(), yaw_after_orbit_release), "Mouse motion after right-button release must not orbit the camera")
 
 	var wheel_up := InputEventMouseButton.new()
 	wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
@@ -680,24 +693,18 @@ func _check_input_handling() -> void:
 	escape.physical_keycode = KEY_ESCAPE
 	escape.pressed = true
 	input_node._unhandled_input(escape)
-	_check(not input_node.is_mouse_captured(), "Escape should release mouse capture")
+	_check(not input_node.is_mouse_captured(), "Escape should leave the cursor released")
 	_check(input_node.is_input_enabled(), "Escape must not disable keyboard/player input")
 	var yaw_after_release: float = rig.get_yaw()
 	input_node._unhandled_input(motion)
 	_check(is_equal_approx(rig.get_yaw(), yaw_after_release), "Mouse motion after Escape release must not orbit the camera")
-
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	input_node._unhandled_input(click)
-	_check(input_node.is_mouse_captured(), "Left click should recapture the mouse after Escape release")
 
 	player.release_local_authority()
 	_check(not input_node.is_input_enabled() and not input_node.is_mouse_captured(), "Releasing authority must disable input and release mouse capture")
 	player.queue_free()
 	await process_frame
 	await process_frame
-	print("  Action sampling, mouse orbit, wheel zoom, Escape release, and click recapture verified")
+	print("  Action sampling, right-button orbit, wheel zoom, and Escape handling verified")
 
 
 func _check_networking_architecture() -> void:
@@ -855,19 +862,17 @@ func _check_main_integration() -> void:
 	_check(player.is_on_floor(), "Main-spawned player should settle onto the arena floor")
 	_check(absf(player.global_position.y) < 0.12, "Main-spawned player should stand at floor height, y=%.3f" % player.global_position.y)
 
-	var hud := main.get_node("UILayer/PlayerHUD") as PlayerHud
-	_check(hud != null and hud.get_bound_player() == player, "Main HUD must bind to the spawned player")
+	var hud := main.get_node_or_null("WorldHud") as WorldHud
+	_check(hud != null and hud._player == player, "World HUD must bind to the spawned player")
 	if hud != null:
-		_check(hud.get_displayed_name() == "Wanderer", "Main HUD name should be Wanderer, got " + hud.get_displayed_name())
-		_check(hud.get_displayed_level() == "Lv. 1", "Main HUD level should be Lv. 1")
-		_check(hud.get_displayed_class() == "Swordsman", "Main HUD class should be Swordsman")
-		_check(hud.get_displayed_hit_points_text() == "100 / 100", "Main HUD HP should be 100 / 100")
-		_check(hud.get_displayed_skill_points_text() == "50 / 50", "Main HUD SP should be 50 / 50")
+		_check(hud._name_label != null and hud._name_label.text == "Wanderer", "World HUD name should be Wanderer")
+		_check(hud._meta_label != null and hud._meta_label.text.contains("Lv. 1"), "World HUD level should be Lv. 1")
+		_check(hud._hp_label != null and hud._hp_label.text == "HP: %d / %d" % [player.get_hit_points(), player.get_max_hit_points()], "World HUD HP should match player vitals")
 		player.set_vitals(64, 100, 21, 50)
-		_check(hud.get_displayed_hit_points_text() == "64 / 100", "Main HUD HP should update from player signal")
-		_check(hud.get_displayed_skill_points_text() == "21 / 50", "Main HUD SP should update from player signal")
+		_check(hud._hp_label != null and hud._hp_label.text == "HP: 64 / 100", "World HUD HP should update from player signal")
 		player.set_character_identity("Aria", 5, "Knight")
-		_check(hud.get_displayed_name() == "Aria" and hud.get_displayed_level() == "Lv. 5" and hud.get_displayed_class() == "Knight", "Main HUD identity should update from player signal")
+		_check(hud._name_label != null and hud._name_label.text == "Aria", "World HUD name should update from player signal")
+		_check(hud._meta_label != null and hud._meta_label.text.contains("Lv. 5") and hud._meta_label.text.contains("Knight"), "World HUD level and class should update from player signal")
 
 	main.queue_free()
 	await process_frame

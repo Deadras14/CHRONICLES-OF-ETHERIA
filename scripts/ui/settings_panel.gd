@@ -80,7 +80,7 @@ func _build_ui() -> void:
 
 	_panel = PanelContainer.new()
 	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(620, 500), get_viewport_rect().size)
-	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(_panel)
 
 	var vbox := VBoxContainer.new()
@@ -252,7 +252,7 @@ func _build_confirmation_dialog(f_title: Font, f_body: Font) -> void:
 
 	var modal := PanelContainer.new()
 	modal.custom_minimum_size = Vector2(420, 200)
-	modal.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	modal.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	cc.add_child(modal)
 
 	var mvb := VBoxContainer.new()

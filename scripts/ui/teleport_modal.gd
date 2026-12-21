@@ -42,7 +42,7 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(620, 440)
-	panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -76,7 +76,7 @@ func _build_ui() -> void:
 
 	_confirm_box = PanelContainer.new()
 	_confirm_box.visible = false
-	_confirm_box.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	_confirm_box.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	vbox.add_child(_confirm_box)
 
 	var ch := HBoxContainer.new()

@@ -18,7 +18,16 @@ func setup(class_id: String, level: int) -> void:
 	_level = maxi(level, 1)
 	_unspent_points = maxi(_level - 1, 0) * 3
 	_allocations.clear()
-	# Seed default starter basic skill at rank 1 without spending extra
+	# Every new character starts with one real class skill, free of skill-point cost.
+	var starter_skill_id := ""
+	match _class_id:
+		"warrior": starter_skill_id = "warrior_basic"
+		"mage": starter_skill_id = "mage_bolt"
+		"archer": starter_skill_id = "archer_quick_shot"
+		"thief": starter_skill_id = "thief_dagger_strike"
+		"cleric": starter_skill_id = "cleric_heal"
+	if not starter_skill_id.is_empty():
+		_allocations[starter_skill_id] = 1
 	var tree := SkillTreeCatalog.get_tree_for_class(_class_id)
 	var page0: Array[String] = []
 	var page1: Array[String] = []
@@ -64,11 +73,6 @@ func get_unlocked_active_skills(max_count: int = 6) -> Array[SkillData]:
 			out.append(s)
 			if out.size() >= max_count:
 				return out
-	for s in ClassSkillRegistry.get_skills_for_class(_class_id):
-		if not s.is_passive and not out.has(s):
-			out.append(s)
-			if out.size() >= max_count:
-				break
 	return out
 
 
@@ -107,6 +111,7 @@ func upgrade_skill(skill_id: String) -> Dictionary:
 		return chk
 	_unspent_points -= 1
 	_allocations[skill_id] = get_rank(skill_id) + 1
+	_sync_server_tree("upgrade", skill_id)
 	skill_tree_updated.emit()
 	skill_tree_feedback.emit("Upgraded %s to Rank %d!" % [target.skill_name, _allocations[skill_id]], false)
 	return {"ok": true, "rank": _allocations[skill_id], "unspent_points": _unspent_points}
@@ -114,10 +119,15 @@ func upgrade_skill(skill_id: String) -> Dictionary:
 
 func reset_skills() -> void:
 	var spent := 0
+	var starter_skill_id := _starter_skill_id()
 	for r in _allocations.values():
 		spent += int(r)
 	_allocations.clear()
-	_unspent_points += spent
+	if not starter_skill_id.is_empty():
+		_allocations[starter_skill_id] = 1
+		spent -= 1
+	_unspent_points += maxi(spent, 0)
+	_sync_server_tree("reset")
 	skill_tree_updated.emit()
 	skill_tree_feedback.emit("Skill allocations reset (%d points available)." % _unspent_points, false)
 
@@ -128,6 +138,63 @@ func get_rank(skill_id: String) -> int:
 
 func get_unspent_points() -> int:
 	return _unspent_points
+
+
+func _sync_server_tree(action: String, skill_id: String = "") -> void:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not gw.has_method("api_request") or not (gw.get("selected_character") is Dictionary):
+		return
+	var ch: Dictionary = gw.get("selected_character")
+	var char_id := int(ch.get("id", ch.get("character_id", 0)))
+	if char_id <= 0:
+		return
+	var body := {"character_id": char_id, "skill_id": skill_id}
+	gw.api_request(HTTPClient.METHOD_POST, "/api/progression/skill_tree?action=%s" % action, body,
+		func(ok: bool, code: int, data: Dictionary) -> void:
+			if not ok:
+				push_warning("[SKILL_TREE_SYNC] %s rejected (code %d): %s" % [action, code, str(data.get("error", "request failed"))])
+				_reload_server_tree(gw, char_id)
+				return
+			_apply_server_tree(data)
+	)
+
+
+func _reload_server_tree(gw: Node, char_id: int) -> void:
+	gw.api_request(HTTPClient.METHOD_GET, "/api/progression/skill_tree?character_id=%d" % char_id, {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if ok:
+				_apply_server_tree(data)
+	)
+
+
+func reload_from_server() -> void:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not gw.has_method("api_request") or not (gw.get("selected_character") is Dictionary):
+		return
+	var ch: Dictionary = gw.get("selected_character")
+	var char_id := int(ch.get("id", ch.get("character_id", 0)))
+	if char_id > 0:
+		_reload_server_tree(gw, char_id)
+
+
+func _apply_server_tree(data: Dictionary) -> void:
+	if data.get("allocations") is Dictionary:
+		_allocations = (data["allocations"] as Dictionary).duplicate()
+	var starter_skill_id := _starter_skill_id()
+	if not starter_skill_id.is_empty() and get_rank(starter_skill_id) < 1:
+		_allocations[starter_skill_id] = 1
+	_unspent_points = maxi(int(data.get("unspent_points", _unspent_points)), 0)
+	skill_tree_updated.emit()
+
+
+func _starter_skill_id() -> String:
+	match _class_id:
+		"warrior": return "warrior_basic"
+		"mage": return "mage_bolt"
+		"archer": return "archer_quick_shot"
+		"thief": return "thief_dagger_strike"
+		"cleric": return "cleric_heal"
+	return ""
 
 
 func get_level() -> int:

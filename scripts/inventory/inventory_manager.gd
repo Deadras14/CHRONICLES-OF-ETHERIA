@@ -16,11 +16,13 @@ const CONSUMABLE_COOLDOWN := 1.0
 
 var capacity: int = DEFAULT_CAPACITY
 var _class_id: String = "warrior"
+var _allocated_primary_stats: Dictionary = {}
 var _level: int = 1
 var _slots: Array = [] # Array of null or {item_id: String, quantity: int, instance_id: String, enhancement_level: int}
 var _equipped: Dictionary = {} # slot_name -> {item_id: String, instance_id: String, enhancement_level: int}
 var _player: PlayerController
 var _consumable_cd: float = 0.0
+var _enhance_in_flight: bool = false
 var _next_instance_seq: int = 1
 var _rng := RandomNumberGenerator.new()
 
@@ -32,8 +34,13 @@ func _ready() -> void:
 
 func setup(char_data: Dictionary, player: PlayerController = null) -> void:
 	_player = player
+	var role := str(char_data.get("account_role", char_data.get("role", "player"))).to_lower().strip_edges()
+	capacity = 64 if role in ["gm", "game_master", "developer"] else DEFAULT_CAPACITY
 	_class_id = str(char_data.get("class_id", "warrior")).to_lower()
 	_level = clampi(int(char_data.get("level", 1)), 1, 100)
+	_allocated_primary_stats.clear()
+	for stat_key in ["str", "agi", "vit", "int", "dex", "luk"]:
+		_allocated_primary_stats[stat_key] = maxi(0, int(char_data.get("stat_" + stat_key, 5)) - 5)
 	_slots.resize(capacity)
 	for i in capacity:
 		_slots[i] = null
@@ -242,6 +249,7 @@ func equip_from_slot(slot_idx: int, preferred_slot: String = "") -> bool:
 	if (target_slot == "ring_1" or target_slot == "ring_2") and (preferred_slot == "ring_1" or preferred_slot == "ring_2"):
 		target_slot = preferred_slot
 
+	_server_sync("equip", {"slot_index": slot_idx, "equip_slot": target_slot})
 	var prev_entry: Variant = _equipped.get(target_slot, null)
 	_equipped[target_slot] = {
 		"item_id": item.item_id,
@@ -276,6 +284,7 @@ func unequip_slot(slot_name: String) -> bool:
 		inventory_feedback.emit("Inventory is full! Cannot unequip.", true)
 		return false
 	_equipped.erase(slot_name)
+	_server_sync("unequip", {"equip_slot": slot_name})
 	_slots[free_idx] = {
 		"item_id": str(eq_entry["item_id"]),
 		"quantity": 1,
@@ -331,6 +340,50 @@ func enhance_item(
 	var cur_gold := quest_mgr.get_gold() if quest_mgr != null else (int(gw.selected_character.get("gold", 0)) if gw != null and gw.selected_character is Dictionary else 99999)
 	if cur_gold < gold_cost:
 		return {"ok": false, "message": "Need %d Gold (have %d)." % [gold_cost, cur_gold]}
+	if gw != null and gw.has_method("api_request") and gw.get("selected_character") is Dictionary and not str(gw.get("session_token")).is_empty():
+		if _enhance_in_flight:
+			return {"ok": false, "message": "Enhancement request is still processing."}
+		var char_data: Dictionary = gw.get("selected_character")
+		var char_id := int(char_data.get("id", char_data.get("character_id", 0)))
+		if char_id <= 0:
+			return {"ok": false, "message": "No active character."}
+		_enhance_in_flight = true
+		gw.api_request(HTTPClient.METHOD_POST, "/api/inventory?action=enhance", {
+			"character_id": char_id, "slot_index": slot_idx, "equip_slot": equip_slot,
+			"use_protection": use_protection, "use_lucky": use_lucky,
+		}, func(ok: bool, code: int, data: Dictionary) -> void:
+			_enhance_in_flight = false
+			if not ok:
+				var message := str(data.get("error", "Enhancement failed (code %d)." % code))
+				inventory_feedback.emit("Server: %s" % message, true)
+				enhancement_finished.emit(false, item_id, cur_enh, message)
+				return
+			var new_level := int(data.get("enhancement_level", cur_enh))
+			var succeeded := bool(data.get("succeeded", false))
+			var message := "Enhancement Succeeded! %s is now +%d!" % [item.item_name, new_level] if succeeded else "Enhancement Failed! %s remained at +%d." % [item.item_name, new_level]
+			if is_equipped:
+				var eq: Dictionary = _equipped.get(equip_slot, {})
+				if not eq.is_empty():
+					eq["enhancement_level"] = new_level
+					_equipped[equip_slot] = eq
+			else:
+				var bag: Dictionary = get_slot(slot_idx)
+				if not bag.is_empty():
+					bag["enhancement_level"] = new_level
+					_slots[slot_idx] = bag
+			var authoritative_gold := int(data.get("gold_remaining", cur_gold - gold_cost))
+			char_data["gold"] = authoritative_gold
+			gw.set("selected_character", char_data)
+			if quest_mgr != null:
+				quest_mgr.set_authoritative_gold(authoritative_gold)
+			_sync_player_stats_and_visuals()
+			reload_from_server()
+			inventory_changed.emit()
+			equipment_changed.emit()
+			enhancement_finished.emit(succeeded, item_id, new_level, message)
+			inventory_feedback.emit(message, not succeeded)
+		)
+		return {"ok": true, "pending": true, "message": "Enhancement request sent to server."}
 
 	# Consume materials & gold
 	consume_item_by_id("mat_enhance_stone", stones_needed)
@@ -415,6 +468,7 @@ func use_consumable(slot_idx: int) -> bool:
 		)
 
 	_consumable_cd = CONSUMABLE_COOLDOWN
+	_server_sync("use", {"slot_index": slot_idx})
 	remove_item_at(slot_idx, 1)
 	inventory_feedback.emit("Used %s." % item.item_name, false)
 	return true
@@ -436,7 +490,7 @@ func use_quick_potion(kind: String) -> bool:
 
 
 func get_computed_stats() -> Dictionary:
-	return StatCalculator.compute_stats(_class_id, _level, _equipped)
+	return StatCalculator.compute_stats(_class_id, _level, _equipped, _allocated_primary_stats)
 
 
 func apply_gm_legendary_loadout(authoritative_role: String) -> bool:
@@ -586,6 +640,78 @@ func _update_equipped_weapon_meshes() -> void:
 					(child as MeshInstance3D).visible = wanted_meshes.has(String(child.name))
 
 	EquipmentAppearanceManager.apply_equipped_appearance(model, _equipped)
+
+
+## Sends an inventory action to the authoritative backend (PostgreSQL). The local change is
+## applied optimistically; if the server REJECTS a rule (400/403/409) the local state is
+## replaced by the server's state. A 404 (slot unknown to server) is logged as a desync and
+## NOT auto-reverted, because locally-granted loot is not yet server-tracked (see tracker).
+func _server_sync(action: String, body: Dictionary) -> void:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not gw.has_method("api_request") or not (gw.get("selected_character") is Dictionary):
+		return
+	var char_id := int((gw.get("selected_character") as Dictionary).get("id", (gw.get("selected_character") as Dictionary).get("character_id", 0)))
+	if char_id <= 0:
+		return
+	var payload := body.duplicate()
+	payload["character_id"] = char_id
+	gw.api_request(HTTPClient.METHOD_POST, "/api/inventory?action=%s" % action, payload,
+		func(ok: bool, code: int, data: Dictionary) -> void:
+			if ok:
+				return
+			var msg := str(data.get("error", "Server rejected %s (code %d)" % [action, code]))
+			if code == 404:
+				push_warning("[INVENTORY_SYNC] %s desync (not tracked by server): %s" % [action, msg])
+				return
+			if code == 0:
+				push_warning("[INVENTORY_SYNC] %s not delivered (network): %s" % [action, msg])
+				return
+			inventory_feedback.emit("Server: %s" % msg, true)
+			reload_from_server()
+	)
+
+
+func reload_from_server() -> void:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not (gw.get("selected_character") is Dictionary):
+		return
+	var ch: Dictionary = gw.get("selected_character")
+	var char_id := int(ch.get("id", ch.get("character_id", 0)))
+	if char_id <= 0:
+		return
+	gw.api_request(HTTPClient.METHOD_GET, "/api/inventory?character_id=%d" % char_id, {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				return
+			_slots.clear()
+			_slots.resize(capacity)
+			for i in capacity:
+				_slots[i] = null
+			for entry in data.get("items", []):
+				if entry is Dictionary:
+					var idx := int(entry.get("slot_index", -1))
+					var iid := str(entry.get("item_id", ""))
+					if idx >= 0 and idx < capacity and ItemCatalog.get_item(iid) != null:
+						_slots[idx] = {
+							"item_id": iid, "quantity": int(entry.get("quantity", 1)),
+							"instance_id": str(entry.get("instance_id", _alloc_instance_id())),
+							"enhancement_level": clampi(int(entry.get("enhancement_level", 0)), 0, EnhancementRules.MAX_ENHANCEMENT),
+						}
+			_equipped.clear()
+			var eq: Variant = data.get("equipped", {})
+			if eq is Dictionary:
+				for sname in (eq as Dictionary).keys():
+					var v: Variant = eq[sname]
+					if v is Dictionary and ItemCatalog.get_item(str(v.get("item_id", ""))) != null:
+						_equipped[str(sname)] = {
+							"item_id": str(v["item_id"]), "instance_id": str(v.get("instance_id", _alloc_instance_id())),
+							"enhancement_level": clampi(int(v.get("enhancement_level", 0)), 0, EnhancementRules.MAX_ENHANCEMENT),
+						}
+			_sync_player_stats_and_visuals()
+			_persist_to_gateway()
+			inventory_changed.emit()
+			equipment_changed.emit()
+	)
 
 
 func _persist_to_gateway() -> void:

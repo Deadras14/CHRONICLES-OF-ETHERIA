@@ -90,6 +90,7 @@ var _hit_points: int = 100
 var _max_hit_points: int = 100
 var _skill_points: int = 50
 var _max_skill_points: int = 50
+var _allocated_primary_stats: Dictionary = {"str": 0, "agi": 0, "vit": 0, "int": 0, "dex": 0, "luk": 0}
 
 
 func _ready() -> void:
@@ -473,6 +474,13 @@ func set_character_identity(new_display_name: String, new_character_level: int, 
 	_refresh_overhead_nameplate()
 	identity_changed.emit(_display_name, _character_level, _character_class)
 
+
+func set_allocated_primary_stats(stats: Dictionary) -> void:
+	for key in ["str", "agi", "vit", "int", "dex", "luk"]:
+		_allocated_primary_stats[key] = maxi(int(stats.get(key, 0)), 0)
+
+func get_allocated_primary_stats() -> Dictionary:
+	return _allocated_primary_stats.duplicate(true)
 
 func set_account_role(new_role: String) -> void:
 	_account_role = PlayerIdentity.sanitize_role(new_role)

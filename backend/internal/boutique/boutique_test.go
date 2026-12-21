@@ -73,7 +73,12 @@ func TestBoutiqueEconomySecurityAndWebhooks(t *testing.T) {
 	orderID := ordResp["order_id"].(string)
 
 	// 3. Reject invalid webhook signature
-	whPayload, _ := json.Marshal(map[string]any{"event_id": "ev_1", "order_id": orderID, "status": "verified", "provider_tx_id": "ptx_1"})
+	// Webhook event IDs are globally unique and persist across runs (events are not cascaded
+	// with the account), so derive a per-run ID from the freshly created order to keep this
+	// integration test idempotent against a persistent database.
+	eventID := "ev_" + orderID
+	defer db.Exec(`DELETE FROM payment_webhook_events WHERE event_id = $1`, eventID)
+	whPayload, _ := json.Marshal(map[string]any{"event_id": eventID, "order_id": orderID, "status": "verified", "provider_tx_id": "ptx_" + orderID})
 	reqBadSig := httptest.NewRequest(http.MethodPost, "/api/boutique/webhook", bytes.NewReader(whPayload))
 	reqBadSig.Header.Set("X-Boutique-Signature", "bad_sig")
 	recBadSig := httptest.NewRecorder()

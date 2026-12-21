@@ -22,6 +22,7 @@ const EQUIP_SLOTS := [
 	{"id": "necklace", "label": "Necklace"},
 	{"id": "ring_1", "label": "Left Ring"},
 	{"id": "ring_2", "label": "Right Ring"},
+	{"id": "wings", "label": "Wings"},
 ]
 
 const CATEGORIES := [
@@ -107,7 +108,7 @@ func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	var vp_sz := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
 	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1080, 620), vp_sz)
-	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD))
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(_panel)
 
 	var main_vbox := VBoxContainer.new()
@@ -164,7 +165,7 @@ func _build_ui() -> void:
 	# A. LEFT SECTION — 3D Character Preview + 12 Equipment Slots
 	var left_panel := PanelContainer.new()
 	left_panel.custom_minimum_size = Vector2(305, 0)
-	left_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(true))
+	left_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	cols.add_child(left_panel)
 
 	var eq_col := VBoxContainer.new()
@@ -285,7 +286,7 @@ func _build_ui() -> void:
 	# C. RIGHT SECTION — Detailed Item Inspector & Actions
 	var det_panel := PanelContainer.new()
 	det_panel.custom_minimum_size = Vector2(270, 0)
-	det_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(true))
+	det_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	cols.add_child(det_panel)
 
 	var det_scroll := ScrollContainer.new()
@@ -414,13 +415,23 @@ func refresh() -> void:
 	for c in _equip_grid.get_children():
 		c.queue_free()
 	var equipped := _inv.get_equipped()
+	var gw := get_node_or_null("/root/AuthGateway")
+	var selected_character: Dictionary = gw.get("selected_character") if gw != null and gw.get("selected_character") is Dictionary else {}
+	var wing_asset := str(selected_character.get("equipped_wings", ""))
 	for sdef in EQUIP_SLOTS:
 		var sname := str(sdef["id"])
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(132, 34)
 		btn.expand_icon = true
 		btn.add_theme_font_size_override("font_size", 10)
-		if equipped.has(sname):
+		if sname == "wings" and not wing_asset.is_empty():
+			btn.text = "Devil Wings"
+			btn.tooltip_text = "Wings: Devil Wings (equipped cosmetic)"
+			btn.icon = load("res://assets/ui/item_icons/cat_cosmetic.png") as Texture2D
+			btn.focus_mode = Control.FOCUS_NONE
+			btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_panel_style(true, ItemCatalog.get_rarity_color("legendary")))
+			btn.add_theme_color_override("font_color", ItemCatalog.get_rarity_color("legendary"))
+		elif equipped.has(sname):
 			var eq_val: Variant = equipped[sname]
 			var iid := str(eq_val.get("item_id", "")) if eq_val is Dictionary else str(eq_val)
 			var enh := int(eq_val.get("enhancement_level", 0)) if eq_val is Dictionary else 0
@@ -473,10 +484,11 @@ func refresh() -> void:
 		slot_btn.custom_minimum_size = Vector2(56, 56)
 		slot_btn.expand_icon = true
 		slot_btn.add_theme_font_size_override("font_size", 10)
-		var border_col := ItemCatalog.get_rarity_color(item.rarity) if item != null else Color(0.28, 0.32, 0.42, 0.65)
-		if i == _selected_slot:
-			border_col = KenneyUIBridge.COL_GOLD_BRIGHT
-		slot_btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_panel_style(item != null, border_col))
+		var slot_frame := KenneyUIBridge.make_inventory_slot_style(i == _selected_slot)
+		if item != null:
+			slot_frame.modulate_color = ItemCatalog.get_rarity_color(item.rarity)
+		slot_btn.add_theme_stylebox_override("normal", slot_frame)
+		slot_btn.add_theme_stylebox_override("hover", KenneyUIBridge.make_inventory_slot_style(false, true))
 		if item != null:
 			var qty := int(entry.get("quantity", 1))
 			var enh := int(entry.get("enhancement_level", 0))

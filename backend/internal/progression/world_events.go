@@ -83,11 +83,35 @@ func (s *Service) worldEventHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusConflict, "reward already claimed for this event run")
 			return
 		}
+		var level int
+		var currentXP, currentGold int64
+		if err := tx.QueryRowContext(r.Context(), `
+			SELECT level, experience, gold FROM characters WHERE id = $1 AND account_id = $2 FOR UPDATE
+		`, body.CharacterID, ident.AccountID).Scan(&level, &currentXP, &currentGold); err != nil {
+			writeJSONError(w, http.StatusNotFound, "character not found")
+			return
+		}
+		newLevel, newXP, levelsGained := ApplyXP(level, currentXP, rule.XP)
+		newGold := currentGold + rule.Gold
+		statPointsGained := levelsGained * 5
+		skillPointsGained := SkillPointsForLevelUps(levelsGained)
 		if _, err := tx.ExecContext(r.Context(), `
-			UPDATE characters SET experience = experience + $1, gold = gold + $2 WHERE id = $3
-		`, rule.XP, rule.Gold, body.CharacterID); err != nil {
+			UPDATE characters SET level = $1, experience = $2, gold = $3,
+			unspent_stat_points = unspent_stat_points + $4 WHERE id = $5
+		`, newLevel, newXP, newGold, statPointsGained, body.CharacterID); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "failed to grant rewards")
 			return
+		}
+		if levelsGained > 0 {
+			if _, err := tx.ExecContext(r.Context(), `
+				INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2)
+				ON CONFLICT (character_id) DO UPDATE
+				SET unspent_points = character_skill_trees.unspent_points + EXCLUDED.unspent_points,
+				    updated_at = NOW()
+			`, body.CharacterID, skillPointsGained); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "could not grant skill points")
+				return
+			}
 		}
 		if err := tx.Commit(); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "tx commit failed")
@@ -96,6 +120,9 @@ func (s *Service) worldEventHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": true, "event_id": rule.EventID, "event_run_id": body.EventRunID,
 			"xp_granted": rule.XP, "gold_granted": rule.Gold,
+			"level": newLevel, "experience": newXP, "gold": newGold,
+			"levels_gained": levelsGained, "stat_points_gained": statPointsGained,
+			"skill_points_gained": skillPointsGained,
 		})
 	case "discover":
 		if !ValidLandmarks[body.LandmarkID] {

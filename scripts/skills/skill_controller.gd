@@ -28,6 +28,10 @@ var _regen_accum_sp: float = 0.0
 var _seen_death_ids: Dictionary = {}
 var _seen_res_ids: Dictionary = {}
 var _last_xp_lost: int = 0
+var _auto_attack_target: Node3D
+var _basic_attack_cooldown: float = 0.0
+const BASIC_ATTACK_INTERVAL := 0.92
+const BASIC_ATTACK_RANGE := {"warrior": 3.25, "thief": 3.25, "archer": 8.0, "mage": 6.5, "cleric": 5.0}
 
 
 func setup(player: PlayerController, world: Node3D, class_id: String) -> Array[SkillData]:
@@ -56,25 +60,134 @@ func setup(player: PlayerController, world: Node3D, class_id: String) -> Array[S
 
 
 func _on_player_attack_requested() -> void:
-	activate_slot(0)
+	if _player == null or _player.is_dead():
+		return
+	_auto_attack_target = _get_selected_target()
+	if not _is_valid_combat_target(_auto_attack_target):
+		_auto_attack_target = _find_basic_attack_target()
+	if _is_valid_combat_target(_auto_attack_target):
+		_update_auto_attack()
+
+
+func _is_valid_combat_target(target: Node3D) -> bool:
+	return target != null and is_instance_valid(target) and target.has_method("is_alive") and target.has_method("take_damage") and target.is_alive()
+
+
+func _get_selected_target() -> Node3D:
+	if not is_inside_tree():
+		return null
+	for hud in get_tree().get_nodes_in_group("world_hud"):
+		if hud.has_method("get_active_monster_target"):
+			return hud.call("get_active_monster_target") as Node3D
+	return null
+
+
+func _find_basic_attack_target() -> Node3D:
+	if _player == null or not is_inside_tree():
+		return null
+	var attack_range := float(BASIC_ATTACK_RANGE.get(_class_id, 3.25))
+	var forward := _get_player_forward()
+	var flat_forward := Vector2(forward.x, forward.z).normalized()
+	var nearest: Node3D
+	var nearest_dist := attack_range + 0.7
+	for group_name in ["practice_targets", "dungeon_monsters", "combat_targets"]:
+		for candidate in get_tree().get_nodes_in_group(group_name):
+			if not candidate is Node3D:
+				continue
+			var target := candidate as Node3D
+			if not _is_valid_combat_target(target):
+				continue
+			var offset := target.global_position - _player.global_position
+			var distance := Vector2(offset.x, offset.z).length()
+			if distance > nearest_dist:
+				continue
+			var direction := Vector2(offset.x, offset.z).normalized()
+			if distance > 0.1 and flat_forward.dot(direction) < 0.2:
+				continue
+			if _has_line_of_sight(_player.global_position + Vector3.UP, target.global_position + Vector3.UP, target):
+				nearest = target
+				nearest_dist = distance
+	return nearest
+
+
+func _perform_basic_attack() -> void:
+	if _player == null or _player.is_dead() or not _is_valid_combat_target(_auto_attack_target):
+		_auto_attack_target = null
+		return
+	var offset := _auto_attack_target.global_position - _player.global_position
+	var attack_range := float(BASIC_ATTACK_RANGE.get(_class_id, 3.25))
+	if Vector2(offset.x, offset.z).length() > attack_range + 0.7:
+		return
+	var equipped: Dictionary = {}
+	var inventory := get_tree().get_first_node_in_group("inventory_manager") if is_inside_tree() else null
+	if inventory != null and inventory.has_method("get_equipped"):
+		equipped = inventory.call("get_equipped")
+	var stat_result := StatCalculator.compute_stats(_class_id, _player.get_character_level(), equipped, _player.get_allocated_primary_stats())
+	var total_stats: Dictionary = stat_result.get("total", {})
+	var attack_stat := int(total_stats.get("magic_attack", 12)) if _class_id in ["mage", "cleric"] else int(total_stats.get("attack", 12))
+	var damage := maxi(int(round(float(attack_stat) * randf_range(0.82, 1.18))), 1)
+	var crit_rate := clampf(float(total_stats.get("crit_rate", 5)), 0.0, 75.0)
+	if randf() * 100.0 < crit_rate:
+		damage = maxi(int(round(float(damage) * float(total_stats.get("crit_damage", 150)) / 100.0)), 1)
+	var hit_color := Color(0.55, 0.78, 1.0) if _class_id == "mage" else (Color(0.55, 1.0, 0.62) if _class_id == "cleric" else Color(1.0, 0.83, 0.42))
+	_auto_attack_target.take_damage(damage, hit_color)
+	target_damaged.emit(_auto_attack_target, damage)
+	var animation := "Spellcasting" if _class_id in ["mage", "cleric"] else "1H_Melee_Attack_Chop"
+	if _player.get_presentation() != null:
+		_player.get_presentation().play_skill_action(animation, 0.06, 0.65)
+	_spawn_floating_number(_auto_attack_target.global_position + Vector3.UP, str(damage), hit_color)
+	_trigger_camera_shake(0.035, 0.08)
+	_basic_attack_cooldown = BASIC_ATTACK_INTERVAL
+	if not _is_valid_combat_target(_auto_attack_target):
+		_auto_attack_target = null
+		_stop_auto_attack_movement()
+
+
+func _update_auto_attack() -> void:
+	if not _is_valid_combat_target(_auto_attack_target) or _player == null:
+		_auto_attack_target = null
+		_stop_auto_attack_movement()
+		return
+	var offset := _auto_attack_target.global_position - _player.global_position
+	var flat_offset := Vector3(offset.x, 0.0, offset.z)
+	var attack_range := float(BASIC_ATTACK_RANGE.get(_class_id, 3.25))
+	var input := _player.get_player_input()
+	if flat_offset.length() > attack_range:
+		if input != null:
+			input.set_auto_move_world_dir(flat_offset.normalized())
+		return
+	if input != null:
+		input.set_auto_move_world_dir(Vector3.ZERO)
+	if _basic_attack_cooldown <= 0.0:
+		_perform_basic_attack()
+
+
+func _stop_auto_attack_movement() -> void:
+	if _player == null:
+		return
+	var input := _player.get_player_input()
+	if input != null:
+		input.set_auto_move_world_dir(Vector3.ZERO)
 
 
 func set_skill_tree_manager(stm: SkillTreeManager) -> void:
+	if _stm != null and _stm.skill_tree_updated.is_connected(refresh_from_skill_tree):
+		_stm.skill_tree_updated.disconnect(refresh_from_skill_tree)
 	_stm = stm
+	if _stm != null and not _stm.skill_tree_updated.is_connected(refresh_from_skill_tree):
+		_stm.skill_tree_updated.connect(refresh_from_skill_tree)
 	refresh_from_skill_tree()
 
 
 func refresh_from_skill_tree() -> void:
 	if _stm == null:
 		return
-	var unlocked := _stm.get_unlocked_active_skills(6)
-	if not unlocked.is_empty():
-		_skills = unlocked
-		for s in _skills:
-			if not _cooldowns.has(s.skill_id):
-				_cooldowns[s.skill_id] = 0.0
-				_totals[s.skill_id] = s.cooldown
-		cooldowns_changed.emit(_cooldowns, _totals)
+	_skills = _stm.get_unlocked_active_skills(6)
+	for skill in _skills:
+		if not _cooldowns.has(skill.skill_id):
+			_cooldowns[skill.skill_id] = 0.0
+			_totals[skill.skill_id] = skill.cooldown
+	cooldowns_changed.emit(_cooldowns, _totals)
 
 
 func _effective_damage(skill: SkillData) -> int:
@@ -86,7 +199,7 @@ func _effective_damage(skill: SkillData) -> int:
 		var inv := get_tree().get_first_node_in_group("inventory_manager")
 		if inv != null and inv.has_method("get_equipped"):
 			equipped = inv.get_equipped()
-	var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), equipped)
+	var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), equipped, _player.get_allocated_primary_stats())
 	var tot: Dictionary = st.get("total", {})
 	var passive_bonuses := _stm.get_passive_stat_bonuses() if _stm != null else {}
 	var is_magic := _class_id in ["mage", "cleric"]
@@ -271,6 +384,16 @@ func activate_skill(skill_id: String) -> bool:
 
 
 func _process(delta: float) -> void:
+	_basic_attack_cooldown = maxf(_basic_attack_cooldown - delta, 0.0)
+	if _is_valid_combat_target(_auto_attack_target):
+		if _player == null or _player.is_dead() or _is_blocking_modal_open():
+			_auto_attack_target = null
+			_stop_auto_attack_movement()
+		else:
+			_update_auto_attack()
+	else:
+		_auto_attack_target = null
+		_stop_auto_attack_movement()
 	var changed := false
 	for sid in _cooldowns.keys():
 		var rem := float(_cooldowns[sid])
@@ -287,9 +410,9 @@ func _process(delta: float) -> void:
 			_buff_name = ""
 		buff_changed.emit(_buff_name, _buff_remaining)
 
-	# Passive HP & Mana (SP) regeneration while alive
+	# Passive HP and Mana regeneration while alive.
 	if _player != null and is_instance_valid(_player) and not _player.is_dead():
-		var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), {})
+		var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), {}, _player.get_allocated_primary_stats())
 		var tot: Dictionary = st.get("total", {})
 		var cur_hp := _player.get_hit_points()
 		var mx_hp := _player.get_max_hit_points()
@@ -314,10 +437,19 @@ func _process(delta: float) -> void:
 			_player.set_vitals(cur_hp, mx_hp, cur_sp, mx_sp)
 
 
+func _is_blocking_modal_open() -> bool:
+	if get_tree() == null:
+		return false
+	for node in get_tree().get_nodes_in_group("blocking_ui_modals"):
+		if node is Control and (node as Control).visible:
+			return true
+	return false
+
+
 func apply_incoming_damage(raw_amount: int, source_type: String = "normal", _source_name: String = "Enemy", quest_mgr: QuestManager = null, death_id: String = "") -> Dictionary:
 	if _player == null or _player.is_dead() or raw_amount <= 0:
 		return {"ok": false, "damage": 0, "dead": _player != null and _player.is_dead()}
-	var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), {})
+	var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), {}, _player.get_allocated_primary_stats())
 	var def := int(st.get("defense", 0))
 	if not _buff_name.is_empty():
 		def += 12

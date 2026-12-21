@@ -125,6 +125,7 @@ var _hud_prefs: Dictionary = {
 
 func _ready() -> void:
 	layer = 12
+	add_to_group("world_hud")
 	_build_ui()
 
 
@@ -190,11 +191,24 @@ func bind_world_state(player: PlayerController, char_data: Dictionary, location_
 	if _player != null:
 		if not _player.vitals_changed.is_connected(_on_vitals_changed):
 			_player.vitals_changed.connect(_on_vitals_changed)
+		if not _player.identity_changed.is_connected(_on_player_identity_changed):
+			_player.identity_changed.connect(_on_player_identity_changed)
 		_on_vitals_changed(_player.get_hit_points(), _player.get_max_hit_points(), _player.get_skill_points(), _player.get_max_skill_points())
 	if _world_map_panel != null:
 		_world_map_panel.bind_context(_player, _social_manager)
 	if _inventory_panel != null:
 		_inventory_panel.set_preview_class(cid)
+	_on_player_identity_changed(f_name, lv, cname)
+
+
+func _on_player_identity_changed(display_name: String, character_level: int, character_class: String) -> void:
+	if _name_label != null:
+		_name_label.text = display_name
+	if _meta_label != null:
+		_meta_label.text = "%s  •  %s" % [LevelProgression.format_level_badge(character_level), character_class]
+	var class_id := character_class.to_lower()
+	if _class_icon != null and CLASS_ICONS.has(class_id) and ResourceLoader.exists(CLASS_ICONS[class_id]):
+		_class_icon.texture = load(CLASS_ICONS[class_id]) as Texture2D
 
 
 func bind_skill_controller(sc: SkillController) -> void:
@@ -516,10 +530,7 @@ func _on_hub_feature_selected(feature_id: String) -> void:
 			open_exclusive_panel("character")
 		"stat_allocation":
 			close_all_panels()
-			if _stat_alloc_panel != null:
-				var lv := _quest_manager.get_level() if _quest_manager != null else (_player.get_character_level() if _player != null else 1)
-				_stat_alloc_panel.bind_character_stats(lv, _stat_alloc_panel.get_current_stats(), maxi(_stat_alloc_panel.get_unspent_points(), (lv - 1) * 5))
-				_stat_alloc_panel.open_panel()
+			_load_authoritative_stat_allocation()
 		"inventory":
 			open_exclusive_panel("inventory")
 		"skills":
@@ -1335,7 +1346,7 @@ func _build_ui() -> void:
 	hotbar_wrap.offset_bottom = -14
 	hotbar_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 	hotbar_wrap.add_theme_constant_override("separation", 8)
-	hotbar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hotbar_wrap.mouse_filter = Control.MOUSE_FILTER_PASS
 	root.add_child(hotbar_wrap)
 
 	# Quick HP & MP Potion Buttons with live inventory stack counts
@@ -1374,10 +1385,14 @@ func _build_ui() -> void:
 	# Quick Dash & Quick Mount Buttons
 	var dash_hud_btn := Button.new()
 	dash_hud_btn.name = "QuickDashBtn"
-	dash_hud_btn.text = "DASH"
+	dash_hud_btn.text = ""
 	dash_hud_btn.tooltip_text = "Dash / Dodge (Q)"
-	dash_hud_btn.custom_minimum_size = Vector2(62, 54)
-	KenneyUIBridge.style_button(dash_hud_btn, "default")
+	dash_hud_btn.custom_minimum_size = Vector2(54, 54)
+	dash_hud_btn.expand_icon = true
+	dash_hud_btn.icon = load("res://assets/ui/skill_icons/archer/evasive_step.png") as Texture2D
+	dash_hud_btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_round_badge_style(Color(0.44, 0.78, 1.0, 1.0)))
+	dash_hud_btn.add_theme_stylebox_override("hover", KenneyUIBridge.make_round_badge_style(Color(0.72, 0.91, 1.0, 1.0)))
+	dash_hud_btn.add_theme_stylebox_override("pressed", KenneyUIBridge.make_round_badge_style(Color(0.25, 0.55, 0.82, 1.0)))
 	dash_hud_btn.pressed.connect(func() -> void:
 		if _player != null and is_instance_valid(_player):
 			_player.trigger_dash()
@@ -1386,10 +1401,13 @@ func _build_ui() -> void:
 
 	var mount_hud_btn := Button.new()
 	mount_hud_btn.name = "QuickMountBtn"
-	mount_hud_btn.text = "MOUNT"
+	mount_hud_btn.text = ""
 	mount_hud_btn.tooltip_text = "Summon / Dismount Active Mount (R)"
-	mount_hud_btn.custom_minimum_size = Vector2(72, 54)
-	KenneyUIBridge.style_button(mount_hud_btn, "gold")
+	mount_hud_btn.custom_minimum_size = Vector2(54, 54)
+	mount_hud_btn.expand_icon = true
+	mount_hud_btn.icon = load("res://assets/ui/item_icons/cat_mount.png") as Texture2D
+	mount_hud_btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_round_badge_style(KenneyUIBridge.COL_GOLD_BRIGHT))
+	mount_hud_btn.add_theme_stylebox_override("hover", KenneyUIBridge.make_round_badge_style(Color(1.0, 0.93, 0.70, 1.0)))
 	mount_hud_btn.pressed.connect(func() -> void:
 		if _mount_manager != null and _player != null and is_instance_valid(_player):
 			if _mount_manager.get_owned_mount_ids().is_empty():
@@ -1399,33 +1417,22 @@ func _build_ui() -> void:
 	)
 	hotbar_wrap.add_child(mount_hud_btn)
 
-	# Bottom-right Combat Cluster: Class Skill Hotbar + Skills Button + Prominent Sword Basic Attack Button
+	# Bottom-right Combat Cluster: real class skill slots plus the class basic skill.
 	var combat_br := HBoxContainer.new()
 	combat_br.name = "BottomRightCombatCluster"
 	combat_br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	combat_br.offset_left = -580
+	combat_br.offset_left = -520
 	combat_br.offset_top = -86
 	combat_br.offset_right = -18
 	combat_br.offset_bottom = -14
 	combat_br.alignment = BoxContainer.ALIGNMENT_END
 	combat_br.add_theme_constant_override("separation", 8)
-	combat_br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combat_br.mouse_filter = Control.MOUSE_FILTER_PASS
 	root.add_child(combat_br)
 
 	_hotbar_hbox = HBoxContainer.new()
 	_hotbar_hbox.add_theme_constant_override("separation", 6)
 	combat_br.add_child(_hotbar_hbox)
-
-	var skills_hud_btn := Button.new()
-	skills_hud_btn.name = "QuickSkillsBtn"
-	skills_hud_btn.text = "SKILLS"
-	skills_hud_btn.tooltip_text = "Open Class Skill Tree (V)"
-	skills_hud_btn.custom_minimum_size = Vector2(72, 54)
-	KenneyUIBridge.style_button(skills_hud_btn, "primary")
-	skills_hud_btn.pressed.connect(func() -> void:
-		open_exclusive_panel("skill_tree")
-	)
-	combat_br.add_child(skills_hud_btn)
 
 	_basic_atk_btn = Button.new()
 	_basic_atk_btn.name = "BasicAttackBtn"
@@ -1601,6 +1608,7 @@ func _build_ui() -> void:
 	_marketplace_panel = MarketplacePanel.new()
 	modal_root.add_child(_marketplace_panel)
 	_stat_alloc_panel = StatAllocationPanel.new()
+	_stat_alloc_panel.allocation_confirmed.connect(_submit_stat_allocation)
 	modal_root.add_child(_stat_alloc_panel)
 	_main_menu_hub = MainMenuHubModal.new()
 	_main_menu_hub.feature_selected.connect(_on_hub_feature_selected)
@@ -1696,11 +1704,19 @@ func get_boutique_panel() -> BoutiquePanel:
 
 func bind_skill_tree_manager(stm: SkillTreeManager, class_id: String) -> void:
 	_skill_tree_manager = stm
+	if _skill_tree_manager != null and not _skill_tree_manager.skill_tree_updated.is_connected(_on_skill_tree_updated):
+		_skill_tree_manager.skill_tree_updated.connect(_on_skill_tree_updated)
 	if _skill_ctrl != null:
 		_skill_ctrl.set_skill_tree_manager(stm)
 		bind_skill_controller(_skill_ctrl)
 	if _skill_tree_panel != null:
 		_skill_tree_panel.bind_managers(stm, _skill_ctrl, class_id)
+
+
+func _on_skill_tree_updated() -> void:
+	if _skill_ctrl != null:
+		_skill_ctrl.refresh_from_skill_tree()
+		bind_skill_controller(_skill_ctrl)
 
 
 func toggle_skill_tree() -> void:
@@ -1974,6 +1990,19 @@ func show_monster_target(target: Node3D) -> void:
 	_refresh_monster_target_ui()
 
 
+func set_monster_target(target: Node3D) -> void:
+	show_monster_target(target)
+
+
+func get_active_monster_target() -> Node3D:
+	if _active_monster_target == null or not is_instance_valid(_active_monster_target):
+		return null
+	if _active_monster_target.has_method("is_alive") and not _active_monster_target.is_alive():
+		clear_monster_target()
+		return null
+	return _active_monster_target
+
+
 func clear_monster_target() -> void:
 	_active_monster_target = null
 	if _monster_target_box != null:
@@ -2092,3 +2121,60 @@ func get_dungeon_hud() -> DungeonHud:
 
 func _panel_style() -> StyleBox:
 	return KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD)
+
+
+func _load_authoritative_stat_allocation() -> void:
+	if _stat_alloc_panel == null:
+		return
+	var gw := get_node_or_null("/root/GameWorld")
+	if gw == null or not (gw.get("selected_character") is Dictionary):
+		return
+	var ch: Dictionary = gw.get("selected_character")
+	var cid := int(ch.get("id", ch.get("character_id", 0)))
+	if cid <= 0:
+		return
+	gw.api_request(HTTPClient.METHOD_GET, "/api/expansion/stats?character_id=%d" % cid, {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				return
+			var stats: Dictionary = data.get("stats", {})
+			var lv := maxi(int(ch.get("level", 1)), 1)
+			ch["unspent_stat_points"] = int(stats.get("unspent_stat_points", ch.get("unspent_stat_points", 0)))
+			for key in ["str", "agi", "vit", "int", "dex", "luk"]:
+				ch["stat_" + key] = int(stats.get(key, 5))
+			var allocated := {}
+			for key in ["str", "agi", "vit", "int", "dex", "luk"]:
+				allocated[key] = maxi(0, int(ch["stat_" + key]) - 5)
+			if _player != null:
+				_player.set_allocated_primary_stats(allocated)
+			_stat_alloc_panel.bind_character_stats(lv, stats, int(ch["unspent_stat_points"]))
+			_stat_alloc_panel.open_panel()
+	)
+
+
+func _submit_stat_allocation(committed_stats: Dictionary, _spent_points: int) -> void:
+	var gw := get_node_or_null("/root/GameWorld")
+	if gw == null or not (gw.get("selected_character") is Dictionary):
+		return
+	var ch: Dictionary = gw.get("selected_character")
+	var cid := int(ch.get("id", ch.get("character_id", 0)))
+	var deltas := {}
+	for key in ["str", "agi", "vit", "int", "dex", "luk"]:
+		deltas[key] = maxi(0, int(committed_stats.get(key, 5)) - int(ch.get("stat_" + key, 5)))
+	gw.api_request(HTTPClient.METHOD_POST, "/api/expansion/stats/allocate_batch", {"character_id": cid, "deltas": deltas},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				_load_authoritative_stat_allocation()
+				return
+			var stats: Dictionary = data.get("stats", {})
+			for key in ["str", "agi", "vit", "int", "dex", "luk"]:
+				ch["stat_" + key] = int(stats.get(key, committed_stats.get(key, 5)))
+			ch["unspent_stat_points"] = int(stats.get("unspent_stat_points", _stat_alloc_panel.get_unspent_points()))
+			var allocated := {}
+			for key in ["str", "agi", "vit", "int", "dex", "luk"]:
+				allocated[key] = maxi(0, int(ch["stat_" + key]) - 5)
+			if _player != null:
+				_player.set_allocated_primary_stats(allocated)
+			if _inventory_manager != null:
+				_inventory_manager.setup(ch, _player)
+	)

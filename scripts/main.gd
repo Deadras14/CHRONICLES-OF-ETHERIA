@@ -315,12 +315,22 @@ func _unhandled_input(event: InputEvent) -> void:
 				_skill_ctrl.activate_slot(5)
 
 
+func _is_verified_founder_gm(role: String) -> bool:
+	var rl := role.to_lower().strip_edges()
+	if rl not in ["game_master", "developer"]:
+		return false
+	var gw := get_node_or_null("/root/AuthGateway")
+	return gw != null and str(gw.get("username")).to_lower().strip_edges() == "ralphalmarez29"
+
+
 func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 	if _quest_manager == null:
 		_quest_manager = QuestManager.new()
 		_quest_manager.name = "QuestManager"
 		add_child(_quest_manager)
 		_quest_manager.setup(char_data)
+	if not _quest_manager.monster_reward_claimed.is_connected(_on_monster_reward_claimed):
+		_quest_manager.monster_reward_claimed.connect(_on_monster_reward_claimed)
 	if _inventory_manager == null and _player != null:
 		_inventory_manager = InventoryManager.new()
 		_inventory_manager.name = "InventoryManager"
@@ -357,7 +367,7 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 			var gw_ref := get_node_or_null("/root/AuthGateway")
 			if gw_ref != null and gw_ref.get("current_user") is Dictionary:
 				auth_role = str((gw_ref.get("current_user") as Dictionary).get("role", "")).to_lower().strip_edges()
-		if auth_role in ["game_master", "developer"]:
+		if _is_verified_founder_gm(auth_role):
 			_inventory_manager.apply_gm_legendary_loadout(auth_role)
 			if _world_hud.get_mount_manager() != null:
 				_world_hud.get_mount_manager().grant_mount("mount_ethereal_dragon", "gm_provision", true)
@@ -491,6 +501,8 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		sp.set_player_target(_player)
 		if not sp.monster_damage_player.is_connected(_on_dungeon_player_damaged):
 			sp.monster_damage_player.connect(_on_dungeon_player_damaged)
+		if not sp.monster_defeated.is_connected(_on_world_monster_defeated):
+			sp.monster_defeated.connect(_on_world_monster_defeated)
 		if not sp.world_boss_hp_changed.is_connected(_on_world_boss_hp_changed):
 			sp.world_boss_hp_changed.connect(_on_world_boss_hp_changed)
 		if not sp.world_boss_telegraph.is_connected(_on_world_boss_telegraph):
@@ -621,9 +633,20 @@ func _on_logout_requested() -> void:
 	var sp := _world_hud.get_settings_panel() if _world_hud != null else null
 	if sp != null:
 		sp.set_transition_status(true, "Saving character progress...", false)
-	_cleanup_world_before_exit("account_logout")
-
 	var gw := get_node_or_null("/root/AuthGateway")
+	var location_done := [false]
+	var should_wait_for_save := gw != null and gw.has_signal("location_saved") and gw.get("selected_character") is Dictionary and not str(gw.get("session_token")).is_empty() and _player != null and is_instance_valid(_player) and not _player.is_dead()
+	var location_cb := func(_success: bool, _data: Dictionary) -> void:
+		location_done[0] = true
+	if should_wait_for_save:
+		gw.location_saved.connect(location_cb, CONNECT_ONE_SHOT)
+	_cleanup_world_before_exit("account_logout")
+	if should_wait_for_save:
+		var save_wait := 0.0
+		while not location_done[0] and save_wait < 2.5:
+			await get_tree().create_timer(0.1).timeout
+			save_wait += 0.1
+
 	if gw != null and gw.has_method("logout"):
 		if sp != null:
 			sp.set_transition_status(true, "Disconnecting & revoking session...", false)
@@ -864,8 +887,35 @@ func _on_dungeon_monster_defeated(monster: DungeonMonster) -> void:
 	if _dungeon_mgr == null or _active_instance_id.is_empty():
 		return
 	_dungeon_mgr.record_monster_defeated(_active_instance_id, monster, _inventory_manager, _quest_manager)
+	_award_monster_progression(monster)
 	if _world_hud != null and _world_hud.get_dungeon_hud() != null:
 		_world_hud.get_dungeon_hud().update_instance_state(_dungeon_mgr.get_instance(_active_instance_id))
+
+
+func _on_world_monster_defeated(monster: DungeonMonster, _slot_id: String) -> void:
+	if monster == null or _quest_manager == null:
+		return
+	_quest_manager.record_objective_event("kill_monster", monster.target_name, 1)
+	_award_monster_progression(monster)
+
+
+func _award_monster_progression(monster: DungeonMonster) -> void:
+	if monster == null or _quest_manager == null:
+		return
+	var monster_id := monster.monster_id
+	if monster_id == "crypt_skeleton":
+		monster_id = "skeleton_warrior"
+	var nonce := "kill_%d_%d" % [monster.get_instance_id(), Time.get_ticks_usec()]
+	_quest_manager.claim_monster_reward(monster_id, nonce, maxi(monster.max_hp - monster.current_hp, 1), monster.xp_reward, monster.gold_reward)
+
+
+func _on_monster_reward_claimed(data: Dictionary, online: bool) -> void:
+	if not online:
+		return
+	if _inventory_manager != null:
+		_inventory_manager.reload_from_server()
+	if _world_hud != null:
+		_world_hud.sync_character_profile()
 
 
 func _on_dungeon_stage_advanced(_iid: String, new_stage: int) -> void:

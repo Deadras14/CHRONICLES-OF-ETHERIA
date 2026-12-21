@@ -617,7 +617,7 @@ func _build_ui() -> void:
 	frame.offset_top = 24
 	frame.offset_right = -36
 	frame.offset_bottom = -24
-	frame.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(false, KenneyUIBridge.COL_GOLD))
+	frame.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	add_child(frame)
 
 	var root_v := VBoxContainer.new()
@@ -648,7 +648,7 @@ func _build_ui() -> void:
 	# LEFT COLUMN — Character Information
 	var left_panel := PanelContainer.new()
 	left_panel.custom_minimum_size = Vector2(260, 0)
-	left_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(true))
+	left_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	cols.add_child(left_panel)
 	var left_v := VBoxContainer.new()
 	left_v.add_theme_constant_override("separation", 8)
@@ -684,7 +684,7 @@ func _build_ui() -> void:
 	# CENTER COLUMN — Framed 3D Full-Body Character Preview
 	var center_panel := PanelContainer.new()
 	center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(true))
+	center_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	cols.add_child(center_panel)
 	var center_v := VBoxContainer.new()
 	center_panel.add_child(center_v)
@@ -740,7 +740,7 @@ func _build_ui() -> void:
 	# RIGHT COLUMN — Primary Stats, Pending Allocation, Derived Stats & Free/Paid Resets
 	var right_panel := PanelContainer.new()
 	right_panel.custom_minimum_size = Vector2(360, 0)
-	right_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(true))
+	right_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	cols.add_child(right_panel)
 	var right_scroll := ScrollContainer.new()
 	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -800,7 +800,7 @@ func _build_ui() -> void:
 
 	# BOTTOM SECTION — 12 Visual Equipment Slots + Inspect Strip
 	var eq_panel := PanelContainer.new()
-	eq_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_panel_style(true))
+	eq_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	root_v.add_child(eq_panel)
 	var eq_v := VBoxContainer.new()
 	eq_v.add_theme_constant_override("separation", 6)

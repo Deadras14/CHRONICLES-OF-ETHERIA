@@ -29,6 +29,35 @@ var _active_gather_start_pos: Vector3 = Vector3.ZERO
 var _craft_in_flight: bool = false
 
 
+func _server_action(action: String, payload: Dictionary, on_done: Callable = Callable()) -> bool:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not gw.has_method("api_request") or str(gw.get("session_token")).is_empty():
+		return false
+	var body := payload.duplicate(true)
+	body["character_id"] = _character_id
+	gw.api_request(HTTPClient.METHOD_POST, "/api/professions?action=%s" % action.uri_encode(), body,
+		func(ok: bool, code: int, data: Dictionary) -> void:
+			if on_done.is_valid():
+				on_done.call(ok, code, data)
+	)
+	return true
+
+
+func _apply_server_profession_result(data: Dictionary) -> void:
+	var pid := str(data.get("profession_id", ""))
+	if pid.is_empty() or not _professions.has(pid):
+		return
+	var st: Dictionary = _professions[pid]
+	var old_rank := int(st.get("rank_index", 0))
+	st["xp"] = int(data.get("xp", st.get("xp", 0)))
+	st["rank_index"] = int(data.get("rank_index", st.get("rank_index", 0)))
+	_professions[pid] = st
+	_persist_to_gateway()
+	professions_changed.emit()
+	if int(st["rank_index"]) > old_rank:
+		profession_ranked_up.emit(pid, int(st["rank_index"]), ProfessionCatalog.get_rank_name(int(st["rank_index"])))
+
+
 func setup(char_data: Dictionary, inv: InventoryManager, player: PlayerController = null) -> void:
 	_character_id = int(char_data.get("id", 0))
 	_character_level = maxi(int(char_data.get("level", 1)), 1)
@@ -56,6 +85,23 @@ func setup(char_data: Dictionary, inv: InventoryManager, player: PlayerControlle
 			"locked_by": 0,
 		}
 	professions_changed.emit()
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw != null and gw.has_method("api_request") and not str(gw.get("session_token")).is_empty():
+		gw.api_request(HTTPClient.METHOD_GET, "/api/professions?character_id=%d" % _character_id, {},
+			func(ok: bool, _code: int, data: Dictionary) -> void:
+				if not ok:
+					return
+				for pid in data.get("professions", {}).keys():
+					var state: Dictionary = (data["professions"][pid] as Dictionary).duplicate(true)
+					_professions[str(pid)] = state
+					var saved_professions: Dictionary = char_data.get("professions", {})
+					saved_professions[str(pid)] = state
+					char_data["professions"] = saved_professions
+				for node in data.get("nodes", []):
+					if node is Dictionary:
+						set_node_state(str(node.get("node_id", "")), bool(node.get("available", true)), int(node.get("locked_by", 0)), float(node.get("respawn_in_s", 0)))
+				professions_changed.emit()
+		)
 
 
 func _process(delta: float) -> void:
@@ -148,6 +194,11 @@ func start_gathering(node_id: String, actor_char_id: int = -1, actor_pos: Vector
 			pres.play_skill_action("Interact", 0.08, 0.8)
 
 	gathering_started.emit(node_id, str(nd["name"]), _active_gather_duration)
+	_server_action("gather_start", {"node_id": node_id, "has_pos": true, "pos_x": _active_gather_start_pos.x, "pos_z": _active_gather_start_pos.z},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok and is_gathering() and _active_gather_node == node_id:
+				cancel_gathering(str(data.get("error", "Server rejected gathering.")))
+	)
 	return {"ok": true, "node_id": node_id}
 
 
@@ -169,10 +220,22 @@ func complete_gathering() -> Dictionary:
 		node_state_changed.emit(node_id, true, 0)
 		return _fail_gather(node_id, "Inventory is full!")
 
+	var server_enabled := _server_action("gather_complete", {"node_id": node_id},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				if _inv != null:
+					_inv.reload_from_server()
+				_fail_gather(node_id, str(data.get("error", "Server rejected gathering.")))
+				return
+			_apply_server_profession_result(data)
+			if _inv != null:
+				_inv.reload_from_server()
+	)
 	_inv.add_item(item_id, qty)
 	var pid := str(nd["profession_id"])
 	var xp_gain := int(nd["xp_reward"])
-	_award_profession_xp(pid, xp_gain)
+	if not server_enabled:
+		_award_profession_xp(pid, xp_gain)
 
 	var respawn := float(nd["respawn_sec"])
 	_node_states[node_id] = {"available": false, "respawn_remaining": respawn, "locked_by": 0}
@@ -189,6 +252,7 @@ func cancel_gathering(reason: String = "Gathering cancelled.") -> void:
 	if _active_gather_node.is_empty():
 		return
 	var nid := _active_gather_node
+	_server_action("gather_cancel", {"node_id": nid})
 	_active_gather_node = ""
 	_active_gather_elapsed = 0.0
 	if _node_states.has(nid):
@@ -238,13 +302,25 @@ func craft_recipe(recipe_id: String, station_id: String, request_id: String = ""
 	if not request_id.is_empty():
 		_seen_craft_requests[request_id] = true
 
-	# Atomic consume + grant
+	var server_enabled := _server_action("craft", {"recipe_id": recipe_id, "station_id": station_id, "request_id": request_id if not request_id.is_empty() else "craft_%d_%d" % [_character_id, Time.get_ticks_usec()]},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				if _inv != null:
+					_inv.reload_from_server()
+				crafting_finished.emit(false, recipe_id, str(data.get("error", "Server rejected crafting.")))
+				return
+			_apply_server_profession_result(data)
+			if _inv != null:
+				_inv.reload_from_server()
+	)
+	# The server transaction is authoritative while authenticated.
 	for m in rec["materials"]:
 		_inv.consume_item_by_id(str(m["item_id"]), int(m["quantity"]))
 	_inv.add_item(out_id, out_qty)
 
 	var xp_gain := int(rec["xp_reward"])
-	_award_profession_xp(pid, xp_gain)
+	if not server_enabled:
+		_award_profession_xp(pid, xp_gain)
 	_craft_in_flight = false
 
 	var out_item := ItemCatalog.get_item(out_id)

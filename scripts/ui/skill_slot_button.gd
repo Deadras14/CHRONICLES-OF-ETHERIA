@@ -33,7 +33,7 @@ func _build_ui(compact: bool, circular: bool = false) -> void:
 	for c in get_children():
 		c.queue_free()
 
-	custom_minimum_size = Vector2(64, 64) if circular else (Vector2(230, 52) if compact else Vector2(188, 66))
+	custom_minimum_size = Vector2(72, 76) if circular else (Vector2(230, 52) if compact else Vector2(188, 66))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.075, 0.14, 0.88)
 	sb.border_color = EtheriaAuthTheme.COL_GOLD_DIM
@@ -42,14 +42,14 @@ func _build_ui(compact: bool, circular: bool = false) -> void:
 	sb.set_content_margin_all(5 if circular else 6)
 	add_theme_stylebox_override("panel", sb)
 
-	var hbox := HBoxContainer.new()
+	var hbox: BoxContainer = VBoxContainer.new() if circular else HBoxContainer.new()
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER if circular else BoxContainer.ALIGNMENT_BEGIN
 	hbox.add_theme_constant_override("separation", 0 if circular else 8)
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hbox)
 
 	# Dominant square icon box with cooldown overlay & keybind badge
-	var icon_sz := 48 if circular else (40 if compact else 50)
+	var icon_sz := 42 if circular else (40 if compact else 50)
 	var icon_box := Control.new()
 	icon_box.custom_minimum_size = Vector2(icon_sz, icon_sz)
 	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,7 +112,7 @@ func _build_ui(compact: bool, circular: bool = false) -> void:
 
 	# Skill Name + Ready/Cooldown sublabel (hidden in minimalist circular hotbar mode)
 	var txt_col := VBoxContainer.new()
-	txt_col.visible = not circular
+	txt_col.visible = true
 	txt_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	txt_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	txt_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -127,13 +127,17 @@ func _build_ui(compact: bool, circular: bool = false) -> void:
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if f_title != null:
 		_name_label.add_theme_font_override("font", f_title)
-	_name_label.add_theme_font_size_override("font_size", 12)
+	_name_label.add_theme_font_size_override("font_size", 8 if circular else 12)
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if circular else HORIZONTAL_ALIGNMENT_LEFT
+	_name_label.text = skill.skill_name if skill != null else "Skill"
+	_name_label.clip_text = true
 	_name_label.add_theme_color_override("font_color", EtheriaAuthTheme.COL_TEXT_PRIMARY)
 	txt_col.add_child(_name_label)
 
 	var sub := Label.new()
 	sub.name = "StateLabel"
 	sub.text = "Ready"
+	sub.visible = not circular
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if f_body != null:
 		sub.add_theme_font_override("font", f_body)

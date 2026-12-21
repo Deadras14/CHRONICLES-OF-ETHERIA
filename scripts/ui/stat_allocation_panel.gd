@@ -29,7 +29,7 @@ func _ready() -> void:
 
 static func stat_increase_cost(current_val: int) -> int:
 	var v := maxi(current_val, 1)
-	return 2 + int(floor(float(v - 1) / 10.0))
+	return 1
 
 
 static func compute_derived_stats(base_level: int, st: Dictionary) -> Dictionary:
@@ -141,8 +141,18 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 470)
-	panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	panel.custom_minimum_size = Vector2(600, 500)
+	var frame: StyleBox = StyleBoxTexture.new()
+	var frame_tex := load("res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/windows_panels/panel_iron_dark.png") as Texture2D
+	if frame_tex != null:
+		frame.texture = frame_tex
+		frame.texture_margin_left = 18.0
+		frame.texture_margin_right = 18.0
+		frame.texture_margin_top = 18.0
+		frame.texture_margin_bottom = 18.0
+	else:
+		frame = KenneyUIBridge.make_iron_panel_style()
+	panel.add_theme_stylebox_override("panel", frame)
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -227,7 +237,7 @@ func refresh() -> void:
 		_rows_box.add_child(row)
 
 		var lbl := Label.new()
-		lbl.text = "%s:  %d%s   (Next +1 Cost: %d pts)" % [k.to_upper(), cur, (" (+%d -> %d)" % [pend, eff]) if pend > 0 else "", next_cost]
+		lbl.text = "%s:  %d%s   (Next +1 Cost: %d pt)" % [k.to_upper(), cur, (" (+%d -> %d)" % [pend, eff]) if pend > 0 else "", next_cost]
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.add_theme_font_size_override("font_size", 14)
 		row.add_child(lbl)

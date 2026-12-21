@@ -77,7 +77,7 @@ func _build_ui() -> void:
 
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(940, 580)
-	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(_panel)
 
 	var margin := MarginContainer.new()

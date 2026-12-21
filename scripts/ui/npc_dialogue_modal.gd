@@ -48,7 +48,7 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	anchor.add_child(panel)
 
 	var vbox := VBoxContainer.new()

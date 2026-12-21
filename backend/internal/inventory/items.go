@@ -23,6 +23,10 @@ var ValidEquipSlots = map[string]bool{
 }
 
 var ItemCatalog = map[string]ItemDef{
+	"cosmetic_devil_wings": {
+		ID: "cosmetic_devil_wings", Name: "Devil Wings", Category: "cosmetic", Rarity: "legendary",
+		MinLevel: 1, MaxStack: 1,
+	},
 	"potion_health_minor": {
 		ID: "potion_health_minor", Name: "Health Potion", Category: "consumable", Rarity: "common",
 		MinLevel: 1, MaxStack: 20, HealHP: 45,

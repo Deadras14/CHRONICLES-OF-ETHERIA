@@ -4,6 +4,7 @@ extends Node3D
 ## and the shared First Frontier World Boss: The Void Titan (Lv. 18).
 
 signal world_boss_spawned(boss: DungeonMonster, run_id: String)
+signal monster_defeated(monster: DungeonMonster, slot_id: String)
 signal world_boss_hp_changed(boss_name: String, cur_hp: int, max_hp: int, phase: int)
 signal world_boss_telegraph(warning_text: String, duration: float)
 signal world_boss_defeated(run_id: String, eligible_char_ids: Array[int])
@@ -95,6 +96,7 @@ func _spawn_slot(sdef: Dictionary, is_respawn: bool = false) -> void:
 		m.set_player_target(_player_ref)
 	m.dealt_damage.connect(func(amt: int, src: String) -> void: monster_damage_player.emit(amt, src))
 	m.died.connect(func(_dead_m: DungeonMonster) -> void:
+		monster_defeated.emit(m, slot_id)
 		_slot_monsters.erase(slot_id)
 		if not _respawn_timers.has(slot_id):
 			_respawn_timers[slot_id] = float(cfg.get("respawn", 30.0))
@@ -143,6 +145,7 @@ func spawn_world_boss() -> DungeonMonster:
 		world_boss_telegraph.emit(wt, dur)
 	)
 	boss.died.connect(func(_dead_m: DungeonMonster) -> void:
+		monster_defeated.emit(boss, "world_boss")
 		var elig: Array[int] = []
 		for cid in _boss_contributions.keys():
 			if int(_boss_contributions[cid]) > 0:

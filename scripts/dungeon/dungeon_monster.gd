@@ -773,6 +773,7 @@ func _die() -> void:
 		if c is CollisionShape3D:
 			(c as CollisionShape3D).disabled = true
 	_play_anim("death", false)
+	_fade_death_visuals()
 	_play_monster_sfx("death", false)
 	if get_parent() is Node3D:
 		MonsterVfxLibrary.play_death_vfx(get_parent() as Node3D, monster_type, global_position, _custom_tint)
@@ -782,6 +783,20 @@ func _die() -> void:
 			if is_instance_valid(self):
 				queue_free()
 		)
+
+
+func _fade_death_visuals() -> void:
+	if _name_label != null:
+		_name_label.visible = false
+	if _model == null or not is_instance_valid(_model):
+		return
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(_model, "position:y", _model.position.y - 0.55, 0.8).set_delay(0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_property(_model, "scale", _model.scale * 0.72, 0.8).set_delay(0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	for node in _model.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := node as GeometryInstance3D
+		if geometry != null:
+			tween.tween_property(geometry, "transparency", 1.0, 0.8).set_delay(0.35)
 
 
 func _choose_tactical_skill(dist: float) -> Dictionary:

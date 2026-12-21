@@ -34,7 +34,17 @@ func bind_managers(inv: InventoryManager, quest: QuestManager = null) -> void:
 			_inv.inventory_changed.connect(refresh)
 		if not _inv.equipment_changed.is_connected(refresh):
 			_inv.equipment_changed.connect(refresh)
+		if not _inv.enhancement_finished.is_connected(_on_enhancement_finished):
+			_inv.enhancement_finished.connect(_on_enhancement_finished)
 	refresh()
+
+
+func _on_enhancement_finished(succeeded: bool, _item_id: String, _new_level: int, message: String) -> void:
+	if _feedback_lbl != null:
+		_feedback_lbl.text = message
+		_feedback_lbl.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55) if succeeded else Color(1.0, 0.55, 0.45))
+	if _inv != null:
+		refresh()
 
 
 func select_bag_slot(slot_idx: int) -> void:
@@ -63,7 +73,7 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(900, 560)
-	panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -422,6 +432,11 @@ func _on_enhance_pressed() -> void:
 		_lucky_cb.button_pressed,
 		_quest
 	)
+	if bool(res.get("pending", false)):
+		if _feedback_lbl != null:
+			_feedback_lbl.text = str(res.get("message", "Enhancement request sent to server."))
+		_enhance_btn.disabled = true
+		return
 	var ok := bool(res.get("succeeded", false))
 	var msg := str(res.get("message", ""))
 	if _feedback_lbl != null:

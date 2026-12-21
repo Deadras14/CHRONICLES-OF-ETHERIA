@@ -276,11 +276,12 @@ func (s *Service) unequipItem(w http.ResponseWriter, r *http.Request, accountID,
 		return
 	}
 
-	var itemID string
+	var itemID, eqUUID string
+	var eqEnh int
 	err = tx.QueryRowContext(r.Context(),
-		`SELECT item_id FROM character_equipment WHERE character_id = $1 AND slot_name = $2 FOR UPDATE`,
+		`SELECT item_id, instance_uuid::text, enhancement_level FROM character_equipment WHERE character_id = $1 AND slot_name = $2 FOR UPDATE`,
 		charID, slot,
-	).Scan(&itemID)
+	).Scan(&itemID, &eqUUID, &eqEnh)
 	if err == sql.ErrNoRows {
 		writeJSONError(w, http.StatusNotFound, "nothing equipped in slot")
 		return
@@ -300,7 +301,7 @@ func (s *Service) unequipItem(w http.ResponseWriter, r *http.Request, accountID,
 		writeJSONError(w, http.StatusInternalServerError, "database error")
 		return
 	}
-	if _, err := tx.ExecContext(r.Context(), `INSERT INTO character_inventory (character_id, slot_index, item_id, quantity) VALUES ($1, $2, $3, 1)`, charID, freeSlot, itemID); err != nil {
+	if _, err := tx.ExecContext(r.Context(), `INSERT INTO character_inventory (character_id, slot_index, item_id, quantity, instance_uuid, enhancement_level) VALUES ($1, $2, $3, 1, $4::uuid, $5)`, charID, freeSlot, itemID, eqUUID, eqEnh); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "database error")
 		return
 	}
@@ -370,6 +371,18 @@ func (s *Service) useConsumable(w http.ResponseWriter, r *http.Request, accountI
 }
 
 func (s *Service) grantItem(w http.ResponseWriter, r *http.Request, accountID, charID int, itemID string, quantity int) {
+	// Direct item grants are an administrative action: a normal player must never be able
+	// to mint arbitrary catalog items for themselves. Role is read from the database only.
+	var role string
+	if err := s.DB.QueryRowContext(r.Context(), `SELECT role FROM accounts WHERE id = $1`, accountID).Scan(&role); err != nil ||
+		(role != "game_master" && role != "developer") {
+		writeJSONError(w, http.StatusForbidden, "item grants require a server-verified GM or Developer role")
+		return
+	}
+	if quantity <= 0 || quantity > 999 {
+		writeJSONError(w, http.StatusBadRequest, "invalid quantity")
+		return
+	}
 	def, ok := ItemCatalog[itemID]
 	if !ok {
 		writeJSONError(w, http.StatusBadRequest, "unknown item_id")

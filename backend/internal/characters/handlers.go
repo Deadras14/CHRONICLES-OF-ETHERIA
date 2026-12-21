@@ -132,6 +132,30 @@ func (s *Service) itemHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) listCharacters(w http.ResponseWriter, r *http.Request, accountID int) {
+	// Repair the verified founder package for every existing character as soon as the
+	// account opens character select, including characters created before provisioning existed.
+	if s.isAuthorizedGM(r.Context(), accountID) && s.isEligibleFounderAccount(r.Context(), accountID) {
+		charRows, err := s.DB.QueryContext(r.Context(), `
+			SELECT id, class_id FROM characters WHERE account_id = $1 AND deleted_at IS NULL
+		`, accountID)
+		if err == nil {
+			type ownedCharacter struct {
+				id      int
+				classID string
+			}
+			owned := []ownedCharacter{}
+			for charRows.Next() {
+				var ch ownedCharacter
+				if charRows.Scan(&ch.id, &ch.classID) == nil {
+					owned = append(owned, ch)
+				}
+			}
+			charRows.Close()
+			for _, ch := range owned {
+				_, _, _ = s.ProvisionGMCharacter(r.Context(), accountID, ch.id, ch.classID)
+			}
+		}
+	}
 	rows, err := s.DB.QueryContext(r.Context(),
 		`SELECT id, account_id, slot_index, name, class_id, level, experience, appearance, current_region, created_at, last_played_at
 		 FROM characters
@@ -282,11 +306,13 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	// Phase 48: Auto-provision GM Legendary loadout & pets for EVERY newly created character
 	// on a verified GAME_MASTER / DEVELOPER account, preserving Level 1 & Asteria starting location.
 	var gmBundle *GMLoadoutBundle
-	if s.isAuthorizedGM(ctx, accountID) {
+	if s.isAuthorizedGM(ctx, accountID) && s.isEligibleFounderAccount(ctx, accountID) {
 		if b, _, err := s.ProvisionGMCharacter(ctx, accountID, charID, classID); err == nil {
 			gmBundle = &b
 			level = 100
 		}
+	} else {
+		_, _ = s.ProvisionStarterKit(ctx, charID, classID)
 	}
 
 	cdef, _ := GetClass(classID)
@@ -421,6 +447,9 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 	roleLower := strings.ToLower(strings.TrimSpace(acctRole))
 	if roleLower == "game_master" || roleLower == "developer" {
 		_, _, _ = s.ProvisionGMCharacter(ctx, accountID, charID, preClassID)
+	} else {
+		// Normal players: server-owned starter kit, granted once, never over existing data.
+		_, _ = s.ProvisionStarterKit(ctx, charID, preClassID)
 	}
 
 	var name, classID, region, lastMap, jobTitle string
@@ -603,19 +632,19 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 			"allocations":    skillAllocs,
 			"hotbar_slots":   skillHotbar,
 		},
-		"equipped_wings":              equippedWings,
-		"owned_cosmetics":             ownedCosmetics,
-		"pets":                        pets,
-		"active_pet_species_id":       activePetID,
-		"active_pet_level":            activePetLv,
-		"current_region":              region,
-		"last_map_id":                 validMap,
-		"world_x":                     vx,
-		"world_y":                     vy,
-		"world_z":                     vz,
-		"world_yaw":                   vyaw,
-		"location_valid":              locValid,
-		"handoff_status":              "ticket_pending",
+		"equipped_wings":        equippedWings,
+		"owned_cosmetics":       ownedCosmetics,
+		"pets":                  pets,
+		"active_pet_species_id": activePetID,
+		"active_pet_level":      activePetLv,
+		"current_region":        region,
+		"last_map_id":           validMap,
+		"world_x":               vx,
+		"world_y":               vy,
+		"world_z":               vz,
+		"world_yaw":             vyaw,
+		"location_valid":        locValid,
+		"handoff_status":        "ticket_pending",
 	})
 }
 

@@ -171,11 +171,35 @@ func (s *Service) getSocialSnapshot(w http.ResponseWriter, r *http.Request, acco
 		}
 	}
 
+	incomingRequests := []map[string]any{}
+	rrows, err := s.DB.QueryContext(r.Context(), `
+		SELECT fr.id, fr.sender_character_id, c.name, c.class_id, c.level
+		FROM friend_requests fr
+		JOIN characters c ON c.id = fr.sender_character_id
+		WHERE fr.target_character_id = $1 AND fr.status = 'pending'
+		ORDER BY fr.created_at ASC
+	`, charID)
+	if err == nil {
+		defer rrows.Close()
+		for rrows.Next() {
+			var reqID int64
+			var id, lv int
+			var name, cls string
+			if err := rrows.Scan(&reqID, &id, &name, &cls, &lv); err == nil {
+				incomingRequests = append(incomingRequests, map[string]any{
+					"id": reqID, "sender_id": id, "target_id": charID,
+					"name": name, "class_id": cls, "level": lv, "status": "pending",
+				})
+			}
+		}
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"friends":       friends,
-		"party_id":      partyID,
-		"leader_id":     leaderID,
-		"party_members": partyMembers,
+		"friends":                  friends,
+		"party_id":                 partyID,
+		"leader_id":                leaderID,
+		"party_members":            partyMembers,
+		"incoming_friend_requests": incomingRequests,
 	})
 }
 

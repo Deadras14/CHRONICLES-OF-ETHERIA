@@ -49,8 +49,65 @@ func setup(char_data: Dictionary) -> void:
 		"pos": Vector3.ZERO,
 	}
 	register_player(_self_identity)
+	_load_server_snapshot()
 	emit_system_message("Welcome to Chronicles of Etheria, %s." % str(_self_identity["name"]))
 	social_updated.emit()
+
+
+func _server_post(action: String, payload: Dictionary) -> void:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not gw.has_method("api_request") or str(gw.get("session_token")).is_empty():
+		return
+	var body := payload.duplicate(true)
+	body["character_id"] = get_self_id()
+	gw.api_request(HTTPClient.METHOD_POST, "/api/social?action=%s" % action.uri_encode(), body,
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				social_feedback.emit(str(data.get("error", "Social action failed.")), true)
+				return
+			_load_server_snapshot()
+	)
+
+
+func _load_server_snapshot() -> void:
+	var gw := get_node_or_null("/root/AuthGateway")
+	if gw == null or not gw.has_method("api_request") or str(gw.get("session_token")).is_empty():
+		return
+	gw.api_request(HTTPClient.METHOD_GET, "/api/social?character_id=%d" % get_self_id(), {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				return
+			_friends[get_self_id()] = []
+			_friend_requests = _friend_requests.filter(func(req: Dictionary) -> bool: return int(req.get("target_id", 0)) != get_self_id())
+			for entry in data.get("friends", []):
+				if not entry is Dictionary:
+					continue
+				var ident: Dictionary = entry.duplicate(true)
+				var cid := int(ident.get("character_id", 0))
+				if cid <= 0:
+					continue
+				_players_by_id[cid] = ident
+				(_friends[get_self_id()] as Array).append(cid)
+			for req in data.get("incoming_friend_requests", []):
+				if req is Dictionary:
+					_friend_requests.append(req.duplicate(true))
+			_parties.clear()
+			_char_to_party.clear()
+			var party_id := str(data.get("party_id", ""))
+			if not party_id.is_empty():
+				var members: Array[int] = []
+				for entry in data.get("party_members", []):
+					if entry is Dictionary:
+						var ident: Dictionary = entry.duplicate(true)
+						var cid := int(ident.get("character_id", 0))
+						if cid > 0:
+							_players_by_id[cid] = ident
+							members.append(cid)
+							_char_to_party[cid] = party_id
+				_parties[party_id] = {"party_id": party_id, "leader_id": int(data.get("leader_id", 0)), "members": members}
+			party_updated.emit()
+			social_updated.emit()
+	)
 
 
 func _process(_delta: float) -> void:
@@ -132,7 +189,14 @@ func send_friend_request(target_name: String, sender_id: int = -1) -> Dictionary
 	var sid := get_self_id() if sender_id < 0 else sender_id
 	var target := find_player_by_name(target_name)
 	if target.is_empty():
+		if sid == get_self_id():
+			var gw := get_node_or_null("/root/AuthGateway")
+			if gw != null and not str(gw.get("session_token")).is_empty():
+				_server_post("friend_request", {"target_name": target_name.strip_edges()})
+				return {"ok": true, "pending": true}
 		return _fail("Player '%s' not found." % target_name)
+	if sid == get_self_id():
+		_server_post("friend_request", {"target_name": target_name.strip_edges()})
 	var tid := int(target["character_id"])
 	if tid == sid:
 		return _fail("Cannot add yourself as a friend.")
@@ -158,6 +222,8 @@ func send_friend_request(target_name: String, sender_id: int = -1) -> Dictionary
 
 func respond_friend_request(req_id: int, accept: bool, actor_id: int = -1) -> Dictionary:
 	var aid := get_self_id() if actor_id < 0 else actor_id
+	if aid == get_self_id():
+		_server_post("friend_accept" if accept else "friend_decline", {"request_id": req_id})
 	for r in _friend_requests:
 		if int(r["id"]) == req_id and int(r["target_id"]) == aid and str(r["status"]) == "pending":
 			r["status"] = "accepted" if accept else "declined"
@@ -174,6 +240,8 @@ func respond_friend_request(req_id: int, accept: bool, actor_id: int = -1) -> Di
 
 func cancel_friend_request(req_id: int, actor_id: int = -1) -> Dictionary:
 	var aid := get_self_id() if actor_id < 0 else actor_id
+	if aid == get_self_id():
+		_server_post("friend_cancel", {"request_id": req_id})
 	for r in _friend_requests:
 		if int(r["id"]) == req_id and int(r["sender_id"]) == aid and str(r["status"]) == "pending":
 			r["status"] = "cancelled"
@@ -184,6 +252,8 @@ func cancel_friend_request(req_id: int, actor_id: int = -1) -> Dictionary:
 
 func remove_friend(friend_id: int, actor_id: int = -1) -> void:
 	var aid := get_self_id() if actor_id < 0 else actor_id
+	if aid == get_self_id():
+		_server_post("friend_remove", {"target_character_id": friend_id})
 	if _friends.has(aid):
 		(_friends[aid] as Array).erase(friend_id)
 	if _friends.has(friend_id):
@@ -195,6 +265,8 @@ func block_player(target_id: int, actor_id: int = -1) -> void:
 	var aid := get_self_id() if actor_id < 0 else actor_id
 	if target_id == aid or target_id <= 0:
 		return
+	if aid == get_self_id():
+		_server_post("block_player", {"target_character_id": target_id})
 	var arr: Array = _blocks.get(aid, [])
 	if not arr.has(target_id):
 		arr.append(target_id)
@@ -236,6 +308,8 @@ func _add_friendship_pair(a: int, b: int) -> void:
 
 func create_party(leader_id: int = -1) -> Dictionary:
 	var lid := get_self_id() if leader_id < 0 else leader_id
+	if lid == get_self_id():
+		_server_post("party_create", {})
 	if _char_to_party.has(lid):
 		return _fail("Already in a party.")
 	var pid := "pty_%d_%d" % [lid, _seq]
@@ -250,6 +324,8 @@ func create_party(leader_id: int = -1) -> Dictionary:
 
 func invite_to_party(target_id: int, inviter_id: int = -1) -> Dictionary:
 	var iid := get_self_id() if inviter_id < 0 else inviter_id
+	if iid == get_self_id():
+		_server_post("party_invite", {"target_character_id": target_id})
 	if not _char_to_party.has(iid):
 		return _fail("Create a party before inviting players.")
 	var pid := str(_char_to_party[iid])
@@ -275,6 +351,8 @@ func invite_to_party(target_id: int, inviter_id: int = -1) -> Dictionary:
 
 func accept_party_invite(invite_id: String, actor_id: int = -1) -> Dictionary:
 	var aid := get_self_id() if actor_id < 0 else actor_id
+	if aid == get_self_id():
+		_server_post("party_accept", {"invite_id": invite_id})
 	if _char_to_party.has(aid):
 		return _fail("Leave your current party first.")
 	for inv in _party_invites:
@@ -300,6 +378,8 @@ func accept_party_invite(invite_id: String, actor_id: int = -1) -> Dictionary:
 
 func decline_party_invite(invite_id: String, actor_id: int = -1) -> void:
 	var aid := get_self_id() if actor_id < 0 else actor_id
+	if aid == get_self_id():
+		_server_post("party_decline", {"invite_id": invite_id})
 	for inv in _party_invites:
 		if str(inv["invite_id"]) == invite_id and int(inv["target_id"]) == aid and str(inv["status"]) == "pending":
 			inv["status"] = "declined"
@@ -309,6 +389,8 @@ func decline_party_invite(invite_id: String, actor_id: int = -1) -> void:
 
 func kick_member(target_id: int, leader_id: int = -1) -> Dictionary:
 	var lid := get_self_id() if leader_id < 0 else leader_id
+	if lid == get_self_id():
+		_server_post("party_kick", {"target_character_id": target_id})
 	if not _char_to_party.has(lid):
 		return _fail("Not in a party.")
 	var pid := str(_char_to_party[lid])
@@ -326,6 +408,8 @@ func kick_member(target_id: int, leader_id: int = -1) -> Dictionary:
 
 func leave_party(actor_id: int = -1) -> Dictionary:
 	var aid := get_self_id() if actor_id < 0 else actor_id
+	if aid == get_self_id():
+		_server_post("party_leave", {})
 	if not _char_to_party.has(aid):
 		return _fail("Not in a party.")
 	var pid := str(_char_to_party[aid])
@@ -345,6 +429,8 @@ func leave_party(actor_id: int = -1) -> Dictionary:
 
 func transfer_leader(new_leader_id: int, leader_id: int = -1) -> Dictionary:
 	var lid := get_self_id() if leader_id < 0 else leader_id
+	if lid == get_self_id():
+		_server_post("party_transfer_leader", {"target_character_id": new_leader_id})
 	if not _char_to_party.has(lid):
 		return _fail("Not in a party.")
 	var pid := str(_char_to_party[lid])
@@ -359,6 +445,8 @@ func transfer_leader(new_leader_id: int, leader_id: int = -1) -> Dictionary:
 
 func disband_party(leader_id: int = -1) -> Dictionary:
 	var lid := get_self_id() if leader_id < 0 else leader_id
+	if lid == get_self_id():
+		_server_post("party_disband", {})
 	if not _char_to_party.has(lid):
 		return _fail("Not in a party.")
 	var pid := str(_char_to_party[lid])
@@ -410,6 +498,8 @@ func send_chat(channel: String, raw_content: String, target_name: String = "", s
 		return _fail("Message cannot be empty.")
 	if text.length() > MAX_CHAT_LEN:
 		text = text.substr(0, MAX_CHAT_LEN)
+	if sid == get_self_id():
+		_server_post("chat_send", {"channel": ch, "content": text, "target_name": target_name.strip_edges()})
 
 	# Rate limiting
 	var now := Time.get_unix_time_from_system()

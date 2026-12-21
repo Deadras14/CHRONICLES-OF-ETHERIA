@@ -86,7 +86,7 @@ func _check_main_scene() -> void:
 	if packed == null:
 		return
 	var instance := packed.instantiate()
-	_check(instance != null and instance.name == "Main", "Main scene root is not named Main")
+	_check(instance != null and instance.name == "LoginRoot", "Configured login scene root is not named LoginRoot")
 	if instance != null:
 		instance.free()
 	print("  main_scene=" + main_path)

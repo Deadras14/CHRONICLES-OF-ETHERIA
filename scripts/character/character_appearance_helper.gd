@@ -39,6 +39,10 @@ static func apply_to_player(player: PlayerController, char_data: Dictionary) -> 
 				CharacterModelRegistry.apply_modular_head_if_needed(new_model, resolved)
 				_polish_character_materials(new_model, class_id)
 
+	var allocated := {}
+	for stat_key in ["str", "agi", "vit", "int", "dex", "luk"]:
+		allocated[stat_key] = maxi(0, int(char_data.get("stat_" + stat_key, 5)) - 5)
+	player.set_allocated_primary_stats(allocated)
 	player.set_character_identity(
 		str(char_data.get("name", "Adventurer")),
 		maxi(int(char_data.get("level", 1)), 1),

@@ -3,11 +3,15 @@ package progression
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"math"
+	"math/rand"
 	"net/http"
 	"strings"
 
 	"chronicles-backend/backend/internal/auth"
+	"chronicles-backend/backend/internal/inventory"
 )
 
 type MonsterDef struct {
@@ -72,10 +76,10 @@ func (s *Service) monstersHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		CharacterID        int    `json:"character_id"`
-		MonsterID          string `json:"monster_id"`
-		KillNonce          string `json:"kill_nonce"`
-		DamageContributed  int    `json:"damage_contributed"`
+		CharacterID       int    `json:"character_id"`
+		MonsterID         string `json:"monster_id"`
+		KillNonce         string `json:"kill_nonce"`
+		DamageContributed int    `json:"damage_contributed"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid json")
@@ -131,12 +135,36 @@ func (s *Service) monstersHandler(w http.ResponseWriter, r *http.Request) {
 
 	newLv, newXP, lvGained := ApplyXP(charLevel, charXP, xpReward)
 	newGold := charGold + goldReward
+	statPointsGained := lvGained * 5
+	skillPointsGained := SkillPointsForLevelUps(lvGained)
 	if _, err := tx.ExecContext(r.Context(),
-		`UPDATE characters SET level = $1, experience = $2, gold = $3 WHERE id = $4`,
-		newLv, newXP, newGold, req.CharacterID,
+		`UPDATE characters SET level = $1, experience = $2, gold = $3,
+		 unspent_stat_points = unspent_stat_points + $4 WHERE id = $5`,
+		newLv, newXP, newGold, statPointsGained, req.CharacterID,
 	); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "database error")
 		return
+	}
+	if lvGained > 0 {
+		if _, err := tx.ExecContext(r.Context(), `
+			INSERT INTO character_skill_trees (character_id, unspent_points) VALUES ($1, $2)
+			ON CONFLICT (character_id) DO UPDATE
+			SET unspent_points = character_skill_trees.unspent_points + EXCLUDED.unspent_points,
+			    updated_at = NOW()
+		`, req.CharacterID, skillPointsGained); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "could not grant skill points")
+			return
+		}
+	}
+	drops := rollMonsterDrops(def)
+	grantedDrops := make([]map[string]any, 0, len(drops))
+	for _, drop := range drops {
+		if grantErr := grantMonsterDrop(r, tx, req.CharacterID, drop.itemID, drop.quantity); grantErr == nil {
+			grantedDrops = append(grantedDrops, map[string]any{"item_id": drop.itemID, "quantity": drop.quantity})
+		} else if !errors.Is(grantErr, errMonsterInventoryFull) {
+			writeJSONError(w, http.StatusInternalServerError, "could not persist monster loot")
+			return
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "database error")
@@ -144,12 +172,88 @@ func (s *Service) monstersHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"monster_id":    def.ID,
-		"xp_awarded":    xpReward,
-		"gold_awarded":  goldReward,
-		"level":         newLv,
-		"experience":    newXP,
-		"gold":          newGold,
-		"levels_gained": lvGained,
+		"monster_id":          def.ID,
+		"xp_awarded":          xpReward,
+		"gold_awarded":        goldReward,
+		"level":               newLv,
+		"experience":          newXP,
+		"gold":                newGold,
+		"levels_gained":       lvGained,
+		"stat_points_gained":  statPointsGained,
+		"skill_points_gained": skillPointsGained,
+		"drops":               grantedDrops,
 	})
+}
+
+type monsterDrop struct {
+	itemID   string
+	quantity int
+}
+
+var errMonsterInventoryFull = errors.New("inventory full")
+
+func rollMonsterDrops(def MonsterDef) []monsterDrop {
+	roll := func(itemID string, chance float64) []monsterDrop {
+		if _, ok := inventory.ItemCatalog[itemID]; ok && rand.Float64() < chance {
+			return []monsterDrop{{itemID: itemID, quantity: 1}}
+		}
+		return nil
+	}
+	drops := append(roll("potion_health_minor", 0.35), roll("potion_mana_minor", 0.25)...)
+	drops = append(drops, roll("mat_iron_ore", 0.30)...)
+	switch def.Classification {
+	case "strong", "rare":
+		drops = append(drops, roll("mat_enhance_stone", 0.22)...)
+	case "elite":
+		drops = append(drops, roll("mat_enhance_stone", 0.70)...)
+		drops = append(drops, roll("mat_protect_stone", 0.14)...)
+	case "mini_boss", "boss":
+		drops = append(drops, roll("mat_enhance_stone", 1.0)...)
+		drops = append(drops, roll("mat_protect_stone", 0.45)...)
+	}
+	return drops
+}
+
+func grantMonsterDrop(r *http.Request, tx *sql.Tx, charID int, itemID string, quantity int) error {
+	def, ok := inventory.ItemCatalog[itemID]
+	if !ok || quantity < 1 || quantity > 20 {
+		return fmt.Errorf("invalid monster drop")
+	}
+	if def.MaxStack > 1 {
+		var slotIndex int
+		err := tx.QueryRowContext(r.Context(),
+			`SELECT slot_index FROM character_inventory WHERE character_id = $1 AND item_id = $2 AND quantity + $3 <= $4 ORDER BY slot_index ASC LIMIT 1 FOR UPDATE`,
+			charID, itemID, quantity, def.MaxStack,
+		).Scan(&slotIndex)
+		if err == nil {
+			_, err = tx.ExecContext(r.Context(), `UPDATE character_inventory SET quantity = quantity + $1 WHERE character_id = $2 AND slot_index = $3`, quantity, charID, slotIndex)
+			return err
+		}
+		if err != sql.ErrNoRows {
+			return err
+		}
+	}
+	rows, err := tx.QueryContext(r.Context(), `SELECT slot_index FROM character_inventory WHERE character_id = $1`, charID)
+	if err != nil {
+		return err
+	}
+	used := make(map[int]bool)
+	for rows.Next() {
+		var slot int
+		if err := rows.Scan(&slot); err != nil {
+			rows.Close()
+			return err
+		}
+		used[slot] = true
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for slot := 0; slot < inventory.DefaultInventoryCapacity; slot++ {
+		if !used[slot] {
+			_, err := tx.ExecContext(r.Context(), `INSERT INTO character_inventory (character_id, slot_index, item_id, quantity) VALUES ($1, $2, $3, $4)`, charID, slot, itemID, quantity)
+			return err
+		}
+	}
+	return errMonsterInventoryFull
 }

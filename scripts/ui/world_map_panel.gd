@@ -153,7 +153,7 @@ func _build_ui() -> void:
 
 	_panel = PanelContainer.new()
 	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1040, 620), get_viewport_rect().size)
-	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(_panel)
 
 	var vbox := VBoxContainer.new()
@@ -186,9 +186,11 @@ func _build_ui() -> void:
 	hdr.add_child(_coords_lbl)
 
 	var close_btn := Button.new()
-	close_btn.text = "CLOSE (M)"
-	EtheriaAuthTheme.style_secondary_button(close_btn)
-	close_btn.custom_minimum_size = Vector2(105, 32)
+	close_btn.text = ""
+	close_btn.icon = load(KenneyUIBridge.CLASSIC_UI_DIR + "controls_widgets/glyph_close.png") as Texture2D
+	close_btn.tooltip_text = "Close map (M)"
+	close_btn.custom_minimum_size = Vector2(40, 36)
+	KenneyUIBridge.style_button(close_btn, "danger")
 	close_btn.pressed.connect(func() -> void: visible = false)
 	hdr.add_child(close_btn)
 
@@ -234,14 +236,16 @@ func _build_ui() -> void:
 	bar.add_child(_zoom_lbl)
 
 	for zdef in [
-		{"label": "ZOOM +", "fn": func() -> void: set_zoom(_zoom + 0.25)},
-		{"label": "ZOOM -", "fn": func() -> void: set_zoom(_zoom - 0.25)},
-		{"label": "RESET", "fn": func() -> void: reset_view()},
+		{"icon": "glyph_plus.png", "tip": "Zoom in", "fn": func() -> void: set_zoom(_zoom + 0.25)},
+		{"icon": "glyph_minus.png", "tip": "Zoom out", "fn": func() -> void: set_zoom(_zoom - 0.25)},
+		{"icon": "glyph_info.png", "tip": "Reset map view", "fn": func() -> void: reset_view()},
 	]:
 		var zb := Button.new()
-		zb.text = str(zdef["label"])
-		zb.custom_minimum_size = Vector2(74, 28)
-		EtheriaAuthTheme.style_secondary_button(zb)
+		zb.text = ""
+		zb.icon = load(KenneyUIBridge.CLASSIC_UI_DIR + "controls_widgets/" + str(zdef["icon"])) as Texture2D
+		zb.tooltip_text = str(zdef["tip"])
+		zb.custom_minimum_size = Vector2(38, 34)
+		KenneyUIBridge.style_button(zb, "default")
 		zb.pressed.connect(zdef["fn"])
 		bar.add_child(zb)
 

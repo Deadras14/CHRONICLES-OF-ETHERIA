@@ -293,9 +293,12 @@ func _build_ui() -> void:
 	act_row.add_child(pot_btn)
 
 	var dash_btn := Button.new()
-	dash_btn.text = "DASH"
-	dash_btn.custom_minimum_size = Vector2(68, 48)
-	EtheriaAuthTheme.style_secondary_button(dash_btn)
+	dash_btn.text = ""
+	dash_btn.icon = load("res://assets/ui/skill_icons/archer/evasive_step.png") as Texture2D
+	dash_btn.tooltip_text = "Dash / Dodge"
+	dash_btn.custom_minimum_size = Vector2(52, 48)
+	dash_btn.expand_icon = true
+	KenneyUIBridge.style_button(dash_btn, "default")
 	dash_btn.pressed.connect(func() -> void:
 		if _player != null and is_instance_valid(_player):
 			_player.trigger_dash()

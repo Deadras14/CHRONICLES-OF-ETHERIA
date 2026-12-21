@@ -13,10 +13,16 @@ const BASE_RED := "res://assets/ui/kenney_ui/PNG/Red/Default/"
 const BASE_BLUE := "res://assets/ui/kenney_ui/PNG/Blue/Default/"
 const BASE_GREEN := "res://assets/ui/kenney_ui/PNG/Green/Default/"
 
-const TEX_BTN_RECT_BORDER := BASE_GREY + "button_rectangle_depth_border.png"
-const TEX_BTN_RECT_FLAT := BASE_GREY + "button_rectangle_depth_flat.png"
-const TEX_BTN_RECT_GLOSS := BASE_GREY + "button_rectangle_depth_gloss.png"
-const TEX_BTN_ROUND_BORDER := BASE_GREY + "button_round_depth_border.png"
+const CLASSIC_UI_DIR := "res://assets/ui/classic_dark_fantasy/Classic Dark Fantasy RPG UI Kit/png/"
+const TEX_BTN_RECT_BORDER := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_normal.png"
+const TEX_BTN_RECT_FLAT := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_pressed.png"
+const TEX_BTN_RECT_GLOSS := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_hover.png"
+const TEX_BTN_RECT_DISABLED := CLASSIC_UI_DIR + "buttons_tabs/btn_primary_disabled.png"
+const TEX_BTN_CRIMSON_NORMAL := CLASSIC_UI_DIR + "buttons_tabs/btn_crimson_normal.png"
+const TEX_BTN_CRIMSON_HOVER := CLASSIC_UI_DIR + "buttons_tabs/btn_crimson_hover.png"
+const TEX_BTN_CRIMSON_PRESSED := CLASSIC_UI_DIR + "buttons_tabs/btn_crimson_pressed.png"
+const TEX_BTN_ROUND_BORDER := CLASSIC_UI_DIR + "slots_inventory/slot_normal.png"
+const TEX_PANEL_IRON := CLASSIC_UI_DIR + "windows_panels/panel_iron_dark.png"
 const TEX_SLIDE_TRACK := BASE_GREY + "slide_horizontal_grey.png"
 const TEX_SLIDE_FILL_GOLD := BASE_YELLOW + "slide_horizontal_color.png"
 const TEX_SLIDE_FILL_RED := BASE_RED + "slide_horizontal_color.png"
@@ -47,27 +53,54 @@ static var _cached_global_theme: Theme = null
 static func make_dark_fantasy_button_style(hovered: bool = false, pressed: bool = false, variant: String = "default") -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	var tex_path := TEX_BTN_RECT_FLAT if pressed else (TEX_BTN_RECT_GLOSS if hovered else TEX_BTN_RECT_BORDER)
+	if variant == "danger":
+		tex_path = TEX_BTN_CRIMSON_PRESSED if pressed else (TEX_BTN_CRIMSON_HOVER if hovered else TEX_BTN_CRIMSON_NORMAL)
 	if ResourceLoader.exists(tex_path):
 		sb.texture = load(tex_path) as Texture2D
-	sb.texture_margin_left = 10.0
-	sb.texture_margin_top = 10.0
-	sb.texture_margin_right = 10.0
+	sb.texture_margin_left = 14.0
+	sb.texture_margin_top = 12.0
+	sb.texture_margin_right = 14.0
 	sb.texture_margin_bottom = 12.0
 	sb.content_margin_left = 12.0
 	sb.content_margin_right = 12.0
-	sb.content_margin_top = 6.0
+	sb.content_margin_top = 7.0
 	sb.content_margin_bottom = 8.0
 	match variant:
-		"gold":
-			sb.modulate_color = Color(0.58, 0.46, 0.22, 0.98) if pressed else (Color(0.86, 0.70, 0.36, 0.98) if hovered else Color(0.72, 0.57, 0.28, 0.96))
-		"confirm":
-			sb.modulate_color = Color(0.14, 0.44, 0.28, 0.98) if pressed else (Color(0.24, 0.68, 0.42, 0.98) if hovered else Color(0.18, 0.54, 0.34, 0.96))
-		"danger":
-			sb.modulate_color = Color(0.48, 0.12, 0.16, 0.98) if pressed else (Color(0.78, 0.22, 0.26, 0.98) if hovered else Color(0.62, 0.16, 0.20, 0.96))
-		"violet":
-			sb.modulate_color = Color(0.32, 0.18, 0.56, 0.98) if pressed else (Color(0.52, 0.32, 0.84, 0.98) if hovered else Color(0.42, 0.24, 0.68, 0.96))
-		_:
-			sb.modulate_color = Color(0.12, 0.15, 0.25, 0.98) if pressed else (Color(0.28, 0.26, 0.22, 0.98) if hovered else Color(0.16, 0.20, 0.32, 0.95))
+		"gold": sb.modulate_color = Color(1.0, 0.86, 0.58, 1.0)
+		"confirm": sb.modulate_color = Color(0.70, 1.0, 0.76, 1.0)
+		"danger": sb.modulate_color = Color(1.0, 0.72, 0.72, 1.0)
+		"violet": sb.modulate_color = Color(0.84, 0.72, 1.0, 1.0)
+	return sb
+
+
+static func make_iron_panel_style() -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	if ResourceLoader.exists(TEX_PANEL_IRON):
+		sb.texture = load(TEX_PANEL_IRON) as Texture2D
+	sb.texture_margin_left = 20.0
+	sb.texture_margin_top = 20.0
+	sb.texture_margin_right = 20.0
+	sb.texture_margin_bottom = 20.0
+	sb.content_margin_left = 22.0
+	sb.content_margin_top = 18.0
+	sb.content_margin_right = 22.0
+	sb.content_margin_bottom = 20.0
+	return sb
+
+
+static func make_inventory_slot_style(selected: bool = false, hovered: bool = false) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	var path := CLASSIC_UI_DIR + "slots_inventory/slot_normal.png"
+	if selected:
+		path = CLASSIC_UI_DIR + "slots_inventory/slot_selected.png"
+	elif hovered:
+		path = CLASSIC_UI_DIR + "slots_inventory/slot_hover.png"
+	if ResourceLoader.exists(path):
+		sb.texture = load(path) as Texture2D
+	sb.texture_margin_left = 8.0
+	sb.texture_margin_top = 8.0
+	sb.texture_margin_right = 8.0
+	sb.texture_margin_bottom = 8.0
 	return sb
 
 
@@ -142,8 +175,13 @@ static func style_button(btn: Button, variant: String = "default") -> void:
 	btn.add_theme_stylebox_override("hover", make_dark_fantasy_button_style(true, false, variant))
 	btn.add_theme_stylebox_override("pressed", make_dark_fantasy_button_style(false, true, variant))
 	btn.add_theme_stylebox_override("focus", make_dark_fantasy_button_style(true, false, variant))
-	var dis := make_dark_fantasy_button_style(false, true, "default")
-	dis.modulate_color = Color(0.14, 0.15, 0.20, 0.55)
+	var dis := StyleBoxTexture.new()
+	if ResourceLoader.exists(TEX_BTN_RECT_DISABLED):
+		dis.texture = load(TEX_BTN_RECT_DISABLED) as Texture2D
+	dis.texture_margin_left = 14.0
+	dis.texture_margin_top = 12.0
+	dis.texture_margin_right = 14.0
+	dis.texture_margin_bottom = 12.0
 	btn.add_theme_stylebox_override("disabled", dis)
 	btn.add_theme_color_override("font_color", COL_GOLD_BRIGHT if variant == "gold" else COL_TEXT_PRIMARY)
 	btn.add_theme_color_override("font_hover_color", COL_GOLD_BRIGHT)
@@ -171,15 +209,20 @@ static func build_global_theme() -> Theme:
 	t.set_stylebox("hover", "Button", make_dark_fantasy_button_style(true, false, "default"))
 	t.set_stylebox("pressed", "Button", make_dark_fantasy_button_style(false, true, "default"))
 	t.set_stylebox("focus", "Button", make_dark_fantasy_button_style(true, false, "default"))
-	var dis := make_dark_fantasy_button_style(false, true, "default")
-	dis.modulate_color = Color(0.14, 0.15, 0.20, 0.55)
+	var dis := StyleBoxTexture.new()
+	if ResourceLoader.exists(TEX_BTN_RECT_DISABLED):
+		dis.texture = load(TEX_BTN_RECT_DISABLED) as Texture2D
+	dis.texture_margin_left = 14.0
+	dis.texture_margin_top = 12.0
+	dis.texture_margin_right = 14.0
+	dis.texture_margin_bottom = 12.0
 	t.set_stylebox("disabled", "Button", dis)
 	t.set_color("font_color", "Button", COL_TEXT_PRIMARY)
 	t.set_color("font_hover_color", "Button", COL_GOLD_BRIGHT)
 	t.set_color("font_disabled_color", "Button", Color(0.48, 0.50, 0.58, 0.72))
 
 	# Unified Panels & TabContainers
-	t.set_stylebox("panel", "PanelContainer", make_panel_style(false))
+	t.set_stylebox("panel", "PanelContainer", make_iron_panel_style())
 	t.set_stylebox("panel", "Panel", make_panel_style(false))
 	t.set_stylebox("panel", "TabContainer", make_panel_style(true))
 	t.set_stylebox("tab_selected", "TabContainer", make_dark_fantasy_button_style(false, false, "gold"))

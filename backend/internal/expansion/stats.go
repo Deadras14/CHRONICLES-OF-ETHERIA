@@ -33,12 +33,9 @@ type DerivedStats struct {
 	ASPD     int     `json:"aspd"`
 }
 
-// StatIncreaseCost scales at configurable 10-point thresholds: 1-10=2, 11-20=3, 21-30=4, etc.
-func StatIncreaseCost(currentVal int) int {
-	if currentVal < 1 {
-		currentVal = 1
-	}
-	return 2 + (currentVal-1)/10
+// StatIncreaseCost is one unspent stat point per +1 primary stat.
+func StatIncreaseCost(_ int) int {
+	return 1
 }
 
 func ComputeDerivedStats(baseLevel int, s StatBlock) DerivedStats {

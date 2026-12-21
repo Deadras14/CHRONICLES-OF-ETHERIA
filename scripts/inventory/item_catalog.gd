@@ -69,6 +69,12 @@ static func get_all_items() -> Array[ItemData]:
 static func _build_catalog() -> void:
 	var defs := [
 		{
+			"item_id": "cosmetic_devil_wings", "item_name": "Devil Wings",
+			"description": "Legendary wings of the founder's sovereign set.",
+			"category": "cosmetic", "rarity": "legendary", "min_level": 1, "max_stack": 1,
+			"icon_path": "res://assets/ui/item_icons/cat_cosmetic.png",
+		},
+		{
 			"item_id": "potion_health_minor", "item_name": "Minor HP Potion",
 			"description": "Restores 45 HP immediately. Obtainable via quests, drops, alchemy, and vendors.",
 			"category": "consumable", "rarity": "common", "min_level": 1, "max_stack": 50,
@@ -406,7 +412,7 @@ static func _build_catalog() -> void:
 			"category": "weapon", "rarity": "legendary", "min_level": 1, "equip_slot": "main_hand",
 			"allowed_classes": ["mage"],
 			"stats": {"magic_attack": 48, "mp": 65, "crit_rate": 9, "crit_damage": 25},
-			"icon_path": "res://assets/ui/skill_icons/mage/fireball.png",
+			"icon_path": "res://assets/ui/skill_icons/mage/fireball.png", "visual_meshes": ["2H_Staff"],
 		},
 		{
 			"item_id": "wpn_starfall_bow_legendary", "item_name": "Starfall Longbow",
@@ -414,7 +420,7 @@ static func _build_catalog() -> void:
 			"category": "weapon", "rarity": "legendary", "min_level": 1, "equip_slot": "main_hand",
 			"allowed_classes": ["archer"],
 			"stats": {"attack": 44, "crit_rate": 12, "crit_damage": 28},
-			"icon_path": "res://assets/ui/skill_icons/archer/piercing_arrow.png",
+			"icon_path": "res://assets/ui/skill_icons/archer/piercing_arrow.png", "visual_meshes": ["2H_Crossbow"],
 		},
 		{
 			"item_id": "wpn_eclipse_daggers_legendary", "item_name": "Eclipse Twin Fangs",
@@ -422,7 +428,7 @@ static func _build_catalog() -> void:
 			"category": "weapon", "rarity": "legendary", "min_level": 1, "equip_slot": "main_hand",
 			"allowed_classes": ["thief"],
 			"stats": {"attack": 42, "crit_rate": 14, "crit_damage": 30},
-			"icon_path": "res://assets/ui/skill_icons/thief/backstab.png",
+			"icon_path": "res://assets/ui/skill_icons/thief/backstab.png", "visual_meshes": ["Knife"],
 		},
 		{
 			"item_id": "wpn_seraphic_mace_legendary", "item_name": "Seraphic Dawn Scepter",
@@ -430,7 +436,7 @@ static func _build_catalog() -> void:
 			"category": "weapon", "rarity": "legendary", "min_level": 1, "equip_slot": "main_hand",
 			"allowed_classes": ["cleric"],
 			"stats": {"magic_attack": 44, "mp": 60, "hp": 45, "defense": 10},
-			"icon_path": "res://assets/ui/skill_icons/cleric/holy_smite.png",
+			"icon_path": "res://assets/ui/skill_icons/cleric/holy_smite.png", "visual_meshes": ["1H_Wand"],
 		},
 		{
 			"item_id": "off_aegis_shield_legendary", "item_name": "Aegis of the First Dawn",
@@ -438,7 +444,7 @@ static func _build_catalog() -> void:
 			"category": "armor", "rarity": "legendary", "min_level": 1, "equip_slot": "off_hand",
 			"allowed_classes": ["warrior"],
 			"stats": {"defense": 32, "hp": 90, "magic_defense": 18},
-			"icon_path": ICON_SHIELD,
+			"icon_path": ICON_SHIELD, "visual_meshes": ["Round_Shield"],
 		},
 		{
 			"item_id": "off_arcane_grimoire_legendary", "item_name": "Codex of the Shattered Core",
@@ -446,7 +452,7 @@ static func _build_catalog() -> void:
 			"category": "armor", "rarity": "legendary", "min_level": 1, "equip_slot": "off_hand",
 			"allowed_classes": ["mage"],
 			"stats": {"magic_attack": 22, "mp": 55, "magic_defense": 16},
-			"icon_path": ICON_GEM,
+			"icon_path": ICON_GEM, "visual_meshes": ["Spellbook_open"],
 		},
 		{
 			"item_id": "off_windrunner_quiver_legendary", "item_name": "Windrunner Astral Quiver",
@@ -462,7 +468,7 @@ static func _build_catalog() -> void:
 			"category": "weapon", "rarity": "legendary", "min_level": 1, "equip_slot": "off_hand",
 			"allowed_classes": ["thief"],
 			"stats": {"attack": 22, "crit_rate": 10, "defense": 10},
-			"icon_path": "res://assets/ui/skill_icons/thief/quick_stab.png",
+			"icon_path": "res://assets/ui/skill_icons/thief/quick_stab.png", "visual_meshes": ["Knife_Offhand"],
 		},
 		{
 			"item_id": "off_radiant_censer_legendary", "item_name": "Radiant Halo Censer",

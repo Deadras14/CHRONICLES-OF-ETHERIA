@@ -10,6 +10,7 @@ signal story_updated()
 signal progression_updated(level: int, xp: int, xp_to_next: int, gold: int, is_max_level: bool)
 signal leveled_up(new_level: int, is_max_level: bool)
 signal quest_feedback(message: String)
+signal monster_reward_claimed(data: Dictionary, online: bool)
 
 var _char_id: int = 0
 var _level: int = 1
@@ -38,6 +39,7 @@ func setup(char_data: Dictionary) -> void:
 		_xp = 0
 	_gold = maxi(int(char_data.get("gold", 0)), 0)
 	_load_tracked_quest()
+	_load_server_quest_state()
 	_emit_progression()
 	quests_updated.emit()
 
@@ -52,6 +54,14 @@ func get_xp() -> int:
 
 func get_gold() -> int:
 	return _gold
+
+
+func set_authoritative_gold(amount: int) -> void:
+	_gold = maxi(amount, 0)
+	if _gateway != null and _gateway.get("selected_character") is Dictionary:
+		var ch: Dictionary = _gateway.get("selected_character")
+		ch["gold"] = _gold
+	_emit_progression()
 
 
 func is_max_level() -> bool:
@@ -150,6 +160,7 @@ func accept_quest(quest_id: String) -> bool:
 		return false
 	var prev_cnt := int(_quest_states.get(quest_id, {}).get("completion_count", 0))
 	_quest_states[quest_id] = {"status": "active", "progress": {}, "completion_count": prev_cnt}
+	_server_quest_action("accept", quest_id)
 	if _tracked_quest_id.is_empty():
 		_tracked_quest_id = quest_id
 		tracked_quest_changed.emit(_tracked_quest_id)
@@ -177,6 +188,7 @@ func record_objective_event(event_type: String, target: String, amount: int = 1)
 				var cur := int(prog.get(oid, 0))
 				if cur < qty:
 					prog[oid] = mini(cur + amount, qty)
+					_server_quest_progress(str(qid), oid, mini(amount, qty - cur))
 					changed = true
 					quest_feedback.emit("%s: %s (%d/%d)" % [q.title, str(obj.get("label", target)), prog[oid], qty])
 		if _are_all_objectives_done(q, prog):
@@ -201,23 +213,37 @@ func claim_quest(quest_id: String) -> bool:
 		if not _inventory.can_add_item(reward_item_id, 1):
 			quest_feedback.emit("Inventory full! Free a slot before claiming '%s'." % q.title)
 			return false
-		_inventory.add_item(reward_item_id, 1)
+		if not _has_authenticated_session():
+			_inventory.add_item(reward_item_id, 1)
 
 	st["status"] = "claimed"
 	st["completion_count"] = int(st.get("completion_count", 0)) + 1
 	_quest_states[quest_id] = st
 
-	var res := LevelProgression.apply_xp(_level, _xp, q.xp_reward)
-	_level = int(res["level"])
-	_xp = int(res["xp"])
-	_gold += q.gold_reward
-	var gained := int(res["levels_gained"])
+	var gained := 0
 
 	if _gateway != null and _gateway.get("selected_character") is Dictionary:
 		var ch: Dictionary = _gateway.get("selected_character")
-		ch["level"] = _level
-		ch["experience"] = _xp
-		ch["gold"] = _gold
+		if not _has_authenticated_session():
+			var res := LevelProgression.apply_xp(_level, _xp, q.xp_reward)
+			_level = int(res["level"])
+			_xp = int(res["xp"])
+			_gold += q.gold_reward
+			gained = int(res["levels_gained"])
+			ch["level"] = _level
+			ch["experience"] = _xp
+			ch["gold"] = _gold
+			if gained > 0:
+				ch["unspent_stat_points"] = int(ch.get("unspent_stat_points", 0)) + gained * 5
+	else:
+		if not _has_authenticated_session():
+			var offline_res := LevelProgression.apply_xp(_level, _xp, q.xp_reward)
+			_level = int(offline_res["level"])
+			_xp = int(offline_res["xp"])
+			_gold += q.gold_reward
+			gained = int(offline_res["levels_gained"])
+	if _has_authenticated_session():
+		_server_quest_action("claim", quest_id)
 
 	if not q.lore_reward_id.is_empty():
 		unlock_lore(q.lore_reward_id)
@@ -230,6 +256,124 @@ func claim_quest(quest_id: String) -> bool:
 	if gained > 0:
 		leveled_up.emit(_level, is_max_level())
 	return true
+
+
+func _has_authenticated_session() -> bool:
+	return _gateway != null and not str(_gateway.get("session_token")).is_empty()
+
+
+func claim_monster_reward(monster_id: String, kill_nonce: String, damage_contributed: int, fallback_xp: int, fallback_gold: int) -> void:
+	if _char_id <= 0 or monster_id.strip_edges().is_empty() or kill_nonce.is_empty():
+		return
+	if _has_authenticated_session():
+		_gateway.api_request(HTTPClient.METHOD_POST, "/api/progression/monsters", {
+			"character_id": _char_id,
+			"monster_id": monster_id,
+			"kill_nonce": kill_nonce,
+			"damage_contributed": maxi(damage_contributed, 1),
+		}, func(ok: bool, code: int, data: Dictionary) -> void:
+			if not ok:
+				quest_feedback.emit("Monster reward could not be saved (HTTP %d)." % code)
+				monster_reward_claimed.emit(data, false)
+				return
+			var old_level := _level
+			_apply_authoritative_progression(0, data)
+			var stat_gain := maxi(int(data.get("stat_points_gained", 0)), 0)
+			if stat_gain > 0 and _gateway.get("selected_character") is Dictionary:
+				var character: Dictionary = _gateway.get("selected_character")
+				character["unspent_stat_points"] = int(character.get("unspent_stat_points", 0)) + stat_gain
+			var stm := get_parent().get_node_or_null("SkillTreeManager") if get_parent() != null else null
+			if stm != null:
+				if stm.has_method("set_level"):
+					stm.call("set_level", _level)
+				if stm.has_method("reload_from_server"):
+					stm.call("reload_from_server")
+			if _level > old_level:
+				leveled_up.emit(_level, is_max_level())
+			quest_feedback.emit("%s defeated: +%d XP, +%d Gold" % [monster_id.replace("_", " ").capitalize(), int(data.get("xp_awarded", 0)), int(data.get("gold_awarded", 0))])
+			monster_reward_claimed.emit(data, true)
+		)
+		return
+	var result := LevelProgression.apply_xp(_level, _xp, maxi(fallback_xp, 0))
+	_level = int(result.get("level", _level))
+	_xp = int(result.get("xp", _xp))
+	_gold += maxi(fallback_gold, 0)
+	var ch: Dictionary = {}
+	if _gateway != null and _gateway.get("selected_character") is Dictionary:
+		ch = _gateway.get("selected_character")
+		ch["level"] = _level
+		ch["experience"] = _xp
+		ch["gold"] = _gold
+		ch["unspent_stat_points"] = int(ch.get("unspent_stat_points", 0)) + int(result.get("levels_gained", 0)) * 5
+	_emit_progression()
+	if int(result.get("levels_gained", 0)) > 0:
+		leveled_up.emit(_level, is_max_level())
+	monster_reward_claimed.emit({"xp_awarded": fallback_xp, "gold_awarded": fallback_gold, "drops": []}, false)
+
+
+func _load_server_quest_state() -> void:
+	if not _has_authenticated_session() or _char_id <= 0:
+		return
+	_gateway.api_request(HTTPClient.METHOD_GET, "/api/progression/quests?character_id=%d" % _char_id, {},
+		func(ok: bool, _code: int, data: Dictionary) -> void:
+			if not ok:
+				return
+			_quest_states.clear()
+			for row in data.get("quests", []):
+				if row is Dictionary:
+					_quest_states[str(row.get("quest_id", ""))] = {
+						"status": str(row.get("status", "available")),
+						"progress": row.get("progress", {}),
+						"completion_count": int(row.get("completion_count", 0)),
+					}
+			_apply_authoritative_progression(0, data)
+			quests_updated.emit()
+	)
+
+
+func _server_quest_progress(quest_id: String, objective_id: String, delta: int) -> void:
+	if not _has_authenticated_session() or _char_id <= 0:
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/progression/quests?action=progress", {
+		"character_id": _char_id, "quest_id": quest_id, "objective_id": objective_id, "delta": delta,
+	}, func(ok: bool, _code: int, _data: Dictionary) -> void:
+		if not ok:
+			_load_server_quest_state()
+	)
+
+
+func _server_quest_action(action: String, quest_id: String) -> void:
+	if not _has_authenticated_session() or _char_id <= 0:
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/progression/quests?action=%s" % action, {
+		"character_id": _char_id, "quest_id": quest_id,
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			_load_server_quest_state()
+			return
+		if action == "claim":
+			_apply_authoritative_progression(0, data)
+			var q := QuestCatalog.get_quest(quest_id)
+			if q != null:
+				var reward_item_id := "potion_health_minor" if quest_id == "ast_01_awakening" else ("acc_frontier_ring" if quest_id == "ast_05_seal_of_asteria" else "")
+				if not reward_item_id.is_empty() and _inventory != null:
+					_inventory.add_item(reward_item_id, 1)
+		quests_updated.emit()
+	)
+
+
+func _apply_authoritative_progression(_unused: int, data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	_level = clampi(int(data.get("level", _level)), LevelProgression.MIN_LEVEL, LevelProgression.MAX_LEVEL)
+	_xp = maxi(int(data.get("experience", _xp)), 0)
+	_gold = maxi(int(data.get("gold", _gold)), 0)
+	if _gateway != null and _gateway.get("selected_character") is Dictionary:
+		var ch: Dictionary = _gateway.get("selected_character")
+		ch["level"] = _level
+		ch["experience"] = _xp
+		ch["gold"] = _gold
+	_emit_progression()
 
 
 func record_story_choice(choice_id: String, option_id: String) -> Dictionary:
@@ -296,6 +440,8 @@ func grant_rewards(xp_amount: int, gold_amount: int) -> void:
 		ch["level"] = _level
 		ch["experience"] = _xp
 		ch["gold"] = _gold
+		if gained > 0:
+			ch["unspent_stat_points"] = int(ch.get("unspent_stat_points", 0)) + gained * 5
 	_emit_progression()
 	if gained > 0:
 		leveled_up.emit(_level, is_max_level())

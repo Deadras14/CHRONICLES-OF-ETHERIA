@@ -45,7 +45,7 @@ func _build_ui() -> void:
 
 	_panel = PanelContainer.new()
 	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1060, 620), get_viewport_rect().size)
-	_panel.add_theme_stylebox_override("panel", EtheriaAuthTheme.make_glass_panel_style())
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
 	center.add_child(_panel)
 
 	var vbox := VBoxContainer.new()

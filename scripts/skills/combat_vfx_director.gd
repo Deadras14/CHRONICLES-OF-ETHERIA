@@ -129,6 +129,40 @@ static func play_skill(
 				if bg != null:
 					bg.position = caster_origin
 					parent.add_child(bg)
+		_:
+			# Progression-tree skills get a class-colored fallback effect even when they
+			# do not have a bespoke signature sequence above.
+			var primary := skill.accent_color
+			var secondary := skill.secondary_color
+			var radius := maxf(skill.radius, 1.5)
+			match skill.kind:
+				"melee", "aoe_melee":
+					_spawn_slash_arc(parent, caster_origin, yaw, primary, secondary, radius, -28.0, 0.30)
+					_spawn_impact_sparks(parent, target_pos + Vector3.UP, primary, 18, 0.08)
+					if skill.kind == "aoe_melee":
+						_spawn_shockwave_ring(parent, target_pos, primary, radius + 0.8, 0.42, 0.08)
+				"projectile", "multi_projectile":
+					var flight := travel_time_override if travel_time_override > 0.0 else 0.30
+					_spawn_prep_glint(parent, muzzle_pos, primary, 0.15)
+					if skill.kind == "multi_projectile":
+						for angle in [-12.0, 0.0, 12.0]:
+							var dir := flat_dir.rotated(Vector3.UP, deg_to_rad(angle))
+							_spawn_energy_projectile(parent, muzzle_pos, caster_origin + dir * skill.range_dist + Vector3.UP, primary, secondary, 0.16, flight, false)
+					else:
+						_spawn_energy_projectile(parent, muzzle_pos, target_pos + Vector3.UP, primary, secondary, 0.22, flight, true)
+				"target_aoe", "nova":
+					_spawn_rune_circle(parent, target_pos, primary, secondary, radius * 2.0, 1.0, 0.0)
+					_spawn_shockwave_ring(parent, target_pos, primary, radius * 2.0, 0.48, 0.08)
+					_spawn_impact_sparks(parent, target_pos + Vector3.UP, primary, 24, 0.12)
+				"dash":
+					_spawn_shockwave_ring(parent, caster_origin, primary, 2.4, 0.38, 0.0)
+					_spawn_shadow_afterimage(parent, caster_origin, yaw, Color(primary.r, primary.g, primary.b, 0.5), 0.45)
+				"heal", "buff", "resurrect":
+					_spawn_rune_circle(parent, caster_origin, primary, secondary, radius * 1.6, 1.1, 0.0)
+					_spawn_rising_motes(parent, caster_origin, primary, 20, 1.0)
+				_:
+					_spawn_rune_circle(parent, target_pos, primary, secondary, radius * 1.8, 0.9, 0.0)
+					_spawn_impact_sparks(parent, target_pos + Vector3.UP, primary, 16, 0.1)
 
 
 static func _ensure_resources() -> void:

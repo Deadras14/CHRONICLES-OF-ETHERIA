@@ -17,3 +17,16 @@ func TestMonsterCatalogAndRewards(t *testing.T) {
 		t.Fatalf("expected boss rewards (%d/%d) > slime (%d/%d)", tXP, tGold, sXP, sGold)
 	}
 }
+
+func TestBossLootRollUsesGrantableCatalogItems(t *testing.T) {
+	drops := rollMonsterDrops(MonsterCatalog["void_titan"])
+	foundGuaranteedEnhancement := false
+	for _, drop := range drops {
+		if drop.itemID == "mat_enhance_stone" && drop.quantity == 1 {
+			foundGuaranteedEnhancement = true
+		}
+	}
+	if !foundGuaranteedEnhancement {
+		t.Fatal("boss kill must include its guaranteed enhancement stone drop")
+	}
+}

@@ -132,7 +132,7 @@ func BuildAuthoritativeGMLoadout(charID int, classID string) GMLoadoutBundle {
 // verified GAME_MASTER / DEVELOPER account. Never trusts client-provided roles or usernames.
 func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID int, classID string) (GMLoadoutBundle, bool, error) {
 	bundle := BuildAuthoritativeGMLoadout(charID, classID)
-	if !s.isAuthorizedGM(ctx, accountID) {
+	if !s.isAuthorizedGM(ctx, accountID) || !s.isEligibleFounderAccount(ctx, accountID) {
 		return bundle, false, nil
 	}
 
@@ -181,18 +181,13 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 			"source":            "gm_provision",
 		})
 		_, _ = s.DB.ExecContext(ctx,
-			`INSERT INTO character_equipment (character_id, slot_name, item_id, metadata)
-			 VALUES ($1, $2, $3, $4::jsonb)
+			`INSERT INTO character_equipment (character_id, slot_name, item_id, enhancement_level, metadata)
+			 VALUES ($1, $2, $3, $4, $5::jsonb)
 			 ON CONFLICT (character_id, slot_name) DO UPDATE
-			 SET item_id = CASE
-			         WHEN character_equipment.slot_name IN ('main_hand', 'off_hand') THEN EXCLUDED.item_id
-			         ELSE character_equipment.item_id
-			     END,
-			     metadata = CASE
-			         WHEN character_equipment.slot_name IN ('main_hand', 'off_hand') THEN EXCLUDED.metadata
-			         ELSE character_equipment.metadata
-			     END`,
-			charID, it.Slot, it.ItemID, string(metaB),
+			 SET item_id = EXCLUDED.item_id,
+			     enhancement_level = EXCLUDED.enhancement_level,
+			     metadata = EXCLUDED.metadata`,
+			charID, it.Slot, it.ItemID, it.EnhancementLevel, string(metaB),
 		)
 	}
 
@@ -302,6 +297,16 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 		charID,
 	)
 
+	// Keep Devil Wings visible in the character inventory as well as equipped cosmetics.
+	if !existingItems["cosmetic_devil_wings"] {
+		if slot := nextFreeSlot(); slot >= 0 {
+			_, _ = s.DB.ExecContext(ctx,
+				`INSERT INTO character_inventory (character_id, slot_index, item_id, quantity, enhancement_level, metadata)
+				 VALUES ($1, $2, 'cosmetic_devil_wings', 1, 0, '{"source":"gm_provision","cosmetic_slot":"wings"}'::jsonb)
+				 ON CONFLICT (character_id, slot_index) DO NOTHING`, charID, slot)
+		}
+	}
+
 	// Idempotently provision Legendary pets (never duplicate existing pet species on this character)
 	type gmPet struct {
 		speciesID string
@@ -366,8 +371,8 @@ func (s *Service) isAuthorizedGM(ctx context.Context, accountID int) bool {
 func (s *Service) handleGMLoadout(w http.ResponseWriter, r *http.Request, accountID, charID int) {
 	ctx := r.Context()
 	// Strictly role-based verification — NEVER by username alone!
-	if !s.isAuthorizedGM(ctx, accountID) {
-		writeJSONError(w, http.StatusForbidden, "GM or Developer backend role required")
+	if !s.isAuthorizedGM(ctx, accountID) || !s.isEligibleFounderAccount(ctx, accountID) {
+		writeJSONError(w, http.StatusForbidden, "Legendary GM loadout is restricted to the verified ralphalmarez29 GM account")
 		return
 	}
 	var classID string
