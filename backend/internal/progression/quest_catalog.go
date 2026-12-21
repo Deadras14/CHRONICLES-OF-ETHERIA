@@ -71,9 +71,19 @@ var QuestCatalog = map[string]QuestDef{
 		},
 		XPReward: 1850, GoldReward: 250, Implemented: true,
 	},
+	"ast_06_forgotten_catacombs": {
+		ID: "ast_06_forgotten_catacombs", Title: "Into the Forgotten Catacombs", Category: "dungeon", Bracket: "1-10",
+		MinLevel: 1, RecLevel: 5, Prereqs: []string{},
+		Objectives: []QuestObjectiveDef{
+			{ID: "enter_cat", Type: "enter_dungeon", Target: "forgotten_catacombs", Quantity: 1},
+			{ID: "kill_elite", Type: "kill_dungeon_elite", Target: "elite_warden", Quantity: 1},
+			{ID: "kill_boss", Type: "kill_dungeon_boss", Target: "ignis_wyrm", Quantity: 1},
+		},
+		XPReward: 500, GoldReward: 200, Implemented: true,
+	},
 	"ast_07_echo_of_the_core": {
 		ID: "ast_07_echo_of_the_core", Title: "The Shattered Echo", Category: "main_story", Bracket: "1-10",
-		MinLevel: 6, RecLevel: 10, Prereqs: []string{"ast_05_seal_of_asteria"},
+		MinLevel: 5, RecLevel: 10, Prereqs: []string{"ast_06_forgotten_catacombs"},
 		Objectives: []QuestObjectiveDef{
 			{ID: "decide_shard", Type: "story_choice", Target: "ch1_core_shard_fate", Quantity: 1},
 			{ID: "report_elder", Type: "talk_npc", Target: "Grand Elder Aurelion", Quantity: 1},

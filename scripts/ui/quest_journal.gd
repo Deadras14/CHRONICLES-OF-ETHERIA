@@ -19,6 +19,7 @@ const CATEGORIES := [
 
 var _qm: QuestManager
 var _nav: QuestAutoNavigator
+var _panel: PanelContainer
 var _active_cat: String = "all"
 var _list_vbox: VBoxContainer
 var _cat_buttons: Dictionary = {}
@@ -48,6 +49,25 @@ func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_apply_responsive_size()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		call_deferred("_apply_responsive_size")
+
+
+func open_journal() -> void:
+	_apply_responsive_size()
+	refresh()
+	visible = true
+	if _panel != null:
+		EtheriaAuthTheme.animate_panel_open(_panel)
+
+
+func _apply_responsive_size() -> void:
+	if _panel != null:
+		EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(920, 640), get_viewport_rect().size)
 
 
 func _build_ui() -> void:
@@ -60,14 +80,16 @@ func _build_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(780, 520)
-	panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
-	center.add_child(panel)
+	_panel = PanelContainer.new()
+	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(920, 640), get_viewport_rect().size)
+	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_panel.add_theme_stylebox_override("panel", KenneyUIBridge.make_iron_panel_style())
+	center.add_child(_panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
-	panel.add_child(vbox)
+	_panel.add_child(vbox)
 
 	var hdr := HBoxContainer.new()
 	vbox.add_child(hdr)
@@ -90,16 +112,21 @@ func _build_ui() -> void:
 	hdr.add_child(close_btn)
 
 	# Category filter bar
+	var cat_scroll := ScrollContainer.new()
+	cat_scroll.custom_minimum_size.y = 38
+	cat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	cat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(cat_scroll)
 	var cat_row := HBoxContainer.new()
 	cat_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(cat_row)
+	cat_scroll.add_child(cat_row)
 
 	for cat in CATEGORIES:
 		var cid := str(cat["id"])
 		var btn := Button.new()
 		btn.text = str(cat["label"])
 		EtheriaAuthTheme.style_secondary_button(btn)
-		btn.custom_minimum_size = Vector2(92, 32)
+		btn.custom_minimum_size = Vector2(86, 32)
 		btn.pressed.connect(func() -> void:
 			_active_cat = cid
 			refresh()

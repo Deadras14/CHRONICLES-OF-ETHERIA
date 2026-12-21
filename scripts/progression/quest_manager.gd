@@ -26,6 +26,8 @@ var _gateway: Node
 var _inventory: InventoryManager
 var _server_sync_elapsed: float = 0.0
 var _server_sync_in_flight: bool = false
+var _pending_quest_actions: Dictionary = {}
+var _quest_state_revision: int = 0
 
 
 func set_inventory_manager(inv: InventoryManager) -> void:
@@ -328,10 +330,14 @@ func _load_server_quest_state() -> void:
 	if not _has_authenticated_session() or _char_id <= 0 or _server_sync_in_flight:
 		return
 	_server_sync_in_flight = true
+	var request_revision := _quest_state_revision
 	_gateway.api_request(HTTPClient.METHOD_GET, "/api/progression/quests?character_id=%d" % _char_id, {},
 		func(ok: bool, _code: int, data: Dictionary) -> void:
 			_server_sync_in_flight = false
 			if not ok:
+				return
+			if request_revision != _quest_state_revision:
+				_load_server_quest_state()
 				return
 			_quest_states.clear()
 			for row in data.get("quests", []):
@@ -341,6 +347,11 @@ func _load_server_quest_state() -> void:
 						"progress": row.get("progress", {}),
 						"completion_count": int(row.get("completion_count", 0)),
 					}
+			for pending_id in _pending_quest_actions.keys():
+				var pending_status := str(_pending_quest_actions[pending_id])
+				var pending_state: Dictionary = _quest_states.get(str(pending_id), {})
+				pending_state["status"] = pending_status
+				_quest_states[str(pending_id)] = pending_state
 			_apply_authoritative_progression(0, data)
 			quests_updated.emit()
 	)
@@ -360,12 +371,20 @@ func _server_quest_progress(quest_id: String, objective_id: String, delta: int) 
 func _server_quest_action(action: String, quest_id: String) -> void:
 	if not _has_authenticated_session() or _char_id <= 0:
 		return
+	_quest_state_revision += 1
+	_pending_quest_actions[quest_id] = "active" if action == "accept" else ("claimed" if action == "claim" else "available")
 	_gateway.api_request(HTTPClient.METHOD_POST, "/api/progression/quests?action=%s" % action, {
 		"character_id": _char_id, "quest_id": quest_id,
 	}, func(ok: bool, _code: int, data: Dictionary) -> void:
 		if not ok:
+			_pending_quest_actions.erase(quest_id)
+			quest_feedback.emit("Could not %s quest: %s" % [action, str(data.get("error", "server request failed"))])
 			_load_server_quest_state()
 			return
+		_pending_quest_actions.erase(quest_id)
+		var confirmed: Dictionary = _quest_states.get(quest_id, {})
+		confirmed["status"] = "active" if action == "accept" else ("claimed" if action == "claim" else "available")
+		_quest_states[quest_id] = confirmed
 		if action == "claim":
 			_apply_authoritative_progression(0, data)
 			var q := QuestCatalog.get_quest(quest_id)

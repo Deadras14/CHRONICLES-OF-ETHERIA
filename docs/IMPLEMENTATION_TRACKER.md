@@ -2,7 +2,12 @@
 
 Statuses: WORKING AND TESTED · IMPLEMENTED BUT NOT FULLY TESTED · PARTIALLY IMPLEMENTED · BLOCKED · NOT IMPLEMENTED
 
-Last updated: Stage 12 (authoritative character handoff into MainScene). Only facts observed in this session are recorded.
+Last updated: Stage 13 (quest accept race and responsive map/journal). Only facts observed in this session are recorded.
+
+## Stage 13 — quest acceptance and map/journal layout
+- Quest accept/claim actions now survive an overlapping initial server-state refresh and report backend rejection details in the existing quest feedback HUD. Added the missing server definition for the playable Catacombs quest and aligned the final story quest prerequisite.
+- World map toolbar and quest journal categories now scroll within their panels; the map/sidebar switch to a compact vertical layout on narrow viewports. The map scales to the available viewport and world markers use safe inner bounds so their icons remain visible.
+- Validation: Godot 4.8 editor scan and a headless project launch completed without script errors; `git diff --check` clean. Quest action not exercised against a live authenticated session.
 
 ## Stage 12 — preserve server loadout through world entry
 - Character selection and creation now merge the `enter_world` response (account role, inventory, equipment, wings, pets, stats, and location) into the selected character before loading MainScene. This fixes the old flow that discarded the server GM loadout response and passed the stale character-list dictionary into the scene.

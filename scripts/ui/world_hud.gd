@@ -488,9 +488,10 @@ func get_inventory_panel() -> InventoryPanel:
 
 func toggle_quest_journal() -> void:
 	if _quest_journal != null:
-		_quest_journal.visible = not _quest_journal.visible
 		if _quest_journal.visible:
-			_quest_journal.refresh()
+			_quest_journal.visible = false
+		else:
+			_quest_journal.open_journal()
 
 
 func close_all_panels() -> void:

@@ -46,6 +46,9 @@ const WORLD_MARKERS: Array[Dictionary] = [
 signal navigate_requested(target_pos: Vector3, label: String)
 
 var _panel: PanelContainer
+var _map_body: BoxContainer
+var _legend_lbl: Label
+var _region_column: VBoxContainer
 var _player: PlayerController
 var _social: SocialManager
 var _nav: QuestAutoNavigator
@@ -77,7 +80,7 @@ const WORLD_MIN_Z := -55.0
 const WORLD_MAX_Z := 45.0
 const MAP_W := 520.0
 const MAP_H := 410.0
-const MIN_ZOOM := 0.75
+const MIN_ZOOM := 0.5
 const MAX_ZOOM := 3.0
 
 var _zoom: float = 1.0
@@ -139,6 +142,12 @@ func _ready() -> void:
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_refresh_responsive_layout()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		call_deferred("_refresh_responsive_layout")
 
 
 func _build_ui() -> void:
@@ -195,9 +204,14 @@ func _build_ui() -> void:
 	hdr.add_child(close_btn)
 
 	# Filter & Zoom Toolbar
+	var toolbar_scroll := ScrollContainer.new()
+	toolbar_scroll.custom_minimum_size.y = 38
+	toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(toolbar_scroll)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
-	vbox.add_child(bar)
+	toolbar_scroll.add_child(bar)
 
 	for fdef in [
 		{"id": "player", "label": "Player"},
@@ -263,10 +277,10 @@ func _build_ui() -> void:
 	vbox.add_child(EtheriaAuthTheme.make_gold_divider())
 
 	# Main Content: Map Canvas + Region Selection Panel
-	var hbox := HBoxContainer.new()
-	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 12)
-	vbox.add_child(hbox)
+	_map_body = HBoxContainer.new()
+	_map_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map_body.add_theme_constant_override("separation", 12)
+	vbox.add_child(_map_body)
 
 	var map_frame := PanelContainer.new()
 	map_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -276,10 +290,12 @@ func _build_ui() -> void:
 	msb.set_border_width_all(1)
 	msb.set_corner_radius_all(8)
 	map_frame.add_theme_stylebox_override("panel", msb)
-	hbox.add_child(map_frame)
+	_map_body.add_child(map_frame)
 
 	_viewport_clip = Control.new()
-	_viewport_clip.custom_minimum_size = Vector2(520, 410)
+	_viewport_clip.custom_minimum_size = Vector2(0, 0)
+	_viewport_clip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_viewport_clip.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_viewport_clip.clip_contents = true
 	_viewport_clip.gui_input.connect(_on_map_gui_input)
 	map_frame.add_child(_viewport_clip)
@@ -292,15 +308,15 @@ func _build_ui() -> void:
 	_build_markers()
 
 	# Right: 10-Region World Registry + Selected Region Details
-	var right_col := VBoxContainer.new()
-	right_col.custom_minimum_size = Vector2(360, 0)
-	right_col.add_theme_constant_override("separation", 6)
-	hbox.add_child(right_col)
+	_region_column = VBoxContainer.new()
+	_region_column.custom_minimum_size = Vector2(260, 0)
+	_region_column.add_theme_constant_override("separation", 6)
+	_map_body.add_child(_region_column)
 
 	var right_scroll := ScrollContainer.new()
 	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right_col.add_child(right_scroll)
+	_region_column.add_child(right_scroll)
 
 	_regions_vbox = VBoxContainer.new()
 	_regions_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -347,7 +363,7 @@ func _build_ui() -> void:
 	dsb.set_corner_radius_all(6)
 	dsb.set_content_margin_all(8)
 	detail_card.add_theme_stylebox_override("panel", dsb)
-	right_col.add_child(detail_card)
+	_region_column.add_child(detail_card)
 
 	_region_detail_lbl = Label.new()
 	_region_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -366,6 +382,7 @@ func _build_ui() -> void:
 	_tooltip_lbl = Label.new()
 	_tooltip_lbl.text = "Click a map marker for details & navigation • Drag to pan, scroll or +/- to zoom."
 	_tooltip_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tooltip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if f_body != null:
 		_tooltip_lbl.add_theme_font_override("font", f_body)
 	_tooltip_lbl.add_theme_font_size_override("font_size", 12)
@@ -384,11 +401,11 @@ func _build_ui() -> void:
 	)
 	foot.add_child(_nav_button)
 
-	var leg := Label.new()
-	leg.text = "Legend: Player • NPC • Forge • Shop • Healer • Dungeon • Boss • Waypoint"
-	leg.add_theme_font_size_override("font_size", 11)
-	leg.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
-	foot.add_child(leg)
+	_legend_lbl = Label.new()
+	_legend_lbl.text = "Legend: Player • NPC • Forge • Shop • Healer • Dungeon • Boss • Waypoint"
+	_legend_lbl.add_theme_font_size_override("font_size", 11)
+	_legend_lbl.add_theme_color_override("font_color", EtheriaAuthTheme.COL_SAPPHIRE_SOFT)
+	foot.add_child(_legend_lbl)
 
 
 func _select_region(region_id: String) -> void:
@@ -600,7 +617,7 @@ func _on_map_gui_input(event: InputEvent) -> void:
 
 func screen_to_map_local(vp_pos: Vector2) -> Vector2:
 	var pivot := Vector2(MAP_W * 0.5, MAP_H * 0.5)
-	return pivot + (vp_pos - _pan - pivot) / maxf(_zoom, 0.01)
+	return pivot + (vp_pos - _base_map_offset() - _pan - pivot) / maxf(_zoom, 0.01)
 
 
 func map_local_to_world(map_local: Vector2) -> Vector3:
@@ -652,14 +669,14 @@ func set_zoom_at(z: float, vp_focus: Vector2) -> void:
 	var pivot := Vector2(MAP_W * 0.5, MAP_H * 0.5)
 	var before := screen_to_map_local(vp_focus)
 	_zoom = clampf(z, MIN_ZOOM, MAX_ZOOM)
-	_pan = vp_focus - pivot - (before - pivot) * _zoom
+	_pan = vp_focus - _base_map_offset() - pivot - (before - pivot) * _zoom
 	_apply_transform()
 
 
 func _clamp_pan() -> void:
 	var vp_sz := _viewport_clip.size if _viewport_clip != null and _viewport_clip.size.x > 10.0 else Vector2(MAP_W, MAP_H)
-	var max_x := maxf((MAP_W * _zoom - vp_sz.x) * 0.5 + 80.0, 80.0)
-	var max_y := maxf((MAP_H * _zoom - vp_sz.y) * 0.5 + 80.0, 80.0)
+	var max_x := maxf((MAP_W * _zoom - vp_sz.x) * 0.5, 0.0)
+	var max_y := maxf((MAP_H * _zoom - vp_sz.y) * 0.5, 0.0)
 	_pan.x = clampf(_pan.x, -max_x, max_x)
 	_pan.y = clampf(_pan.y, -max_y, max_y)
 
@@ -684,7 +701,7 @@ func _apply_transform() -> void:
 	_clamp_pan()
 	_map_content.pivot_offset = Vector2(MAP_W * 0.5, MAP_H * 0.5)
 	_map_content.scale = Vector2(_zoom, _zoom)
-	_map_content.position = _pan
+	_map_content.position = _base_map_offset() + _pan
 	if _zoom_lbl != null:
 		_zoom_lbl.text = "%.2fx" % _zoom
 
@@ -707,6 +724,7 @@ func open_map() -> void:
 		EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1040, 620), get_viewport_rect().size)
 	refresh_markers()
 	visible = true
+	call_deferred("_fit_map_to_viewport")
 	if _panel != null:
 		EtheriaAuthTheme.animate_panel_open(_panel)
 
@@ -784,4 +802,43 @@ func get_discovered_landmark_count() -> int:
 func _world_to_map(pos: Vector3) -> Vector2:
 	var nx := clampf((pos.x - WORLD_MIN_X) / (WORLD_MAX_X - WORLD_MIN_X), 0.0, 1.0)
 	var nz := clampf((pos.z - WORLD_MIN_Z) / (WORLD_MAX_Z - WORLD_MIN_Z), 0.0, 1.0)
-	return Vector2(nx * MAP_W, nz * MAP_H)
+	return Vector2(16.0 + nx * (MAP_W - 32.0), 16.0 + nz * (MAP_H - 32.0))
+
+
+func _base_map_offset() -> Vector2:
+	if _viewport_clip == null:
+		return Vector2.ZERO
+	return (_viewport_clip.size - Vector2(MAP_W, MAP_H)) * 0.5
+
+
+func _fit_map_to_viewport() -> void:
+	if _viewport_clip == null or _viewport_clip.size.x <= 1.0 or _viewport_clip.size.y <= 1.0:
+		return
+	_zoom = clampf(minf(_viewport_clip.size.x / MAP_W, _viewport_clip.size.y / MAP_H), MIN_ZOOM, 1.0)
+	_pan = Vector2.ZERO
+	_apply_transform()
+
+
+func _refresh_responsive_layout() -> void:
+	if _panel == null:
+		return
+	var view_size := get_viewport_rect().size
+	EtheriaAuthTheme.apply_responsive_modal_size(_panel, Vector2(1040, 620), view_size)
+	var compact := view_size.x < 980.0
+	if _map_body != null:
+		_map_body.vertical = compact
+	if _region_column != null:
+		_region_column.custom_minimum_size = Vector2(0.0 if compact else 260.0, minf(126.0, view_size.y * 0.20) if compact else 0.0)
+	if _viewport_clip != null:
+		_viewport_clip.custom_minimum_size = Vector2(
+			maxf(300.0, minf(520.0, view_size.x * (0.82 if compact else 0.52))),
+			maxf(180.0, minf(410.0, view_size.y * (0.34 if compact else 0.55)))
+		)
+	if _coords_lbl != null:
+		_coords_lbl.visible = view_size.x >= 700.0
+	if _legend_lbl != null:
+		_legend_lbl.visible = view_size.x >= 900.0
+	if _nav_button != null:
+		_nav_button.text = "GO" if view_size.x < 700.0 else "NAVIGATE HERE"
+	if visible:
+		call_deferred("_fit_map_to_viewport")
