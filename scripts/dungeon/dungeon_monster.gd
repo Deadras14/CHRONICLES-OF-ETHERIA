@@ -167,7 +167,7 @@ func set_player_target(p: Node3D) -> void:
 
 
 func is_alive() -> bool:
-	return _alive
+	return _alive and current_hp > 0
 
 
 func apply_stun(duration: float) -> void:
@@ -718,7 +718,12 @@ func _telegraph_attack(anim_key: String, warn_sec: float, hit_radius: float, dmg
 
 
 func take_damage(amount: int, hit_color: Color = Color(1.0, 0.45, 0.2)) -> void:
-	if not _alive or amount <= 0:
+	if not _alive:
+		return
+	if current_hp <= 0:
+		_die()
+		return
+	if amount <= 0:
 		return
 	_time_since_combat = 0.0
 	var def_base := int(round(float(phys_def) * _effective_def_multiplier()))
@@ -766,12 +771,20 @@ func _die() -> void:
 		return
 	ai_state = "DEATH"
 	_alive = false
+	current_hp = 0
 	set_physics_process(false)
+	collision_layer = 0
+	collision_mask = 0
 	remove_from_group("practice_targets")
 	remove_from_group("dungeon_monsters")
-	for c in get_children():
-		if c is CollisionShape3D:
-			(c as CollisionShape3D).disabled = true
+	for c in find_children("*", "CollisionShape3D", true, false):
+		(c as CollisionShape3D).disabled = true
+	if _hp_bar_bg != null:
+		_hp_bar_bg.visible = false
+	if _hp_bar_mesh != null:
+		_hp_bar_mesh.visible = false
+	if _mp_bar_mesh != null:
+		_mp_bar_mesh.visible = false
 	var played_death := _play_anim_death()
 	_fade_death_visuals(not played_death)
 	_play_monster_sfx("death", false)
@@ -911,10 +924,15 @@ func _execute_monster_skill(sk: Dictionary, dir: Vector3, dist: float) -> void:
 
 func _update_3d_bars() -> void:
 	if _hp_bar_mesh != null:
-		var hp_ratio := clampf(float(current_hp) / float(maxi(max_hp, 1)), 0.02, 1.0)
-		if not is_equal_approx(hp_ratio, _last_hp_ratio):
-			_last_hp_ratio = hp_ratio
-			_hp_bar_mesh.scale.x = hp_ratio
+		if current_hp <= 0:
+			_hp_bar_mesh.visible = false
+			if _hp_bar_bg != null:
+				_hp_bar_bg.visible = false
+		else:
+			var hp_ratio := clampf(float(current_hp) / float(maxi(max_hp, 1)), 0.02, 1.0)
+			if not is_equal_approx(hp_ratio, _last_hp_ratio):
+				_last_hp_ratio = hp_ratio
+				_hp_bar_mesh.scale.x = hp_ratio
 	if _mp_bar_mesh != null:
 		var mp_ratio := clampf(float(current_mp) / float(maxi(max_mp, 1)), 0.02, 1.0)
 		if not is_equal_approx(mp_ratio, _last_mp_ratio):

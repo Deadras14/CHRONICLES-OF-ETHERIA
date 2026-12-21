@@ -349,6 +349,8 @@ func activate_skill(skill_id: String) -> bool:
 				if hit_target != null and is_instance_valid(hit_target) and hit_target.has_method("is_alive") and hit_target.is_alive() and hit_target.has_method("take_damage"):
 					hit_target.take_damage(eff_dmg, skill.accent_color)
 					target_damaged.emit(hit_target, eff_dmg)
+					if not hit_target.is_alive() and _player != null and _player.has_method("get_locked_combat_target") and _player.get_locked_combat_target() == hit_target:
+						_player.clear_combat_target()
 					var tname: String = str(hit_target.get("target_name")) if hit_target.get("target_name") != null else String(hit_target.name)
 					skill_executed.emit(skill, "%s hit %s for %d DMG" % [skill.skill_name, tname, eff_dmg])
 			)
@@ -643,6 +645,9 @@ func _damage_targets_in_cone(
 			continue
 		target.take_damage(amount, hit_color)
 		target_damaged.emit(target, amount)
+		if not target.is_alive() and _player != null and _player.has_method("get_locked_combat_target"):
+			if _player.get_locked_combat_target() == target:
+				_player.clear_combat_target()
 		hit_count += 1
 	return hit_count
 

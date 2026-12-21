@@ -492,7 +492,17 @@ func _clear_telegraphs() -> void:
 
 
 func _die() -> void:
+	if state == BossState.DEAD:
+		return
 	state = BossState.DEAD
+	current_hp = 0
+	set_physics_process(false)
+	collision_layer = 0
+	collision_mask = 0
+	remove_from_group("practice_targets")
+	remove_from_group("dungeon_monsters")
+	for c in find_children("*", "CollisionShape3D", true, false):
+		(c as CollisionShape3D).disabled = true
 	_clear_telegraphs()
 	_play_anim(ANIM_DEATH)
 	_play_roar_sfx(0.55)
