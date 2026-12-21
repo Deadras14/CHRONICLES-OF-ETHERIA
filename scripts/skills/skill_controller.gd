@@ -64,9 +64,24 @@ func set_skill_tree_manager(stm: SkillTreeManager) -> void:
 
 
 func _effective_damage(skill: SkillData) -> int:
-	if _stm != null:
-		return _stm.get_rank_scaled_damage(skill)
-	return skill.damage
+	var base_dmg := _stm.get_rank_scaled_damage(skill) if _stm != null else skill.damage
+	if base_dmg <= 0 or _player == null:
+		return base_dmg
+	var equipped: Dictionary = {}
+	if is_inside_tree() and get_tree() != null:
+		var inv := get_tree().get_first_node_in_group("inventory_manager")
+		if inv != null and inv.has_method("get_equipped"):
+			equipped = inv.get_equipped()
+	var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), equipped)
+	var tot: Dictionary = st.get("total", {})
+	var is_magic := _class_id in ["mage", "cleric"]
+	var off_stat := int(tot.get("magic_attack", 10)) if is_magic else int(tot.get("attack", 10))
+	var raw_dmg := float(base_dmg) + float(off_stat) * 1.15
+	var crit_rate := clampf(float(tot.get("crit_rate", 5)), 0.0, 75.0)
+	var crit_mult := float(tot.get("crit_damage", 150)) / 100.0
+	if randf() * 100.0 < crit_rate:
+		raw_dmg *= crit_mult
+	return maxi(int(round(raw_dmg)), 1)
 
 
 func get_skills() -> Array[SkillData]:
@@ -159,31 +174,32 @@ func activate_skill(skill_id: String) -> bool:
 			var ray_res := _trace_projectile_ray(origin, forward, skill.range_dist)
 			var hit_pos: Vector3 = ray_res["point"]
 			sync_target = hit_pos
-			var hit_target: PracticeTarget = ray_res["target"] as PracticeTarget
+			var hit_target: Node3D = ray_res["target"] as Node3D
 			var travel_time := clampf(float(ray_res["dist"]) / maxf(skill.speed, 10.0), 0.10, 0.45)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false, muzzle, _player, travel_time)
 			get_tree().create_timer(travel_time).timeout.connect(func() -> void:
 				if not is_inside_tree():
 					return
-				if hit_target != null and is_instance_valid(hit_target) and hit_target.is_alive():
-					hit_target.take_damage(skill.damage, skill.accent_color)
-					target_damaged.emit(hit_target, skill.damage)
-					skill_executed.emit(skill, "%s hit %s for %d DMG" % [skill.skill_name, hit_target.target_name, skill.damage])
+				if hit_target != null and is_instance_valid(hit_target) and hit_target.has_method("is_alive") and hit_target.is_alive() and hit_target.has_method("take_damage"):
+					hit_target.take_damage(eff_dmg, skill.accent_color)
+					target_damaged.emit(hit_target, eff_dmg)
+					var tname: String = str(hit_target.get("target_name")) if hit_target.get("target_name") != null else String(hit_target.name)
+					skill_executed.emit(skill, "%s hit %s for %d DMG" % [skill.skill_name, tname, eff_dmg])
 			)
 		"multi_projectile":
 			for ang in [-14.0, 0.0, 14.0]:
 				var dir := forward.rotated(Vector3.UP, deg_to_rad(ang))
 				var ray_res := _trace_projectile_ray(origin, dir, skill.range_dist)
 				var hit_pos: Vector3 = ray_res["point"]
-				var hit_target: PracticeTarget = ray_res["target"] as PracticeTarget
+				var hit_target: Node3D = ray_res["target"] as Node3D
 				var travel_time := clampf(float(ray_res["dist"]) / maxf(skill.speed, 10.0), 0.08, 0.45)
 				SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false)
 				get_tree().create_timer(travel_time).timeout.connect(func() -> void:
 					if not is_inside_tree():
 						return
-					if hit_target != null and is_instance_valid(hit_target) and hit_target.is_alive():
-						hit_target.take_damage(skill.damage, skill.accent_color)
-						target_damaged.emit(hit_target, skill.damage)
+					if hit_target != null and is_instance_valid(hit_target) and hit_target.has_method("is_alive") and hit_target.is_alive() and hit_target.has_method("take_damage"):
+						hit_target.take_damage(eff_dmg, skill.accent_color)
+						target_damaged.emit(hit_target, eff_dmg)
 				)
 		"dash":
 			var step_dir := -forward if skill.skill_id == "archer_evasive_step" else forward

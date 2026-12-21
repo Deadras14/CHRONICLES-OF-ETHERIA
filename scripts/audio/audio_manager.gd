@@ -25,6 +25,11 @@ const MUSIC_BUS := "Music"
 const SFX_BUS := "SFX"
 const AMBIENT_BUS := "Ambient"
 const UI_BUS := "UI"
+const COMBAT_BUS := "Combat"
+const SKILLS_BUS := "Skills"
+const ENVIRONMENT_BUS := "Environment"
+const MONSTERS_BUS := "Monsters"
+const MOUNTS_BUS := "Mounts"
 
 const EXTERNAL_LOGIN_MUSIC := [
 	"res://assets/audio/music/login_theme.ogg",
@@ -96,7 +101,7 @@ func _ready() -> void:
 
 
 func _ensure_audio_buses() -> void:
-	for bus_name in [MUSIC_BUS, SFX_BUS, AMBIENT_BUS, UI_BUS]:
+	for bus_name in [MUSIC_BUS, SFX_BUS, AMBIENT_BUS, UI_BUS, COMBAT_BUS, SKILLS_BUS, ENVIRONMENT_BUS, MONSTERS_BUS, MOUNTS_BUS]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			var idx := AudioServer.bus_count
 			AudioServer.add_bus(idx)

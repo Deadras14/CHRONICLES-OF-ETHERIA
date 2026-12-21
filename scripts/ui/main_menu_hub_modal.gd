@@ -27,6 +27,7 @@ const CATEGORIES: Array[Dictionary] = [
 	]},
 	{"id": "adventure", "label": "ADVENTURE", "items": [
 		{"id": "world_map", "name": "World Map", "desc": "Explore Asteria, hunting zones, portals & locked regions."},
+		{"id": "dungeon_finder", "name": "Dungeon Finder & Raids", "desc": "Enter instanced Forgotten Catacombs (Solo/Party) & World Boss Raids."},
 		{"id": "pets", "name": "Pets", "desc": "Hatch eggs, manage pet companions, skills & active pet."},
 		{"id": "mounts", "name": "Mounts", "desc": "Browse Mount Collection, set active mount & summon."},
 		{"id": "monster_codex", "name": "Monster Codex & Achievements", "desc": "View discovered monsters & milestone records."},

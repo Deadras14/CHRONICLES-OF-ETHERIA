@@ -6,11 +6,11 @@ extends RefCounted
 
 
 const CLASS_GROWTH := {
-	"warrior": {"hp_per_lv": 18, "sp_per_lv": 4,  "hp_regen": 2.0, "sp_regen": 2.5},
-	"mage":    {"hp_per_lv": 10, "sp_per_lv": 10, "hp_regen": 1.0, "sp_regen": 5.5},
-	"archer":  {"hp_per_lv": 13, "sp_per_lv": 6,  "hp_regen": 1.4, "sp_regen": 3.5},
-	"thief":   {"hp_per_lv": 12, "sp_per_lv": 6,  "hp_regen": 1.4, "sp_regen": 3.5},
-	"cleric":  {"hp_per_lv": 14, "sp_per_lv": 9,  "hp_regen": 1.6, "sp_regen": 5.0},
+	"warrior": {"hp_per_lv": 68, "sp_per_lv": 9,  "atk_per_lv": 4, "matk_per_lv": 1, "def_per_lv": 4, "mdef_per_lv": 2, "hp_regen": 4.0, "sp_regen": 2.8},
+	"mage":    {"hp_per_lv": 36, "sp_per_lv": 28, "atk_per_lv": 1, "matk_per_lv": 5, "def_per_lv": 2, "mdef_per_lv": 4, "hp_regen": 2.0, "sp_regen": 7.0},
+	"archer":  {"hp_per_lv": 46, "sp_per_lv": 14, "atk_per_lv": 4, "matk_per_lv": 2, "def_per_lv": 2, "mdef_per_lv": 2, "hp_regen": 2.6, "sp_regen": 4.2},
+	"thief":   {"hp_per_lv": 44, "sp_per_lv": 13, "atk_per_lv": 4, "matk_per_lv": 2, "def_per_lv": 2, "mdef_per_lv": 2, "hp_regen": 2.6, "sp_regen": 4.0},
+	"cleric":  {"hp_per_lv": 52, "sp_per_lv": 24, "atk_per_lv": 2, "matk_per_lv": 4, "def_per_lv": 3, "mdef_per_lv": 4, "hp_regen": 3.2, "sp_regen": 6.5},
 }
 
 
@@ -27,11 +27,11 @@ static func compute_stats(class_id: String, level: int, equipped_items: Dictiona
 		"sp": maxi(int(raw_base.get("sp", 50)) + lv_bonus * int(growth["sp_per_lv"]), 10),
 		"hp_regen": float(growth["hp_regen"]) + float(lv_bonus) * 0.05,
 		"sp_regen": float(growth["sp_regen"]) + float(lv_bonus) * 0.12,
-		"attack": maxi(int(raw_base.get("str", 8)) + lv_bonus * 2, 1),
-		"defense": maxi(int(raw_base.get("vit", 8)) + lv_bonus * 2, 0),
-		"magic_attack": maxi(int(raw_base.get("int", 8)) + lv_bonus * 2, 1),
-		"magic_defense": maxi(int(raw_base.get("int", 8)) + int(raw_base.get("vit", 8)) / 2 + lv_bonus, 0),
-		"crit_rate": clampi(5 + int(raw_base.get("dex", 8)) / 2, 1, 75),
+		"attack": maxi(int(raw_base.get("str", 8)) + lv_bonus * int(growth.get("atk_per_lv", 3)), 1),
+		"defense": maxi(int(raw_base.get("vit", 8)) + lv_bonus * int(growth.get("def_per_lv", 2)), 0),
+		"magic_attack": maxi(int(raw_base.get("int", 8)) + lv_bonus * int(growth.get("matk_per_lv", 3)), 1),
+		"magic_defense": maxi(int(raw_base.get("int", 8)) + int(floor(float(raw_base.get("vit", 8)) / 2.0)) + lv_bonus * int(growth.get("mdef_per_lv", 2)), 0),
+		"crit_rate": clampi(5 + int(floor(float(raw_base.get("dex", 8)) / 2.0)), 1, 75),
 		"crit_damage": 150,
 		"move_speed": 6,
 	}

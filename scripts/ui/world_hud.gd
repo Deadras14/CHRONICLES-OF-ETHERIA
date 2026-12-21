@@ -532,6 +532,10 @@ func _on_hub_feature_selected(feature_id: String) -> void:
 		"world_map":
 			close_all_panels()
 			toggle_world_map()
+		"dungeon_finder":
+			close_all_panels()
+			if _raid_hud != null:
+				_raid_hud.open_lobby()
 		"pets":
 			open_exclusive_panel("pet")
 		"mounts":
@@ -787,6 +791,12 @@ func _build_ui() -> void:
 	tl_panel.offset_top = 16
 	tl_panel.offset_right = 335
 	tl_panel.offset_bottom = 186
+	tl_panel.tooltip_text = "Click to open Character Profile & Full Stats"
+	tl_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	tl_panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			open_exclusive_panel("character")
+	)
 	tl_panel.add_theme_stylebox_override("panel", _panel_style())
 	root.add_child(tl_panel)
 

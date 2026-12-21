@@ -533,7 +533,8 @@ func _physics_process(delta: float) -> void:
 			return
 		_ai_throttle_accum = 0.0
 
-	if dist <= aggro_range and home_dist <= aggro_range * 2.1 and not _telegraph_active:
+	var target_in_safe_zone := MonsterSpawnRegistry.is_in_safe_zone("first_frontier", _player_ref.global_position)
+	if not target_in_safe_zone and dist <= aggro_range and home_dist <= aggro_range * 2.1 and not _telegraph_active:
 		_time_since_combat = 0.0
 		if not _detect_sfx_played:
 			_detect_sfx_played = true
@@ -594,6 +595,15 @@ func _physics_process(delta: float) -> void:
 			_play_anim("move", true)
 			move_and_slide()
 		else:
+			if ai_state == "RETURN":
+				# Full encounter reset upon safely returning to spawn territory
+				current_hp = max_hp
+				current_mp = max_mp
+				clear_status_effects()
+				_update_3d_bars()
+				hp_changed.emit(current_hp, max_hp)
+				mp_changed.emit(current_mp, max_mp)
+				ai_state = "IDLE"
 			# Active living world behavior: INVESTIGATE nearby presence, WANDER, or PATROL around spawn territory
 			if dist <= investigate_range and dist > aggro_range and home_dist <= patrol_radius + 2.5:
 				ai_state = "INVESTIGATE"
