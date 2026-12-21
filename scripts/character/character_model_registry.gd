@@ -117,28 +117,36 @@ static func resolve(class_id: String, appearance_type: String, explicit_variant:
 	var cls_entry: Dictionary = REGISTRY.get(cid, REGISTRY["warrior"])
 	var info: Dictionary = (cls_entry.get(gender, cls_entry["male"]) as Dictionary).duplicate(true)
 	if not explicit_variant.is_empty():
-		var p := ClassCatalog.get_model_path(explicit_variant)
-		if ResourceLoader.exists(p):
-			info["variant"] = explicit_variant
-			info["path"] = p
-			if explicit_variant == "barbarian":
-				info["replace_head"] = "Barbarian_Head"
-			elif explicit_variant == "knight":
-				info["replace_head"] = "Knight_Head"
-			elif explicit_variant == "mage":
-				info["replace_head"] = "Mage_Head"
-			elif explicit_variant == "rogue_hooded":
-				# Preserve the hood! Rogue_Head_Hooded is a single combined mesh in KayKit 1.0.
-				info["head_source"] = ""
-				info["replace_head"] = ""
-			elif explicit_variant == "rogue":
-				if gender == "male":
-					info["head_source"] = KNIGHT_GLB
-					info["head_node"] = "Knight_Head"
-					info["replace_head"] = "Rogue_Head"
-				else:
+		var allowed_variants: Array[String] = []
+		match cid:
+			"warrior": allowed_variants = ["knight", "barbarian"]
+			"mage": allowed_variants = ["mage"]
+			"archer": allowed_variants = ["rogue", "rogue_hooded"]
+			"thief": allowed_variants = ["rogue_hooded", "rogue"]
+			"cleric": allowed_variants = ["mage", "knight"]
+		if allowed_variants.has(explicit_variant):
+			var p := ClassCatalog.get_model_path(explicit_variant)
+			if ResourceLoader.exists(p):
+				info["variant"] = explicit_variant
+				info["path"] = p
+				if explicit_variant == "barbarian":
+					info["replace_head"] = "Barbarian_Head"
+				elif explicit_variant == "knight":
+					info["replace_head"] = "Knight_Head"
+				elif explicit_variant == "mage":
+					info["replace_head"] = "Mage_Head"
+				elif explicit_variant == "rogue_hooded":
+					# Preserve the hood! Rogue_Head_Hooded is a single combined mesh in KayKit 1.0.
 					info["head_source"] = ""
 					info["replace_head"] = ""
+				elif explicit_variant == "rogue":
+					if gender == "male":
+						info["head_source"] = KNIGHT_GLB
+						info["head_node"] = "Knight_Head"
+						info["replace_head"] = "Rogue_Head"
+					else:
+						info["head_source"] = ""
+						info["replace_head"] = ""
 	return info
 
 
@@ -147,7 +155,7 @@ static func apply_modular_head_if_needed(model: Node3D, resolved: Dictionary) ->
 	## Skeleton3D while preserving bone names, skin weights, and animations.
 	if model == null or not is_instance_valid(model):
 		return
-	var skel := model.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+	var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if skel == null:
 		return
 

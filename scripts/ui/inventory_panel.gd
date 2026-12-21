@@ -575,16 +575,17 @@ func open_panel() -> void:
 	visible = true
 
 
-func set_preview_class(class_id: String) -> void:
+func set_preview_class(class_id: String, gender: String = "male", model_variant: String = "") -> void:
 	var cid := class_id.to_lower()
-	if _preview_root == null or cid == _preview_class:
+	if _preview_root == null:
+		return
+	var resolved := CharacterModelRegistry.resolve(cid, gender, model_variant)
+	var mpath := str(resolved.get("path", ClassCatalog.get_model_path(cid)))
+	if mpath.is_empty() or not ResourceLoader.exists(mpath):
 		return
 	_preview_class = cid
 	for c in _preview_root.get_children():
 		c.queue_free()
-	var mpath := ClassCatalog.get_model_path(cid)
-	if mpath.is_empty() or not ResourceLoader.exists(mpath):
-		return
 	var scn := load(mpath) as PackedScene
 	if scn == null:
 		return
@@ -593,6 +594,7 @@ func set_preview_class(class_id: String) -> void:
 		return
 	inst.rotation.y = _preview_yaw
 	_preview_root.add_child(inst)
+	CharacterModelRegistry.apply_modular_head_if_needed(inst, resolved)
 	if _inv != null:
 		EquipmentAppearanceManager.apply_equipped_appearance(inst, _inv.get_equipped())
 	var ap := inst.get_node_or_null("AnimationPlayer") as AnimationPlayer

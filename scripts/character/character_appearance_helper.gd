@@ -47,7 +47,7 @@ static func apply_to_player(player: PlayerController, char_data: Dictionary) -> 
 
 
 static func _apply_customization(model: Node3D, class_id: String, app: Dictionary, default_app: Dictionary) -> void:
-	var skel := model.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+	var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if skel == null:
 		return
 	var show_head := bool(app.get("show_headgear", default_app.get("show_headgear", true)))

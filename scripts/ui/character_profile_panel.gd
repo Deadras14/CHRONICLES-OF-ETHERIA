@@ -252,7 +252,7 @@ func execute_stat_reset() -> Dictionary:
 
 
 func equip_item(slot_name: String, item_id: String, enhancement_level: int = 0) -> Dictionary:
-	var cid := str(_char_data.get("class", "warrior")).to_lower()
+	var cid := _get_class_id()
 	if not EquipmentAppearanceManager.is_class_compatible(item_id, cid):
 		return {"ok": false, "message": "Item not compatible with class %s." % cid}
 	var def := EquipmentAppearanceManager.get_armor_def(item_id)
@@ -306,18 +306,24 @@ func _apply_3d_appearance() -> void:
 		EquipmentAppearanceManager.apply_equipped_appearance(_world_player_model, _equipped)
 
 
+func _get_class_id() -> String:
+	return str(_char_data.get("class_id", _char_data.get("class", "warrior"))).to_lower()
+
+
 func _rebuild_preview_character() -> void:
 	if _preview_pivot == null:
 		return
 	for ch in _preview_pivot.get_children():
 		ch.queue_free()
-	var cid := str(_char_data.get("class", "warrior")).to_lower()
-	var gender := str(_char_data.get("gender", "male")).to_lower()
-	var style_id := str(_char_data.get("model_style", ""))
+	var cid := _get_class_id()
+	var app: Dictionary = _char_data.get("appearance", {}) if _char_data.get("appearance") is Dictionary else {}
+	var gender := str(_char_data.get("gender", app.get("appearance_type", "male"))).to_lower()
+	var style_id := str(_char_data.get("model_style", app.get("model_variant", "")))
 	var resolved: Dictionary = CharacterModelRegistry.resolve(cid, gender, style_id)
-	var path := str(resolved.get("model_path", ""))
+	var path := str(resolved.get("path", ""))
 	if path.is_empty() or not ResourceLoader.exists(path):
-		path = "res://assets/characters/kaykit_adventurers/Characters/gltf/Knight.glb"
+		push_warning("[CharacterProfilePanel] Missing model for class=%s gender=%s style=%s" % [cid, gender, style_id])
+		return
 	if ResourceLoader.exists(path):
 		var ps := load(path) as PackedScene
 		if ps != null:
@@ -351,8 +357,8 @@ func _effective_allocated() -> Dictionary:
 
 
 func refresh_all() -> void:
-	var cid := str(_char_data.get("class", "warrior")).to_lower()
-	var lv := maxi(1, int(_char_data.get("base_level", 1)))
+	var cid := _get_class_id()
+	var lv := maxi(1, int(_char_data.get("base_level", _char_data.get("level", 1))))
 	var cur_bd := StatBreakdownCalculator.compute_full_breakdown(cid, lv, _allocated, _equipped)
 	var eff_bd := StatBreakdownCalculator.compute_full_breakdown(cid, lv, _effective_allocated(), _equipped)
 	var has_pending := get_pending_total() > 0
@@ -531,8 +537,8 @@ func _refresh_slot_detail() -> void:
 func _open_allocate_dialog() -> void:
 	if get_pending_total() <= 0:
 		return
-	var cid := str(_char_data.get("class", "warrior")).to_lower()
-	var lv := maxi(1, int(_char_data.get("base_level", 1)))
+	var cid := _get_class_id()
+	var lv := maxi(1, int(_char_data.get("base_level", _char_data.get("level", 1))))
 	var cur_bd := StatBreakdownCalculator.compute_full_breakdown(cid, lv, _allocated, _equipped)
 	var eff_bd := StatBreakdownCalculator.compute_full_breakdown(cid, lv, _effective_allocated(), _equipped)
 	var c0: Dictionary = cur_bd["combat"]["total"]

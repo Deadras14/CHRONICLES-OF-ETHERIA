@@ -36,3 +36,26 @@ static func from_dict(d: Dictionary) -> ItemData:
 	for vm in d.get("visual_meshes", []):
 		it.visual_meshes.append(str(vm))
 	return it
+
+
+func format_stats_summary() -> String:
+	var parts: Array[String] = []
+	var labels := {
+		"hp": "HP", "sp": "MP", "attack": "ATK", "magic_attack": "MATK",
+		"defense": "DEF", "magic_defense": "MDEF", "accuracy": "ACC",
+		"evasion": "EVA", "crit_rate": "Crit%", "crit_damage": "CritDMG%",
+		"attack_speed": "ASPD%", "move_speed": "SPD",
+		"str": "STR", "agi": "AGI", "vit": "VIT", "int": "INT", "dex": "DEX", "luk": "LUK",
+	}
+	for k in stats.keys():
+		var val := int(stats[k])
+		if val != 0:
+			var lbl := str(labels.get(str(k), str(k).to_upper()))
+			parts.append("%s +%d" % [lbl, val])
+	if heal_hp > 0:
+		parts.append("Restores %d HP" % heal_hp)
+	if heal_sp > 0:
+		parts.append("Restores %d MP" % heal_sp)
+	if parts.is_empty():
+		return "No combat stat bonuses"
+	return ", ".join(parts)
