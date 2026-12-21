@@ -1411,16 +1411,8 @@ func _build_ui() -> void:
 	hotbar_wrap.mouse_filter = Control.MOUSE_FILTER_PASS
 	root.add_child(hotbar_wrap)
 
-	# Quick HP & MP Potion Buttons with live inventory stack counts
-	_hp_pot_btn = Button.new()
-	_hp_pot_btn.name = "QuickHpPotionBtn"
-	_hp_pot_btn.text = "x0"
-	_hp_pot_btn.tooltip_text = "Use HP Potion (Z)"
-	_hp_pot_btn.custom_minimum_size = Vector2(62, 54)
-	if ResourceLoader.exists("res://assets/ui/item_icons/potion_hp_minor.png"):
-		_hp_pot_btn.icon = load("res://assets/ui/item_icons/potion_hp_minor.png") as Texture2D
-		_hp_pot_btn.expand_icon = true
-	KenneyUIBridge.style_button(_hp_pot_btn, "danger")
+	# Quick HP & MP Potion Buttons with dedicated large icons & corner stack badges
+	_hp_pot_btn = _make_hud_icon_button("QuickHpPotionBtn", "res://assets/ui/item_icons/potion_hp_minor.png", "Use HP Potion (Z)", "Z", "x0", "danger")
 	_hp_pot_btn.pressed.connect(func() -> void:
 		if _inventory_manager != null:
 			_inventory_manager.use_quick_potion("hp")
@@ -1428,15 +1420,7 @@ func _build_ui() -> void:
 	)
 	hotbar_wrap.add_child(_hp_pot_btn)
 
-	_mp_pot_btn = Button.new()
-	_mp_pot_btn.name = "QuickMpPotionBtn"
-	_mp_pot_btn.text = "x0"
-	_mp_pot_btn.tooltip_text = "Use MP Potion (X)"
-	_mp_pot_btn.custom_minimum_size = Vector2(62, 54)
-	if ResourceLoader.exists("res://assets/ui/item_icons/potion_mp_minor.png"):
-		_mp_pot_btn.icon = load("res://assets/ui/item_icons/potion_mp_minor.png") as Texture2D
-		_mp_pot_btn.expand_icon = true
-	KenneyUIBridge.style_button(_mp_pot_btn, "default")
+	_mp_pot_btn = _make_hud_icon_button("QuickMpPotionBtn", "res://assets/ui/item_icons/potion_mp_minor.png", "Use MP Potion (X)", "X", "x0", "default")
 	_mp_pot_btn.pressed.connect(func() -> void:
 		if _inventory_manager != null:
 			_inventory_manager.use_quick_potion("mp")
@@ -1445,31 +1429,14 @@ func _build_ui() -> void:
 	hotbar_wrap.add_child(_mp_pot_btn)
 
 	# Quick Dash & Quick Mount Buttons
-	var dash_hud_btn := Button.new()
-	dash_hud_btn.name = "QuickDashBtn"
-	dash_hud_btn.text = ""
-	dash_hud_btn.tooltip_text = "Dash / Dodge (Q)"
-	dash_hud_btn.custom_minimum_size = Vector2(54, 54)
-	dash_hud_btn.expand_icon = true
-	dash_hud_btn.icon = load("res://assets/ui/skill_icons/archer/evasive_step.png") as Texture2D
-	dash_hud_btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_round_badge_style(Color(0.44, 0.78, 1.0, 1.0)))
-	dash_hud_btn.add_theme_stylebox_override("hover", KenneyUIBridge.make_round_badge_style(Color(0.72, 0.91, 1.0, 1.0)))
-	dash_hud_btn.add_theme_stylebox_override("pressed", KenneyUIBridge.make_round_badge_style(Color(0.25, 0.55, 0.82, 1.0)))
+	var dash_hud_btn := _make_hud_icon_button("QuickDashBtn", "res://assets/ui/skill_icons/archer/evasive_step.png", "Dash / Dodge (Q)", "Q", "", "default")
 	dash_hud_btn.pressed.connect(func() -> void:
 		if _player != null and is_instance_valid(_player):
 			_player.trigger_dash()
 	)
 	hotbar_wrap.add_child(dash_hud_btn)
 
-	var mount_hud_btn := Button.new()
-	mount_hud_btn.name = "QuickMountBtn"
-	mount_hud_btn.text = ""
-	mount_hud_btn.tooltip_text = "Summon / Dismount Active Mount (R)"
-	mount_hud_btn.custom_minimum_size = Vector2(54, 54)
-	mount_hud_btn.expand_icon = true
-	mount_hud_btn.icon = load("res://assets/ui/item_icons/cat_mount.png") as Texture2D
-	mount_hud_btn.add_theme_stylebox_override("normal", KenneyUIBridge.make_round_badge_style(KenneyUIBridge.COL_GOLD_BRIGHT))
-	mount_hud_btn.add_theme_stylebox_override("hover", KenneyUIBridge.make_round_badge_style(Color(1.0, 0.93, 0.70, 1.0)))
+	var mount_hud_btn := _make_hud_icon_button("QuickMountBtn", "res://assets/ui/item_icons/cat_mount.png", "Summon / Dismount Active Mount (R)", "R", "", "gold")
 	mount_hud_btn.pressed.connect(func() -> void:
 		if _mount_manager != null and _player != null and is_instance_valid(_player):
 			if _mount_manager.get_owned_mount_ids().is_empty():
@@ -1901,6 +1868,59 @@ func get_character_profile_panel() -> CharacterProfilePanel:
 	return _char_profile_panel
 
 
+func _make_hud_icon_button(btn_name: String, icon_path: String, tip: String, key_txt: String, count_txt: String, variant: String) -> Button:
+	var btn := Button.new()
+	btn.name = btn_name
+	btn.text = ""
+	btn.tooltip_text = tip
+	btn.custom_minimum_size = Vector2(66, 66)
+	KenneyUIBridge.style_button(btn, variant)
+
+	var ico := TextureRect.new()
+	ico.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ico.offset_left = 9
+	ico.offset_right = -9
+	ico.offset_top = 8
+	ico.offset_bottom = -10
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists(icon_path):
+		ico.texture = load(icon_path) as Texture2D
+	btn.add_child(ico)
+
+	if not key_txt.is_empty():
+		var klbl := Label.new()
+		klbl.text = key_txt
+		klbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		klbl.offset_left = 5
+		klbl.offset_top = 2
+		klbl.add_theme_font_size_override("font_size", 10)
+		klbl.add_theme_color_override("font_color", KenneyUIBridge.COL_GOLD_BRIGHT)
+		klbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		klbl.add_theme_constant_override("outline_size", 3)
+		klbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(klbl)
+
+	if not count_txt.is_empty():
+		var clbl := Label.new()
+		clbl.text = count_txt
+		clbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		clbl.offset_left = -40
+		clbl.offset_right = -5
+		clbl.offset_top = -18
+		clbl.offset_bottom = -3
+		clbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		clbl.add_theme_font_size_override("font_size", 12)
+		clbl.add_theme_color_override("font_color", Color.WHITE)
+		clbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		clbl.add_theme_constant_override("outline_size", 3)
+		clbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(clbl)
+		btn.set_meta("count_label", clbl)
+	return btn
+
+
 func _refresh_potion_buttons() -> void:
 	if _inventory_manager == null:
 		return
@@ -1911,10 +1931,14 @@ func _refresh_potion_buttons() -> void:
 	for pid in ["potion_mana_minor", "potion_mp_lesser", "potion_mp_greater", "potion_mp_superior", "potion_mp_legendary"]:
 		mp_cnt += _inventory_manager.get_item_count(pid)
 	if _hp_pot_btn != null:
-		_hp_pot_btn.text = "x%d" % hp_cnt
+		var h_lbl := _hp_pot_btn.get_meta("count_label", null) as Label
+		if h_lbl != null:
+			h_lbl.text = "x%d" % hp_cnt
 		_hp_pot_btn.disabled = hp_cnt <= 0
 	if _mp_pot_btn != null:
-		_mp_pot_btn.text = "x%d" % mp_cnt
+		var m_lbl := _mp_pot_btn.get_meta("count_label", null) as Label
+		if m_lbl != null:
+			m_lbl.text = "x%d" % mp_cnt
 		_mp_pot_btn.disabled = mp_cnt <= 0
 
 

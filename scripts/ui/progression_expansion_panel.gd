@@ -223,9 +223,9 @@ func _render_stats() -> void:
 		row.add_child(lbl)
 		var btn := Button.new()
 		btn.text = "+1 (%d pts)" % cost
-		btn.custom_minimum_size = Vector2(110, 30)
+		btn.custom_minimum_size = Vector2(124, 36)
 		btn.disabled = unspent < cost or val >= 99
-		EtheriaAuthTheme.style_primary_button(btn)
+		KenneyUIBridge.style_button(btn, "gold")
 		btn.pressed.connect(func() -> void: stat_allocate_requested.emit(k))
 		row.add_child(btn)
 		_content_box.add_child(row)

@@ -191,15 +191,15 @@ func _build_ui() -> void:
 
 	var reset_btn := Button.new()
 	reset_btn.text = "RESET PENDING"
-	reset_btn.custom_minimum_size = Vector2(140, 34)
-	EtheriaAuthTheme.style_secondary_button(reset_btn)
+	reset_btn.custom_minimum_size = Vector2(150, 38)
+	KenneyUIBridge.style_button(reset_btn, "default")
 	reset_btn.pressed.connect(reset_pending)
 	actions.add_child(reset_btn)
 
 	var confirm_btn := Button.new()
 	confirm_btn.text = "CONFIRM"
-	confirm_btn.custom_minimum_size = Vector2(140, 34)
-	EtheriaAuthTheme.style_primary_button(confirm_btn)
+	confirm_btn.custom_minimum_size = Vector2(150, 38)
+	KenneyUIBridge.style_button(confirm_btn, "confirm")
 	confirm_btn.pressed.connect(confirm_allocation)
 	actions.add_child(confirm_btn)
 
@@ -233,21 +233,33 @@ func refresh() -> void:
 		row.add_child(lbl)
 
 		var sub_btn := Button.new()
-		sub_btn.text = "-"
-		sub_btn.custom_minimum_size = Vector2(36, 30)
+		sub_btn.text = "-1"
+		sub_btn.custom_minimum_size = Vector2(44, 36)
 		sub_btn.disabled = pend <= 0
-		EtheriaAuthTheme.style_secondary_button(sub_btn)
+		KenneyUIBridge.style_button(sub_btn, "default")
 		var key_ref := k
 		sub_btn.pressed.connect(func() -> void: sub_pending(key_ref))
 		row.add_child(sub_btn)
 
 		var add_btn := Button.new()
-		add_btn.text = "+"
-		add_btn.custom_minimum_size = Vector2(36, 30)
+		add_btn.text = "+1"
+		add_btn.custom_minimum_size = Vector2(44, 36)
 		add_btn.disabled = eff >= MAX_PRIMARY_STAT or rem < next_cost
-		EtheriaAuthTheme.style_primary_button(add_btn)
+		KenneyUIBridge.style_button(add_btn, "gold")
 		add_btn.pressed.connect(func() -> void: add_pending(key_ref))
 		row.add_child(add_btn)
+
+		var add5_btn := Button.new()
+		add5_btn.text = "+5"
+		add5_btn.custom_minimum_size = Vector2(48, 36)
+		add5_btn.disabled = eff >= MAX_PRIMARY_STAT or rem < next_cost
+		KenneyUIBridge.style_button(add5_btn, "confirm")
+		add5_btn.pressed.connect(func() -> void:
+			for _n in range(5):
+				if not add_pending(key_ref):
+					break
+		)
+		row.add_child(add5_btn)
 
 	var d_cur := compute_derived_stats(_base_level, _stats)
 	var d_new := compute_derived_stats(_base_level, proj)
