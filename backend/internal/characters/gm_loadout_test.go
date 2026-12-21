@@ -6,16 +6,16 @@ func TestGMLoadoutAllFiveClassesAndMaxSkillRanks(t *testing.T) {
 	classes := []string{"warrior", "mage", "archer", "thief", "cleric"}
 	for _, cid := range classes {
 		b := BuildAuthoritativeGMLoadout(101, cid)
-		if len(b.GrantedLegendaryItems) < 2 {
-			t.Fatalf("expected >=2 real Legendary items for %s, got %d", cid, len(b.GrantedLegendaryItems))
+		if len(b.GrantedLegendaryItems) != 12 {
+			t.Fatalf("expected 12 real Legendary items for %s, got %d", cid, len(b.GrantedLegendaryItems))
 		}
 		for _, it := range b.GrantedLegendaryItems {
 			if it.Rarity != "legendary" || it.EnhancementLevel != 10 {
 				t.Fatalf("expected Legendary +10 for %+v", it)
 			}
 		}
-		if len(b.MaxSkillRanks) < 8 {
-			t.Fatalf("expected >=8 implemented skills for %s, got %d", cid, len(b.MaxSkillRanks))
+		if len(b.MaxSkillRanks) != 20 {
+			t.Fatalf("expected 20 implemented skills for %s, got %d", cid, len(b.MaxSkillRanks))
 		}
 		for sid, rank := range b.MaxSkillRanks {
 			if rank != 10 && rank != 5 {

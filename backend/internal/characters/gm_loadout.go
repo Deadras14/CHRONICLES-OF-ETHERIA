@@ -74,33 +74,43 @@ func BuildAuthoritativeGMLoadout(charID int, classID string) GMLoadoutBundle {
 	}
 	missing := []string{}
 
-	// Verified implemented skill IDs per class (Job 1 & Job 2 only; Job 3 & Job 4 remain locked!)
+	// Verified implemented skill IDs per class (all 20 skills from SkillTreeCatalog: Basic, Job 1, Job 2; Job 3 & Job 4 remain locked)
 	skills := map[string]int{}
 	switch cid {
 	case "warrior":
 		skills = map[string]int{
-			"war_basic_slash": 10, "war_power_strike": 10, "war_whirlwind": 10, "war_shield_guard": 10,
-			"war_taunt_roar": 10, "war_armor_break": 10, "war_dragon_cleave": 5, "war_aegis_bastion": 5,
+			"warrior_sword_mastery": 5, "warrior_basic": 10, "warrior_power_strike": 10, "warrior_shield_guard": 10, "warrior_iron_will": 5,
+			"warrior_whirlwind": 5, "warrior_heavy_slash": 5, "warrior_shield_bash": 5, "warrior_charge": 5, "warrior_battle_cry": 5,
+			"warrior_armor_break": 5, "warrior_cleave": 5, "warrior_weapon_mastery": 5, "warrior_earth_shatter": 5, "warrior_blade_storm": 5,
+			"warrior_guardians_resolve": 5, "warrior_lionheart": 5, "warrior_meteor_slash": 5, "warrior_unbreakable": 5, "warrior_judgment": 5,
 		}
 	case "mage":
 		skills = map[string]int{
-			"mag_arcane_bolt": 10, "mag_fireball": 10, "mag_frost_nova": 10, "mag_mana_shield": 10,
-			"mag_chain_lightning": 10, "mag_arcane_surge": 10, "mag_meteor_storm": 5, "mag_void_singularity": 5,
+			"mage_staff_mastery": 5, "mage_bolt": 10, "mage_fireball": 10, "mage_arcane_shield": 5, "mage_mana_control": 5,
+			"mage_frost_nova": 5, "mage_arcane_burst": 5, "mage_lightning_arc": 5, "mage_flame_wave": 5, "mage_ice_spear": 5,
+			"mage_mana_recovery": 5, "mage_elemental_mastery": 5, "mage_amplification": 5, "mage_meteor_storm": 5, "mage_blizzard": 5,
+			"mage_thunderstorm": 5, "mage_arcane_prison": 5, "mage_void_explosion": 5, "mage_elemental_overload": 5, "mage_astral_cataclysm": 5,
 		}
 	case "archer":
 		skills = map[string]int{
-			"arc_quick_shot": 10, "arc_piercing_arrow": 10, "arc_arrow_rain": 10, "arc_evasive_roll": 10,
-			"arc_hawk_eye": 10, "arc_snare_trap": 10, "arc_starfall_volley": 5, "arc_windrunner_barrage": 5,
+			"archer_bow_mastery": 5, "archer_quick_shot": 10, "archer_piercing_arrow": 10, "archer_evasive_step": 10, "archer_precision": 5,
+			"archer_multi_shot": 5, "archer_arrow_rain": 5, "archer_poison_arrow": 5, "archer_charged_shot": 5, "archer_trap": 5,
+			"archer_windstep": 5, "archer_crit_aim": 5, "archer_eagle_focus": 5, "archer_phantom_volley": 5, "archer_explosive_arrow": 5,
+			"archer_storm_arrows": 5, "archer_hunters_mark": 5, "archer_piercing_tempest": 5, "archer_windrunner": 5, "archer_celestial_barrage": 5,
 		}
 	case "thief":
 		skills = map[string]int{
-			"thf_quick_stab": 10, "thf_backstab": 10, "thf_shadow_step": 10, "thf_poison_blade": 10,
-			"thf_smoke_veil": 10, "thf_blade_flurry": 10, "thf_phantom_execution": 5, "thf_eclipse_assault": 5,
+			"thief_dagger_mastery": 5, "thief_dagger_strike": 10, "thief_quick_step": 5, "thief_concealment": 5, "thief_crit_training": 5,
+			"thief_double_slash": 5, "thief_shadow_dash": 5, "thief_smoke_veil": 5, "thief_poison_blade": 5, "thief_backstab": 5,
+			"thief_evasive_counter": 5, "thief_bleeding_strike": 5, "thief_assassin_focus": 5, "thief_phantom_exec": 5, "thief_shadow_clone": 5,
+			"thief_death_blossom": 5, "thief_void_step": 5, "thief_crimson_dance": 5, "thief_silent_predator": 5, "thief_nightfall": 5,
 		}
 	case "cleric":
 		skills = map[string]int{
-			"clr_holy_smite": 10, "clr_divine_heal": 10, "clr_sanctuary_ward": 10, "clr_purify": 10,
-			"clr_blessing_aura": 10, "clr_resurrection": 5, "clr_radiant_judgment": 5, "clr_seraphic_hymn": 5,
+			"cleric_mace_mastery": 5, "cleric_heal": 10, "cleric_blessing": 10, "cleric_holy_light": 5, "cleric_divine_prot": 5,
+			"cleric_divine_light": 5, "cleric_holy_protection": 5, "cleric_purification": 5, "cleric_sanctuary": 5, "cleric_holy_strike": 5,
+			"cleric_mana_restoration": 5, "cleric_angelus": 5, "cleric_kyrie": 5, "cleric_resurrection": 5, "cleric_seraphic_heal": 5,
+			"cleric_divine_judgment": 5, "cleric_celestial_prot": 5, "cleric_radiant_nova": 5, "cleric_sacred_revival": 5, "cleric_heavens_grace": 5,
 		}
 	}
 
@@ -117,11 +127,34 @@ func BuildAuthoritativeGMLoadout(charID int, classID string) GMLoadoutBundle {
 	}
 }
 
-// ProvisionGMCharacter idempotently grants GM Legendary loadout, max implemented skill ranks,
-// and Legendary pets to a character belonging to a verified GAME_MASTER / DEVELOPER account.
-// Does NOT modify level, experience, or starting map (Asteria).
+// ProvisionGMCharacter idempotently grants GM Level 100, GM Legendary loadout (equipped + inventory),
+// max implemented skill ranks, Devil Wings, and Legendary pets to a character belonging to a
+// verified GAME_MASTER / DEVELOPER account. Never trusts client-provided roles or usernames.
 func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID int, classID string) (GMLoadoutBundle, bool, error) {
 	bundle := BuildAuthoritativeGMLoadout(charID, classID)
+	if !s.isAuthorizedGM(ctx, accountID) {
+		return bundle, false, nil
+	}
+
+	// Promote GM character to Level 100, Job Stage 2 Lv.50, and grant 495 stat points if unallocated
+	_, _ = s.DB.ExecContext(ctx,
+		`UPDATE characters
+		 SET level = 100,
+		     job_stage = GREATEST(job_stage, 2),
+		     job_level = GREATEST(job_level, 50),
+		     is_test_character = TRUE,
+		     gold = GREATEST(gold, 1000000),
+		     unspent_stat_points = CASE
+		         WHEN level < 100 AND unspent_stat_points = 0
+		              AND stat_str <= 15 AND stat_agi <= 15 AND stat_vit <= 15
+		              AND stat_int <= 15 AND stat_dex <= 15 AND stat_luk <= 15
+		         THEN 495
+		         ELSE unspent_stat_points
+		     END
+		 WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL`,
+		charID, accountID,
+	)
+
 	itemsB, _ := json.Marshal(bundle.GrantedLegendaryItems)
 	missingB, _ := json.Marshal(bundle.MissingLegendarySlots)
 	skillsB, _ := json.Marshal(bundle.MaxSkillRanks)
@@ -129,7 +162,10 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 	res, err := s.DB.ExecContext(ctx,
 		`INSERT INTO gm_test_loadouts (character_id, account_id, active_mode, granted_items_json, missing_legendary_slots, max_skills_json)
 		 VALUES ($1, $2, 'gm_test', $3::jsonb, $4::jsonb, $5::jsonb)
-		 ON CONFLICT (character_id) DO NOTHING`,
+		 ON CONFLICT (character_id) DO UPDATE
+		 SET granted_items_json = EXCLUDED.granted_items_json,
+		     max_skills_json = EXCLUDED.max_skills_json,
+		     updated_at = NOW()`,
 		charID, accountID, string(itemsB), string(missingB), string(skillsB),
 	)
 	if err != nil {
@@ -147,11 +183,106 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 		_, _ = s.DB.ExecContext(ctx,
 			`INSERT INTO character_equipment (character_id, slot_name, item_id, metadata)
 			 VALUES ($1, $2, $3, $4::jsonb)
-			 ON CONFLICT (character_id, slot_name) DO NOTHING`,
+			 ON CONFLICT (character_id, slot_name) DO UPDATE
+			 SET item_id = CASE
+			         WHEN character_equipment.slot_name IN ('main_hand', 'off_hand') THEN EXCLUDED.item_id
+			         ELSE character_equipment.item_id
+			     END,
+			     metadata = CASE
+			         WHEN character_equipment.slot_name IN ('main_hand', 'off_hand') THEN EXCLUDED.metadata
+			         ELSE character_equipment.metadata
+			     END`,
 			charID, it.Slot, it.ItemID, string(metaB),
 		)
 	}
-	// Idempotently ensure Devil Wings ownership & equipped state for eligible GM/Founder account
+
+	// Idempotently populate character_inventory with missing Legendary (+10) items & GM consumables
+	existingItems := map[string]bool{}
+	usedSlots := map[int]bool{}
+	invRows, invErr := s.DB.QueryContext(ctx,
+		`SELECT slot_index, item_id FROM character_inventory WHERE character_id = $1`, charID,
+	)
+	if invErr == nil {
+		for invRows.Next() {
+			var sidx int
+			var iid string
+			if invRows.Scan(&sidx, &iid) == nil {
+				usedSlots[sidx] = true
+				existingItems[iid] = true
+			}
+		}
+		invRows.Close()
+	}
+	nextFreeSlot := func() int {
+		for i := 0; i < 64; i++ {
+			if !usedSlots[i] {
+				usedSlots[i] = true
+				return i
+			}
+		}
+		return -1
+	}
+	for _, it := range bundle.GrantedLegendaryItems {
+		if existingItems[it.ItemID] {
+			continue
+		}
+		slot := nextFreeSlot()
+		if slot < 0 {
+			break
+		}
+		metaB, _ := json.Marshal(map[string]any{
+			"enhancement_level": it.EnhancementLevel,
+			"rarity":            it.Rarity,
+			"source":            "gm_provision",
+		})
+		_, _ = s.DB.ExecContext(ctx,
+			`INSERT INTO character_inventory (character_id, slot_index, item_id, quantity, enhancement_level, metadata)
+			 VALUES ($1, $2, $3, 1, $4, $5::jsonb)
+			 ON CONFLICT (character_id, slot_index) DO NOTHING`,
+			charID, slot, it.ItemID, it.EnhancementLevel, string(metaB),
+		)
+	}
+	gmConsumables := []struct {
+		itemID string
+		qty    int
+	}{
+		{"potion_hp_legendary", 20},
+		{"potion_mp_legendary", 20},
+		{"mat_enhance_stone", 50},
+	}
+	for _, c := range gmConsumables {
+		if existingItems[c.itemID] {
+			continue
+		}
+		slot := nextFreeSlot()
+		if slot < 0 {
+			break
+		}
+		_, _ = s.DB.ExecContext(ctx,
+			`INSERT INTO character_inventory (character_id, slot_index, item_id, quantity, enhancement_level, metadata)
+			 VALUES ($1, $2, $3, $4, 0, '{"source":"gm_provision"}'::jsonb)
+			 ON CONFLICT (character_id, slot_index) DO NOTHING`,
+			charID, slot, c.itemID, c.qty,
+		)
+	}
+
+	// Idempotently grant max skill ranks in character_skill_trees
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO character_skill_trees (character_id, unspent_points, allocations, hotbar_slots)
+		 VALUES ($1, 0, $2::jsonb, '[]'::jsonb)
+		 ON CONFLICT (character_id) DO UPDATE
+		 SET allocations = EXCLUDED.allocations,
+		     updated_at = NOW()`,
+		charID, string(skillsB),
+	)
+
+	// Idempotently ensure GM Legendary entitlement & Devil Wings ownership
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO account_entitlements (account_id, entitlement_id, granted_via, metadata)
+		 VALUES ($1, 'gm_legendary_equipment_package', 'server_verified', '{"package":"gm_legendary_12slot_lv100_wings_pet"}'::jsonb)
+		 ON CONFLICT (account_id, entitlement_id) DO NOTHING`,
+		accountID,
+	)
 	_, _ = s.DB.ExecContext(ctx,
 		`INSERT INTO account_entitlements (account_id, entitlement_id, granted_via, metadata)
 		 VALUES ($1, 'special_legendary_founder_package', 'server_verified', '{"package":"legendary_12slot_wings_pet"}'::jsonb)

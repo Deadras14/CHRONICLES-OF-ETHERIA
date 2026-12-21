@@ -9,7 +9,7 @@ signal skill_executed(skill: SkillData, feedback_text: String)
 signal cooldowns_changed(remaining: Dictionary, totals: Dictionary)
 signal player_hp_changed(current_hp: int, max_hp: int)
 signal buff_changed(buff_name: String, remaining_sec: float)
-signal target_damaged(target: PracticeTarget, amount: int)
+signal target_damaged(target: Node3D, amount: int)
 
 var _player: PlayerController
 var _world: Node3D
@@ -61,6 +61,20 @@ func _on_player_attack_requested() -> void:
 
 func set_skill_tree_manager(stm: SkillTreeManager) -> void:
 	_stm = stm
+	refresh_from_skill_tree()
+
+
+func refresh_from_skill_tree() -> void:
+	if _stm == null:
+		return
+	var unlocked := _stm.get_unlocked_active_skills(6)
+	if not unlocked.is_empty():
+		_skills = unlocked
+		for s in _skills:
+			if not _cooldowns.has(s.skill_id):
+				_cooldowns[s.skill_id] = 0.0
+				_totals[s.skill_id] = s.cooldown
+		cooldowns_changed.emit(_cooldowns, _totals)
 
 
 func _effective_damage(skill: SkillData) -> int:
@@ -74,11 +88,12 @@ func _effective_damage(skill: SkillData) -> int:
 			equipped = inv.get_equipped()
 	var st := StatCalculator.compute_stats(_class_id, _player.get_character_level(), equipped)
 	var tot: Dictionary = st.get("total", {})
+	var passive_bonuses := _stm.get_passive_stat_bonuses() if _stm != null else {}
 	var is_magic := _class_id in ["mage", "cleric"]
-	var off_stat := int(tot.get("magic_attack", 10)) if is_magic else int(tot.get("attack", 10))
+	var off_stat := int(tot.get("magic_attack", 10)) + int(passive_bonuses.get("magic_attack", 0)) if is_magic else int(tot.get("attack", 10)) + int(passive_bonuses.get("attack", 0))
 	var raw_dmg := float(base_dmg) + float(off_stat) * 1.15
-	var crit_rate := clampf(float(tot.get("crit_rate", 5)), 0.0, 75.0)
-	var crit_mult := float(tot.get("crit_damage", 150)) / 100.0
+	var crit_rate := clampf(float(tot.get("crit_rate", 5)) + float(passive_bonuses.get("crit_rate", 0)), 0.0, 75.0)
+	var crit_mult := (float(tot.get("crit_damage", 150)) + float(passive_bonuses.get("crit_damage", 0))) / 100.0
 	if randf() * 100.0 < crit_rate:
 		raw_dmg *= crit_mult
 	return maxi(int(round(raw_dmg)), 1)
@@ -212,10 +227,10 @@ func activate_skill(skill_id: String) -> bool:
 			var step_dir := -forward if skill.skill_id == "archer_evasive_step" else forward
 			_player.velocity += step_dir * 13.0
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, origin + forward * 2.2, false)
-			if skill.damage > 0:
-				var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, 120.0, skill.damage, skill.accent_color, true)
+			if eff_dmg > 0:
+				var hits := _damage_targets_in_cone(origin, forward, skill.range_dist, 120.0, eff_dmg, skill.accent_color, true)
 				if hits > 0:
-					feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, skill.damage]
+					feedback = "%s struck %d target(s) for %d DMG" % [skill.skill_name, hits, eff_dmg]
 		"heal":
 			if _player.is_dead():
 				return false
@@ -441,9 +456,17 @@ func _damage_targets_in_cone(
 	var hit_count := 0
 	var eye := origin + Vector3(0.0, 1.0, 0.0)
 
-	for node in get_tree().get_nodes_in_group("practice_targets"):
-		var target := node as PracticeTarget
-		if target == null or not target.is_alive():
+	var seen_targets: Dictionary = {}
+	var candidates: Array = []
+	for g in ["practice_targets", "dungeon_monsters"]:
+		for node in get_tree().get_nodes_in_group(g):
+			if node is Node3D and not seen_targets.has(node.get_instance_id()):
+				seen_targets[node.get_instance_id()] = true
+				candidates.append(node)
+
+	for node in candidates:
+		var target := node as Node3D
+		if target == null or not target.has_method("is_alive") or not target.has_method("take_damage") or not target.is_alive():
 			continue
 		var delta_flat := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z)
 		var dist := delta_flat.length()
@@ -468,8 +491,8 @@ func _find_target_point_ahead(origin: Vector3, forward: Vector3, max_range: floa
 	var cos_half := cos(deg_to_rad(60.0))
 	var eye := origin + Vector3(0.0, 1.0, 0.0)
 	for node in get_tree().get_nodes_in_group("practice_targets"):
-		var target := node as PracticeTarget
-		if target == null or not target.is_alive():
+		var target := node as Node3D
+		if target == null or not target.has_method("is_alive") or not target.is_alive():
 			continue
 		var delta_flat := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z)
 		var d := delta_flat.length()
@@ -494,8 +517,9 @@ func _trace_projectile_ray(origin: Vector3, dir: Vector3, max_range: float) -> D
 			var hit := space.intersect_ray(query)
 			if not hit.is_empty():
 				var pos: Vector3 = hit["position"]
-				var col := hit.get("collider", null) as PracticeTarget
-				return {"point": Vector3(pos.x, origin.y, pos.z), "dist": start.distance_to(pos), "target": col}
+				var col := hit.get("collider", null) as Node3D
+				var valid_target: Node3D = col if (col != null and col.has_method("is_alive") and col.has_method("take_damage")) else null
+				return {"point": Vector3(pos.x, origin.y, pos.z), "dist": start.distance_to(pos), "target": valid_target}
 
 	return {"point": origin + flat_dir * max_range, "dist": max_range, "target": null}
 

@@ -208,6 +208,7 @@ func bind_skill_controller(sc: SkillController) -> void:
 	if _hotbar_hbox == null:
 		return
 	for c in _hotbar_hbox.get_children():
+		_hotbar_hbox.remove_child(c)
 		c.queue_free()
 	_hotbar_slots.clear()
 	var skills := _skill_ctrl.get_skills()
@@ -235,7 +236,7 @@ func bind_skill_controller(sc: SkillController) -> void:
 		_skill_ctrl.target_damaged.connect(_on_skill_target_damaged)
 
 
-func _on_skill_target_damaged(target: PracticeTarget, _amt: int) -> void:
+func _on_skill_target_damaged(target: Node3D, _amt: int) -> void:
 	if target != null and is_instance_valid(target):
 		show_monster_target(target)
 
@@ -1328,8 +1329,8 @@ func _build_ui() -> void:
 	var hotbar_wrap := HBoxContainer.new()
 	_hotbar_wrap = hotbar_wrap
 	hotbar_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hotbar_wrap.offset_left = -220
-	hotbar_wrap.offset_right = 120
+	hotbar_wrap.offset_left = -310
+	hotbar_wrap.offset_right = -10
 	hotbar_wrap.offset_top = -76
 	hotbar_wrap.offset_bottom = -14
 	hotbar_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1398,11 +1399,11 @@ func _build_ui() -> void:
 	)
 	hotbar_wrap.add_child(mount_hud_btn)
 
-	# Bottom-right Combat Cluster: Class Skill Hotbar + Prominent Sword Basic Attack Button
+	# Bottom-right Combat Cluster: Class Skill Hotbar + Skills Button + Prominent Sword Basic Attack Button
 	var combat_br := HBoxContainer.new()
 	combat_br.name = "BottomRightCombatCluster"
 	combat_br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	combat_br.offset_left = -430
+	combat_br.offset_left = -580
 	combat_br.offset_top = -86
 	combat_br.offset_right = -18
 	combat_br.offset_bottom = -14
@@ -1414,6 +1415,17 @@ func _build_ui() -> void:
 	_hotbar_hbox = HBoxContainer.new()
 	_hotbar_hbox.add_theme_constant_override("separation", 6)
 	combat_br.add_child(_hotbar_hbox)
+
+	var skills_hud_btn := Button.new()
+	skills_hud_btn.name = "QuickSkillsBtn"
+	skills_hud_btn.text = "SKILLS"
+	skills_hud_btn.tooltip_text = "Open Class Skill Tree (V)"
+	skills_hud_btn.custom_minimum_size = Vector2(72, 54)
+	KenneyUIBridge.style_button(skills_hud_btn, "primary")
+	skills_hud_btn.pressed.connect(func() -> void:
+		open_exclusive_panel("skill_tree")
+	)
+	combat_br.add_child(skills_hud_btn)
 
 	_basic_atk_btn = Button.new()
 	_basic_atk_btn.name = "BasicAttackBtn"
@@ -1686,6 +1698,7 @@ func bind_skill_tree_manager(stm: SkillTreeManager, class_id: String) -> void:
 	_skill_tree_manager = stm
 	if _skill_ctrl != null:
 		_skill_ctrl.set_skill_tree_manager(stm)
+		bind_skill_controller(_skill_ctrl)
 	if _skill_tree_panel != null:
 		_skill_tree_panel.bind_managers(stm, _skill_ctrl, class_id)
 

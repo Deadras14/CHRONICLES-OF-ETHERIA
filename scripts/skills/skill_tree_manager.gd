@@ -32,6 +32,46 @@ func setup(class_id: String, level: int) -> void:
 	skill_tree_updated.emit()
 
 
+func apply_saved_tree(tree_data: Dictionary, is_gm: bool = false) -> void:
+	if tree_data.get("allocations") is Dictionary:
+		var saved_allocs: Dictionary = tree_data["allocations"]
+		for sid in saved_allocs.keys():
+			_allocations[str(sid)] = maxi(int(saved_allocs[sid]), 0)
+	if tree_data.has("unspent_points") and not is_gm:
+		_unspent_points = maxi(int(tree_data["unspent_points"]), 0)
+	if is_gm:
+		for s in SkillTreeCatalog.get_tree_for_class(_class_id):
+			_allocations[s.skill_id] = maxi(get_rank(s.skill_id), s.max_rank)
+		_unspent_points = 0
+	var page0: Array[String] = []
+	var page1: Array[String] = []
+	for s in SkillTreeCatalog.get_tree_for_class(_class_id):
+		if not s.is_passive and (is_gm or get_rank(s.skill_id) > 0 or page0.size() < 4):
+			if page0.size() < 6:
+				page0.append(s.skill_id)
+			elif page1.size() < 6:
+				page1.append(s.skill_id)
+	if not page0.is_empty():
+		_hotbar_pages = [page0, page1]
+	skill_tree_updated.emit()
+
+
+func get_unlocked_active_skills(max_count: int = 6) -> Array[SkillData]:
+	var out: Array[SkillData] = []
+	var tree := SkillTreeCatalog.get_tree_for_class(_class_id)
+	for s in tree:
+		if not s.is_passive and get_rank(s.skill_id) > 0:
+			out.append(s)
+			if out.size() >= max_count:
+				return out
+	for s in ClassSkillRegistry.get_skills_for_class(_class_id):
+		if not s.is_passive and not out.has(s):
+			out.append(s)
+			if out.size() >= max_count:
+				break
+	return out
+
+
 func set_level(lv: int) -> void:
 	var old_lv := _level
 	_level = maxi(lv, 1)

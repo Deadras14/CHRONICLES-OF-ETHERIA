@@ -282,9 +282,10 @@ func (s *Service) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 	// Phase 48: Auto-provision GM Legendary loadout & pets for EVERY newly created character
 	// on a verified GAME_MASTER / DEVELOPER account, preserving Level 1 & Asteria starting location.
 	var gmBundle *GMLoadoutBundle
-	if s.isAuthorizedGM(ctx, accountID) || s.isEligibleFounderAccount(ctx, accountID) {
+	if s.isAuthorizedGM(ctx, accountID) {
 		if b, _, err := s.ProvisionGMCharacter(ctx, accountID, charID, classID); err == nil {
 			gmBundle = &b
+			level = 100
 		}
 	}
 
@@ -399,6 +400,29 @@ func (s *Service) deleteCharacter(w http.ResponseWriter, r *http.Request, accoun
 
 func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, charID int) {
 	ctx := r.Context()
+	var preClassID, acctRole string
+	if err := s.DB.QueryRowContext(ctx,
+		`SELECT class_id FROM characters WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL`,
+		charID, accountID,
+	).Scan(&preClassID); err != nil {
+		if err == sql.ErrNoRows {
+			writeJSONError(w, http.StatusNotFound, "character not found")
+			return
+		}
+		writeJSONError(w, http.StatusInternalServerError, "could not prepare world entry")
+		return
+	}
+	_ = s.DB.QueryRowContext(ctx, `SELECT role FROM accounts WHERE id = $1`, accountID).Scan(&acctRole)
+	if acctRole == "" {
+		acctRole = "player"
+	}
+
+	// Idempotent GM provisioning & repair BEFORE reading authoritative character stats/level
+	roleLower := strings.ToLower(strings.TrimSpace(acctRole))
+	if roleLower == "game_master" || roleLower == "developer" {
+		_, _, _ = s.ProvisionGMCharacter(ctx, accountID, charID, preClassID)
+	}
+
 	var name, classID, region, lastMap, jobTitle string
 	var level, jobLevel, unspentStat, freeStatResets, freeSkillResets int
 	var sStr, sAgi, sVit, sInt, sDex, sLuk int
@@ -426,17 +450,6 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		writeJSONError(w, http.StatusInternalServerError, "could not prepare world entry")
 		return
 	}
-	var acctRole string
-	_ = s.DB.QueryRowContext(ctx, `SELECT role FROM accounts WHERE id = $1`, accountID).Scan(&acctRole)
-	if acctRole == "" {
-		acctRole = "player"
-	}
-
-	// Idempotent GM / Founder Package provisioning & repair on every world entry
-	roleLower := strings.ToLower(strings.TrimSpace(acctRole))
-	if roleLower == "game_master" || roleLower == "developer" || s.isEligibleFounderAccount(ctx, accountID) {
-		_, _, _ = s.ProvisionGMCharacter(ctx, accountID, charID, classID)
-	}
 
 	// Load authoritative equipped items
 	equippedItems := map[string]any{}
@@ -463,7 +476,8 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 	// Load authoritative inventory items
 	inventoryItems := make([]map[string]any, 0)
 	invRows, invErr := s.DB.QueryContext(ctx,
-		`SELECT slot_index, item_id, quantity, COALESCE(metadata->>'enhancement_level', '0')
+		`SELECT slot_index, item_id, quantity,
+		        GREATEST(enhancement_level, COALESCE(NULLIF(metadata->>'enhancement_level', '')::int, 0))::text
 		 FROM character_inventory WHERE character_id = $1 ORDER BY slot_index ASC`,
 		charID,
 	)
@@ -541,6 +555,19 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		petRows.Close()
 	}
 
+	// Load authoritative skill tree allocations
+	skillUnspent := 0
+	skillAllocs := map[string]int{}
+	skillHotbar := []string{}
+	var allocBytes, hotbarBytes []byte
+	if stErr := s.DB.QueryRowContext(ctx,
+		`SELECT unspent_points, allocations, hotbar_slots FROM character_skill_trees WHERE character_id = $1`,
+		charID,
+	).Scan(&skillUnspent, &allocBytes, &hotbarBytes); stErr == nil {
+		_ = json.Unmarshal(allocBytes, &skillAllocs)
+		_ = json.Unmarshal(hotbarBytes, &skillHotbar)
+	}
+
 	validMap, vx, vy, vz, vyaw, locValid := ValidateSavedLocation(lastMap, wx, wy, wz, wyaw)
 
 	_, _ = s.DB.ExecContext(ctx,
@@ -571,6 +598,11 @@ func (s *Service) enterWorld(w http.ResponseWriter, r *http.Request, accountID, 
 		"free_skill_resets_remaining": freeSkillResets,
 		"equipped_items":              equippedItems,
 		"inventory_items":             inventoryItems,
+		"skill_tree": map[string]any{
+			"unspent_points": skillUnspent,
+			"allocations":    skillAllocs,
+			"hotbar_slots":   skillHotbar,
+		},
 		"equipped_wings":              equippedWings,
 		"owned_cosmetics":             ownedCosmetics,
 		"pets":                        pets,

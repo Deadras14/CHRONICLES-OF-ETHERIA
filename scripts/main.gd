@@ -311,6 +311,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_skill_ctrl.activate_slot(3)
 			elif ke.keycode == KEY_5:
 				_skill_ctrl.activate_slot(4)
+			elif ke.keycode == KEY_6:
+				_skill_ctrl.activate_slot(5)
 
 
 func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
@@ -389,6 +391,13 @@ func _ensure_world_hud(char_data: Dictionary, status_text: String) -> void:
 		var cid := str(char_data.get("class_id", "warrior"))
 		var lv := int(char_data.get("level", _quest_manager.get_level() if _quest_manager != null else 1))
 		_skill_tree_mgr.setup(cid, lv)
+		var st_role := str(char_data.get("account_role", "")).to_lower().strip_edges()
+		if st_role.is_empty():
+			var gw_r := get_node_or_null("/root/AuthGateway")
+			if gw_r != null and gw_r.get("current_user") is Dictionary:
+				st_role = str((gw_r.get("current_user") as Dictionary).get("role", "")).to_lower().strip_edges()
+		var saved_st: Dictionary = char_data.get("skill_tree", {}) if char_data.get("skill_tree") is Dictionary else {}
+		_skill_tree_mgr.apply_saved_tree(saved_st, st_role in ["game_master", "developer"])
 	_world_hud.bind_skill_tree_manager(_skill_tree_mgr, str(char_data.get("class_id", "warrior")))
 	if _world_hud.get_mobile_hud() != null:
 		_world_hud.get_mobile_hud().bind_context(_player, _skill_ctrl, _skill_tree_mgr)

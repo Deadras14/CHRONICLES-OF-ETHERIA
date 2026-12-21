@@ -46,10 +46,96 @@ const MARKETPLACE_ICONS := {
 }
 
 
+const CATEGORY_ICONS := {
+	"sword": "res://assets/ui/item_icons/wpn_sword.png",
+	"greatsword": "res://assets/ui/item_icons/wpn_greatsword.png",
+	"staff": "res://assets/ui/item_icons/wpn_staff.png",
+	"wand": "res://assets/ui/item_icons/wpn_wand.png",
+	"bow": "res://assets/ui/item_icons/wpn_bow.png",
+	"dagger": "res://assets/ui/item_icons/wpn_dagger.png",
+	"dual_daggers": "res://assets/ui/item_icons/wpn_dual_daggers.png",
+	"mace": "res://assets/ui/item_icons/wpn_mace.png",
+	"shield": "res://assets/ui/item_icons/wpn_shield.png",
+	"head": "res://assets/ui/item_icons/arm_helmet.png",
+	"chest": "res://assets/ui/item_icons/arm_chest.png",
+	"legs": "res://assets/ui/item_icons/arm_legs.png",
+	"hands": "res://assets/ui/item_icons/arm_gloves.png",
+	"feet": "res://assets/ui/item_icons/arm_boots.png",
+	"belt": "res://assets/ui/item_icons/arm_belt.png",
+	"cape": "res://assets/ui/item_icons/arm_cape.png",
+	"necklace": "res://assets/ui/item_icons/acc_necklace.png",
+	"ring_1": "res://assets/ui/item_icons/acc_ring.png",
+	"ring_2": "res://assets/ui/item_icons/acc_ring.png",
+	"ring": "res://assets/ui/item_icons/acc_ring.png",
+	"pet": "res://assets/ui/item_icons/cat_pet.png",
+	"mount": "res://assets/ui/item_icons/cat_mount.png",
+	"cosmetic": "res://assets/ui/item_icons/cat_cosmetic.png",
+	"quest": "res://assets/ui/item_icons/cat_quest.png",
+	"gem": "res://assets/ui/item_icons/cat_gem.png",
+	"material": "res://assets/ui/item_icons/mkt_materials.png",
+	"consumable": "res://assets/ui/item_icons/potion_hp_minor.png",
+}
+
+
 static func get_icon_path(item_id: String, fallback: String = "") -> String:
 	var p := str(ITEM_ICONS.get(item_id, ""))
 	if not p.is_empty():
 		return p
+	return fallback
+
+
+static func get_icon_for_item(item_id: String, category: String = "", equip_slot: String = "", item_name: String = "", fallback: String = "") -> String:
+	var direct := str(ITEM_ICONS.get(item_id, ""))
+	if not direct.is_empty():
+		return direct
+	var id_low := item_id.to_lower()
+	var nm_low := item_name.to_lower()
+	var cat_low := category.to_lower()
+	var slot_low := equip_slot.to_lower()
+
+	if id_low.begins_with("egg_") or cat_low == "pet" or nm_low.contains("pet"):
+		return CATEGORY_ICONS["pet"]
+	if id_low.begins_with("mount_") or cat_low == "mount":
+		return CATEGORY_ICONS["mount"]
+	if id_low.begins_with("cosmetic_") or cat_low == "cosmetic" or nm_low.contains("wings"):
+		return CATEGORY_ICONS["cosmetic"]
+	if cat_low == "quest" or id_low.begins_with("quest_"):
+		return CATEGORY_ICONS["quest"]
+	if id_low.contains("gem") or nm_low.contains("gem"):
+		return CATEGORY_ICONS["gem"]
+
+	if slot_low == "main_hand" or cat_low == "weapon":
+		if id_low.contains("greatsword") or nm_low.contains("greatsword"):
+			return CATEGORY_ICONS["greatsword"]
+		if id_low.contains("staff") or nm_low.contains("staff"):
+			return CATEGORY_ICONS["staff"]
+		if id_low.contains("wand") or nm_low.contains("wand"):
+			return CATEGORY_ICONS["wand"]
+		if id_low.contains("bow") or nm_low.contains("bow") or id_low.contains("crossbow"):
+			return CATEGORY_ICONS["bow"]
+		if id_low.contains("eclipse_daggers") or id_low.contains("twin") or nm_low.contains("twin"):
+			return CATEGORY_ICONS["dual_daggers"]
+		if id_low.contains("dagger") or id_low.contains("dirk") or nm_low.contains("dagger") or nm_low.contains("dirk"):
+			return CATEGORY_ICONS["dagger"]
+		if id_low.contains("mace") or nm_low.contains("scepter") or nm_low.contains("mace"):
+			return CATEGORY_ICONS["mace"]
+		return CATEGORY_ICONS["sword"]
+
+	if slot_low == "off_hand":
+		if id_low.contains("shield") or nm_low.contains("shield") or nm_low.contains("aegis"):
+			return CATEGORY_ICONS["shield"]
+		if id_low.contains("grimoire") or id_low.contains("tome") or id_low.contains("codex") or id_low.contains("censer"):
+			return CATEGORY_ICONS["wand"]
+		if id_low.contains("quiver"):
+			return CATEGORY_ICONS["bow"]
+		if id_low.contains("dirk") or id_low.contains("dagger"):
+			return CATEGORY_ICONS["dagger"]
+		return CATEGORY_ICONS["shield"]
+
+	if CATEGORY_ICONS.has(slot_low):
+		return CATEGORY_ICONS[slot_low]
+	if CATEGORY_ICONS.has(cat_low):
+		return CATEGORY_ICONS[cat_low]
 	return fallback
 
 

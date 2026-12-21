@@ -547,4 +547,7 @@ static func _build_catalog() -> void:
 	]
 	for d in defs:
 		var it := ItemData.from_dict(d)
+		var resolved_icon := ItemIconRegistry.get_icon_for_item(it.item_id, it.category, it.equip_slot, it.item_name, it.icon_path)
+		if not resolved_icon.is_empty() and ResourceLoader.exists(resolved_icon):
+			it.icon_path = resolved_icon
 		_items[it.item_id] = it
