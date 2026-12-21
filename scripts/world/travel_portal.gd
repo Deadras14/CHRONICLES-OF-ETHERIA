@@ -72,6 +72,9 @@ func _ready() -> void:
 	sph.radius = 2.0
 	col.shape = sph
 	inter.add_child(col)
+	inter.interacted.connect(func(_actor: Node) -> void:
+		portal_activated.emit(portal_id, dest_map_id)
+	)
 	add_child(inter)
 
 

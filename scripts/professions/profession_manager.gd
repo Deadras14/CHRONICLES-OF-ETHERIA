@@ -145,7 +145,7 @@ func start_gathering(node_id: String, actor_char_id: int = -1, actor_pos: Vector
 	if _player != null and is_instance_valid(_player):
 		var pres := _player.get_node_or_null("Visual") as PlayerPresentation
 		if pres != null:
-			pres.play_one_shot("Interact" if pres.has_method("play_one_shot") else "", 0.8)
+			pres.play_skill_action("Interact", 0.08, 0.8)
 
 	gathering_started.emit(node_id, str(nd["name"]), _active_gather_duration)
 	return {"ok": true, "node_id": node_id}

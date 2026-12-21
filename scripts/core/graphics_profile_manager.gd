@@ -161,7 +161,7 @@ static func apply_profile(profile_id: String, tree: SceneTree, persist: bool = t
 	if tree != null and tree.root != null:
 		var vp := tree.root
 		vp.scaling_3d_scale = float(spec["render_scale"])
-		vp.msaa_3d = int(spec["msaa"])
+		vp.msaa_3d = int(spec["msaa"]) as Viewport.MSAA
 
 		for node in tree.root.find_children("*", "DirectionalLight3D", true, false):
 			var dl := node as DirectionalLight3D

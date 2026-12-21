@@ -80,14 +80,14 @@ func _process(delta: float) -> void:
 	var is_hot := cycle >= 1.6 and cycle <= 2.6
 	var is_warn := cycle >= 0.8 and cycle < 1.6
 
-	for tr in _traps:
-		var wm: MeshInstance3D = tr["warn_mesh"]
+	for trap_entry in _traps:
+		var wm: MeshInstance3D = trap_entry["warn_mesh"]
 		if wm != null and wm.material_override is StandardMaterial3D:
 			var sm := wm.material_override as StandardMaterial3D
 			sm.albedo_color = Color(1.0, 0.18, 0.12, 0.72) if is_hot else (Color(1.0, 0.65, 0.15, 0.48) if is_warn else Color(0.35, 0.12, 0.12, 0.18))
 		if is_hot and _trap_tick_cd <= 0.0 and _player_ref != null and is_instance_valid(_player_ref):
 			var ppos := _player_ref.global_position
-			var tpos: Vector3 = tr["pos"]
+			var tpos: Vector3 = trap_entry["pos"]
 			if absf(ppos.x - tpos.x) <= 1.8 and absf(ppos.z - tpos.z) <= 1.8:
 				_trap_tick_cd = 1.1
 				trap_damaged_player.emit(18, "Catacomb Spike Trap")

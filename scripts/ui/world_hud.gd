@@ -1876,9 +1876,9 @@ func _on_minimap_gui_input(event: InputEvent) -> void:
 			if _player != null and is_instance_valid(_player) and _player.get_world_3d() != null:
 				var nav_map := _player.get_world_3d().navigation_map
 				if nav_map.is_valid():
-					var snapped := NavigationServer3D.map_get_closest_point(nav_map, world_pos)
-					if snapped.distance_to(world_pos) <= 12.0:
-						world_pos = snapped
+					var nav_pt := NavigationServer3D.map_get_closest_point(nav_map, world_pos)
+					if nav_pt.distance_to(world_pos) <= 12.0:
+						world_pos = nav_pt
 			_quest_nav.navigate_to_position(world_pos, "Minimap (%.0f, %.0f)" % [world_pos.x, world_pos.z])
 			if _status_label != null:
 				_status_label.text = "Navigating (%.0f, %.0f)" % [world_pos.x, world_pos.z]
