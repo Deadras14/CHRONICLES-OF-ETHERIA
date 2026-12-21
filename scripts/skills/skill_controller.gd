@@ -150,6 +150,7 @@ func _update_auto_attack() -> void:
 		return
 	var offset := _auto_attack_target.global_position - _player.global_position
 	var flat_offset := Vector3(offset.x, 0.0, offset.z)
+	_player.face_toward_position(_auto_attack_target.global_position)
 	var attack_range := float(BASIC_ATTACK_RANGE.get(_class_id, 3.25))
 	var input := _player.get_player_input()
 	if flat_offset.length() > attack_range:
@@ -268,6 +269,11 @@ func activate_skill(skill_id: String) -> bool:
 		audio.play_sfx(skill.sfx_id)
 
 	var origin := _player.global_position
+	var locked_target: Node3D = _player.get_locked_combat_target() if _player.has_method("get_locked_combat_target") else null
+	if locked_target == null and skill.kind in ["melee", "aoe_melee", "projectile", "multi_projectile", "target_aoe"]:
+		locked_target = _find_nearest_alive_monster(origin, maxf(skill.range_dist + 1.5, 4.5))
+	if locked_target != null and is_instance_valid(locked_target):
+		_player.face_toward_position(locked_target.global_position)
 	var pres := _player.get_presentation()
 	var muzzle := pres.get_weapon_muzzle_position() if pres != null else (origin + Vector3(0.0, 1.05, 0.0))
 	var forward := _get_player_forward()
@@ -299,6 +305,8 @@ func activate_skill(skill_id: String) -> bool:
 			_trigger_camera_shake(0.13, 0.16)
 		"target_aoe":
 			var center := _find_target_point_ahead(origin, forward, skill.range_dist)
+			if locked_target != null and is_instance_valid(locked_target) and origin.distance_to(locked_target.global_position) <= skill.range_dist + 2.0:
+				center = locked_target.global_position
 			sync_target = center
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, center, false, muzzle, _player)
 			var hits := _damage_targets_in_cone(center, forward, skill.radius, 360.0, eff_dmg, skill.accent_color, false)
@@ -308,9 +316,16 @@ func activate_skill(skill_id: String) -> bool:
 		"projectile":
 			var ray_res := _trace_projectile_ray(origin, forward, skill.range_dist)
 			var hit_pos: Vector3 = ray_res["point"]
-			sync_target = hit_pos
 			var hit_target: Node3D = ray_res["target"] as Node3D
-			var travel_time := clampf(float(ray_res["dist"]) / maxf(skill.speed, 10.0), 0.10, 0.45)
+			var dist_to_hit: float = float(ray_res["dist"])
+			if locked_target != null and is_instance_valid(locked_target) and locked_target.has_method("is_alive") and locked_target.is_alive():
+				var td := origin.distance_to(locked_target.global_position)
+				if td <= skill.range_dist + 2.5:
+					hit_target = locked_target
+					hit_pos = locked_target.global_position + Vector3(0.0, 0.8, 0.0)
+					dist_to_hit = td
+			sync_target = hit_pos
+			var travel_time := clampf(dist_to_hit / maxf(skill.speed, 10.0), 0.10, 0.45)
 			SeahillVfxBridge.play_skill_vfx(_world, skill, origin, hit_pos, false, muzzle, _player, travel_time)
 			get_tree().create_timer(travel_time).timeout.connect(func() -> void:
 				if not is_inside_tree():
@@ -654,6 +669,23 @@ func _trace_projectile_ray(origin: Vector3, dir: Vector3, max_range: float) -> D
 				return {"point": Vector3(pos.x, origin.y, pos.z), "dist": start.distance_to(pos), "target": valid_target}
 
 	return {"point": origin + flat_dir * max_range, "dist": max_range, "target": null}
+
+
+func _find_nearest_alive_monster(origin: Vector3, max_range: float) -> Node3D:
+	if not is_inside_tree():
+		return null
+	var best: Node3D = null
+	var best_d := max_range
+	for g in ["practice_targets", "dungeon_monsters"]:
+		for node in get_tree().get_nodes_in_group(g):
+			var target := node as Node3D
+			if target == null or not target.has_method("is_alive") or not target.has_method("take_damage") or not target.is_alive():
+				continue
+			var d := Vector2(target.global_position.x - origin.x, target.global_position.z - origin.z).length()
+			if d <= best_d:
+				best_d = d
+				best = target
+	return best
 
 
 func _play_skill_animation(skill: SkillData) -> void:

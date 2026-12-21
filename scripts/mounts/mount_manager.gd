@@ -16,12 +16,26 @@ var _mount_visual_root: Node3D = null
 var _mounted_player: PlayerController = null
 var _character_id: int = 0
 var _gateway: Node = null
+var _mount_motion_state: bool = false
+
+
+func _process(_delta: float) -> void:
+	if not _is_mounted or _mounted_player == null or not is_instance_valid(_mounted_player):
+		return
+	var flat_speed := Vector2(_mounted_player.velocity.x, _mounted_player.velocity.z).length()
+	var moving := flat_speed > 0.25
+	if moving != _mount_motion_state:
+		_mount_motion_state = moving
+		update_mount_motion(moving)
+	var forward := _mounted_player.get_forward_direction()
+	_mount_visual_root.rotation.y = atan2(-forward.x, -forward.z)
 
 
 func setup_server_state(character_id: int) -> void:
 	_character_id = character_id
 	_gateway = get_node_or_null("/root/AuthGateway")
 	if _gateway == null or _character_id <= 0:
+		grant_mount("mount_meadow_runner", "starter_mount", true)
 		return
 	_gateway.api_request(HTTPClient.METHOD_GET, "/api/mounts?character_id=%d" % _character_id, {},
 		func(ok: bool, _code: int, data: Dictionary) -> void:
@@ -29,7 +43,32 @@ func setup_server_state(character_id: int) -> void:
 				mount_feedback.emit(str(data.get("error", "Could not load mounts from server.")))
 				return
 			var owned: Array = data.get("owned_mounts", []) if data.get("owned_mounts") is Array else []
-			load_owned_mounts(owned, str(data.get("active_mount_id", "")))
+			if owned.is_empty() and _owned_mounts.is_empty():
+				_grant_starter_mount_from_server()
+			elif not owned.is_empty():
+				var merged := _owned_mounts.duplicate(true)
+				for entry in owned:
+					if entry is Dictionary:
+						var mid := str(entry.get("mount_id", ""))
+						if not MountCatalog.get_mount(mid).is_empty():
+							merged[mid] = entry.duplicate(true)
+				load_owned_mounts(merged.values(), str(data.get("active_mount_id", _active_mount_id)))
+	)
+
+
+func _grant_starter_mount_from_server() -> void:
+	if _gateway == null or _character_id <= 0:
+		return
+	_gateway.api_request(HTTPClient.METHOD_POST, "/api/mounts/acquire", {
+		"character_id": _character_id,
+		"mount_id": "mount_meadow_runner",
+		"source": "starter_mount",
+	}, func(ok: bool, _code: int, data: Dictionary) -> void:
+		if not ok:
+			mount_feedback.emit(str(data.get("error", "Starter mount could not be unlocked.")))
+			return
+		load_owned_mounts([{"mount_id": "mount_meadow_runner", "rarity": "common", "acquired_via": "starter_mount"}], "mount_meadow_runner")
+		mount_feedback.emit("Your Meadow Runner is ready. Press R to ride.")
 	)
 
 
@@ -71,6 +110,8 @@ func grant_mount(mount_id: String, source: String = "gameplay", make_active_if_n
 			var owned: Array = _owned_mounts.values()
 			owned.append({"mount_id": mount_id, "rarity": str(mdef.get("rarity", "common")), "acquired_via": source})
 			load_owned_mounts(owned, _active_mount_id if not _active_mount_id.is_empty() else (mount_id if make_active_if_none else ""))
+			if source == "gm_provision":
+				set_active_mount(mount_id)
 			mount_feedback.emit("Mount Unlocked: %s!" % str(mdef.get("name", mount_id)))
 		)
 		return true
@@ -79,7 +120,7 @@ func grant_mount(mount_id: String, source: String = "gameplay", make_active_if_n
 		"rarity": str(mdef.get("rarity", "common")),
 		"acquired_via": source,
 	}
-	if make_active_if_none and _active_mount_id.is_empty():
+	if (make_active_if_none and _active_mount_id.is_empty()) or source == "gm_provision":
 		_active_mount_id = mount_id
 	mount_collection_changed.emit()
 	mount_feedback.emit("Mount Unlocked: %s!" % str(mdef.get("name", mount_id)))
@@ -126,6 +167,8 @@ func set_active_mount(mount_id: String) -> bool:
 
 
 func can_summon(player: PlayerController, map_id: String = "") -> Dictionary:
+	if _active_mount_id.is_empty() and not _owned_mounts.is_empty():
+		_active_mount_id = str(_owned_mounts.keys()[0])
 	var mid := _active_mount_id
 	if mid.is_empty() or not _owned_mounts.has(mid):
 		return {"ok": false, "reason": "No owned mount selected."}
@@ -191,13 +234,13 @@ func _summon_mount_local(player: PlayerController, mid: String, server_data: Dic
 	player.set_mounted_state(true, walk_mult, sprint_mult)
 
 	# Attach 3D mount model under PlayerPresentation (preserves player male/female appearance & orientation)
-	var pres := player.get_node_or_null("VisualRoot") as Node3D
-	if pres == null:
-		pres = player.get_node_or_null("PlayerPresentation") as Node3D
-	var host := pres if pres != null else player
+	var pres := player.get_presentation()
+	var host := player
 	_mount_visual_root = Node3D.new()
 	_mount_visual_root.name = "ActiveMountVisual"
 	host.add_child(_mount_visual_root)
+	var saddle_y := float(mdef.get("saddle_y", 1.0))
+	_mount_visual_root.position = Vector3.ZERO
 
 	var path := str(mdef.get("asset_path", ""))
 	if not path.is_empty() and ResourceLoader.exists(path):
@@ -206,14 +249,21 @@ func _summon_mount_local(player: PlayerController, mid: String, server_data: Dic
 			var inst := sc.instantiate() as Node3D
 			if inst != null:
 				inst.scale = Vector3.ONE * float(mdef.get("scale", 1.25))
+				inst.position = Vector3.ZERO
 				_mount_visual_root.add_child(inst)
+				_mount_visual_root.set_meta("mount_model", inst)
 				var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-				var idle_a := str(mdef.get("idle_anim", ""))
-				if ap != null and not idle_a.is_empty() and ap.has_animation(idle_a):
-					var anim := ap.get_animation(idle_a)
-					if anim != null:
-						anim.loop_mode = Animation.LOOP_LINEAR
-					ap.play(idle_a)
+				if ap != null:
+					_mount_visual_root.set_meta("mount_animation_player", ap)
+					_play_mount_animation(ap, str(mdef.get("idle_anim", "")))
+			else:
+				mount_feedback.emit("Mount model could not be created; using riding speed without a model.")
+		else:
+			mount_feedback.emit("Mount model is unavailable; using riding speed without a model.")
+	else:
+		mount_feedback.emit("Mount asset is missing; using riding speed without a model.")
+	if pres != null:
+		pres.set_mounted_visual(true, saddle_y)
 
 	# Legendary Ethereal Aura (low-end friendly OmniLight3D)
 	if str(mdef.get("rarity", "")) == "legendary":
@@ -231,6 +281,27 @@ func _summon_mount_local(player: PlayerController, mid: String, server_data: Dic
 	return {"ok": true, "mount_id": mid, "speed_mult": walk_mult, "sprint_mult": sprint_mult}
 
 
+func update_mount_motion(is_moving: bool) -> void:
+	if not _is_mounted or _mount_visual_root == null or not is_instance_valid(_mount_visual_root):
+		return
+	var mdef := MountCatalog.get_mount(_active_mount_id)
+	var ap := _mount_visual_root.get_meta("mount_animation_player", null) as AnimationPlayer
+	if ap != null:
+		var anim_name := str(mdef.get("move_anim", "")) if is_moving else str(mdef.get("idle_anim", ""))
+		_play_mount_animation(ap, anim_name)
+	_mount_visual_root.position.y = lerpf(_mount_visual_root.position.y, 0.04 if is_moving else 0.0, 0.18)
+
+
+func _play_mount_animation(ap: AnimationPlayer, animation_name: String) -> void:
+	if ap == null or animation_name.is_empty() or not ap.has_animation(animation_name):
+		return
+	var anim := ap.get_animation(animation_name)
+	if anim != null:
+		anim.loop_mode = Animation.LOOP_LINEAR
+	if ap.current_animation != animation_name or not ap.is_playing():
+		ap.play(animation_name, 0.15)
+
+
 func dismount(player: PlayerController = null, reason: String = "") -> void:
 	var target := player if player != null else _mounted_player
 	if _mount_visual_root != null and is_instance_valid(_mount_visual_root):
@@ -238,7 +309,11 @@ func dismount(player: PlayerController = null, reason: String = "") -> void:
 	_mount_visual_root = null
 	if target != null and is_instance_valid(target):
 		target.set_mounted_state(false, 1.0, 1.0)
+		var pres := target.get_presentation()
+		if pres != null:
+			pres.set_mounted_visual(false)
 	_is_mounted = false
+	_mount_motion_state = false
 	_mounted_player = null
 	mount_state_changed.emit(false, "")
 	if not reason.is_empty():
@@ -249,6 +324,8 @@ func toggle_quick_mount(player: PlayerController, map_id: String = "") -> Dictio
 	if _is_mounted:
 		dismount(player, "Dismounted.")
 		return {"ok": true, "mounted": false}
+	if _owned_mounts.is_empty() and (_gateway == null or _character_id <= 0):
+		grant_mount("mount_meadow_runner", "starter_mount", true)
 	var res := summon_mount(player, map_id)
 	res["mounted"] = bool(res.get("ok", false))
 	return res

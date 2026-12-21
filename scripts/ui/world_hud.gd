@@ -168,7 +168,11 @@ func bind_world_state(player: PlayerController, char_data: Dictionary, location_
 	_character_id = int(char_data.get("id", char_data.get("character_id", 0)))
 	_gateway = get_node_or_null("/root/AuthGateway")
 	if _mount_manager != null:
-		_mount_manager.setup_server_state(int(char_data.get("id", char_data.get("character_id", 0))))
+		_mount_manager.setup_server_state(_character_id)
+		if not _mount_manager.mount_feedback.is_connected(_on_mount_feedback_toast):
+			_mount_manager.mount_feedback.connect(_on_mount_feedback_toast)
+	if _mount_panel != null:
+		_mount_panel.set_player(_player)
 	var f_name := str(char_data.get("name", player.get_display_name() if player != null else "Adventurer"))
 	var lv := maxi(int(char_data.get("level", player.get_character_level() if player != null else 1)), 1)
 	var cid := str(char_data.get("class_id", "warrior")).to_lower()
@@ -255,6 +259,11 @@ func bind_skill_controller(sc: SkillController) -> void:
 		_skill_ctrl.cooldowns_changed.connect(_on_skill_cooldowns_changed)
 	if not _skill_ctrl.target_damaged.is_connected(_on_skill_target_damaged):
 		_skill_ctrl.target_damaged.connect(_on_skill_target_damaged)
+
+
+func _on_mount_feedback_toast(msg: String) -> void:
+	if _quest_toast_label != null and not msg.is_empty():
+		_quest_toast_label.text = msg
 
 
 func _on_skill_target_damaged(target: Node3D, _amt: int) -> void:

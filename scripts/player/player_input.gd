@@ -7,6 +7,8 @@ signal dash_requested()
 signal manual_movement_detected()
 
 var _auto_move_world_dir: Vector3 = Vector3.ZERO
+var _auto_move_target: Vector3 = Vector3.ZERO
+var _has_auto_move_target: bool = false
 
 @export var zoom_step: float = 0.75
 @export var capture_mouse_on_enable: bool = false
@@ -62,6 +64,19 @@ func is_mouse_captured() -> bool:
 
 func set_auto_move_world_dir(dir: Vector3) -> void:
 	_auto_move_world_dir = dir
+	_has_auto_move_target = false
+
+
+func move_to_world_position(world_position: Vector3) -> void:
+	_auto_move_target = world_position
+	_has_auto_move_target = true
+	_auto_move_world_dir = Vector3.ZERO
+
+
+func stop_auto_move() -> void:
+	_auto_move_target = Vector3.ZERO
+	_has_auto_move_target = false
+	_auto_move_world_dir = Vector3.ZERO
 
 
 func _is_blocking_modal_open() -> bool:
@@ -86,9 +101,20 @@ func sample_input(state: PlayerInputState, camera_rig: PlayerCameraRig) -> Playe
 	if camera_rig != null:
 		state.camera_yaw = camera_rig.get_yaw()
 	if state.move.length() > 0.05:
-		if _auto_move_world_dir != Vector3.ZERO:
+		if _auto_move_world_dir != Vector3.ZERO or _has_auto_move_target:
 			_auto_move_world_dir = Vector3.ZERO
+			_has_auto_move_target = false
 			manual_movement_detected.emit()
+		if get_parent() != null and get_parent().has_method("clear_combat_target"):
+			get_parent().call("clear_combat_target")
+	elif _has_auto_move_target:
+		var p3d := get_parent() as Node3D
+		var delta_to_target: Vector3 = _auto_move_target - (p3d.global_position if p3d != null else Vector3.ZERO)
+		delta_to_target.y = 0.0
+		if delta_to_target.length() <= 0.55:
+			stop_auto_move()
+		else:
+			_auto_move_world_dir = delta_to_target.normalized()
 	elif _auto_move_world_dir.length() > 0.05:
 		var local_dir := _auto_move_world_dir.rotated(Vector3.UP, -state.camera_yaw)
 		state.move = Vector2(local_dir.x, local_dir.z).limit_length(1.0)
@@ -118,11 +144,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					interact_requested.emit()
 					get_viewport().set_input_as_handled()
 					return
+				elif click_res == "locked":
+					get_viewport().set_input_as_handled()
+					return
 				elif click_res == "attack":
 					attack_requested.emit()
 					get_viewport().set_input_as_handled()
 					return
-		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			if mb.pressed and not modal_open and not typing_text:
 				_rmb_orbiting = true
 				if is_inside_tree() and DisplayServer.get_name() != "headless":
@@ -147,6 +176,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_rmb_orbiting = false
 		clear_mouse_capture()
+		if get_parent() != null and get_parent().has_method("clear_combat_target"):
+			get_parent().call("clear_combat_target")
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		if not modal_open and not typing_text:
@@ -196,9 +227,11 @@ func _classify_world_left_click(screen_pos: Vector2) -> String:
 	var area_hit := space_state.intersect_ray(area_q)
 	if not area_hit.is_empty():
 		var col: Variant = area_hit.get("collider", null)
-		if col is Interactable and (col as Interactable).can_interact(owner_3d):
-			if owner_3d.global_position.distance_to((col as Node3D).global_position) <= 4.5:
+		if col is Interactable:
+			if owner_3d.global_position.distance_to((col as Node3D).global_position) <= 4.5 and (col as Interactable).can_interact(owner_3d):
 				return "interact"
+			move_to_world_position((col as Node3D).global_position)
+			return "move"
 
 	# 2. Check Monster bodies (MonsterEntity / DungeonMonster / WorldBoss)
 	var body_q := PhysicsRayQueryParameters3D.create(ray_from, ray_to)
@@ -208,11 +241,70 @@ func _classify_world_left_click(screen_pos: Vector2) -> String:
 	var body_hit := space_state.intersect_ray(body_q)
 	if not body_hit.is_empty():
 		var bcol: Variant = body_hit.get("collider", null)
-		if bcol is Node and ((bcol as Node).has_method("is_alive") or (bcol as Node).get("monster_level") != null or (bcol as Node).is_in_group("dungeon_monsters")):
+		var combat_target := _resolve_combat_target(bcol as Node if bcol is Node else null)
+		if combat_target != null:
 			var huds := get_tree().get_nodes_in_group("world_hud")
 			for h in huds:
-				if h.has_method("set_monster_target"):
-					h.call("set_monster_target", bcol)
-			return "attack"
+				if h.has_method("show_monster_target"):
+					h.call("show_monster_target", combat_target)
+			if owner_3d.has_method("lock_combat_target"):
+				owner_3d.call("lock_combat_target", combat_target)
+			return "locked"
+		var hit_pos: Vector3 = body_hit.get("position", Vector3.ZERO)
+		if hit_pos != Vector3.ZERO:
+			var near_mob := _find_monster_near_point(hit_pos, 1.5)
+			if near_mob != null:
+				var huds2 := get_tree().get_nodes_in_group("world_hud")
+				for h in huds2:
+					if h.has_method("show_monster_target"):
+						h.call("show_monster_target", near_mob)
+				if owner_3d.has_method("lock_combat_target"):
+					owner_3d.call("lock_combat_target", near_mob)
+				return "locked"
+			if owner_3d.has_method("clear_combat_target"):
+				owner_3d.call("clear_combat_target")
+			move_to_world_position(hit_pos)
+			return "move"
+	var ground: Variant = Plane(Vector3.UP, 0.0).intersects_ray(ray_from, cam.project_ray_normal(screen_pos))
+	if ground is Vector3:
+		var near_mob2 := _find_monster_near_point(ground as Vector3, 1.5)
+		if near_mob2 != null:
+			var huds3 := get_tree().get_nodes_in_group("world_hud")
+			for h in huds3:
+				if h.has_method("show_monster_target"):
+					h.call("show_monster_target", near_mob2)
+			if owner_3d.has_method("lock_combat_target"):
+				owner_3d.call("lock_combat_target", near_mob2)
+			return "locked"
+		if owner_3d.has_method("clear_combat_target"):
+			owner_3d.call("clear_combat_target")
+		move_to_world_position(ground)
+		return "move"
 
 	return "attack"
+
+
+func _find_monster_near_point(pt: Vector3, radius: float) -> Node3D:
+	if not is_inside_tree():
+		return null
+	var best: Node3D = null
+	var best_d := radius
+	for g in ["practice_targets", "dungeon_monsters"]:
+		for n in get_tree().get_nodes_in_group(g):
+			var nd := n as Node3D
+			if nd == null or not nd.has_method("is_alive") or not nd.has_method("take_damage") or not nd.is_alive():
+				continue
+			var d := Vector2(nd.global_position.x - pt.x, nd.global_position.z - pt.z).length()
+			if d <= best_d:
+				best_d = d
+				best = nd
+	return best
+
+
+func _resolve_combat_target(node: Node) -> Node3D:
+	var current := node
+	while current != null:
+		if current is Node3D and current.has_method("is_alive") and current.has_method("take_damage"):
+			return current as Node3D
+		current = current.get_parent()
+	return null

@@ -28,6 +28,8 @@ func bind_mount_manager(mgr: MountManager, player: PlayerController = null) -> v
 			_mount_mgr.mount_collection_changed.connect(refresh)
 		if not _mount_mgr.mount_state_changed.is_connected(_on_mount_state_changed):
 			_mount_mgr.mount_state_changed.connect(_on_mount_state_changed)
+		if not _mount_mgr.mount_feedback.is_connected(_on_mount_feedback):
+			_mount_mgr.mount_feedback.connect(_on_mount_feedback)
 	refresh()
 
 
@@ -45,6 +47,11 @@ func open_panel() -> void:
 func _on_mount_state_changed(_is_mounted: bool, _mid: String) -> void:
 	if visible:
 		refresh()
+
+
+func _on_mount_feedback(message: String) -> void:
+	if _status_lbl != null:
+		_status_lbl.text = message
 
 
 func _build_ui() -> void:
@@ -209,10 +216,15 @@ func _add_mount_card(m: Dictionary, owned: bool, is_active: bool, is_summoned: b
 		sum_btn.custom_minimum_size = Vector2(108, 32)
 		EtheriaAuthTheme.style_primary_button(sum_btn)
 		sum_btn.pressed.connect(func() -> void:
+			var target_player := _player
+			if (target_player == null or not is_instance_valid(target_player)) and is_inside_tree():
+				target_player = get_tree().get_first_node_in_group("player") as PlayerController
 			if is_summoned:
-				_mount_mgr.dismount(_player, "Dismounted.")
+				_mount_mgr.dismount(target_player, "Dismounted.")
 			else:
-				_mount_mgr.select_and_summon(_player, mid)
+				_mount_mgr.select_and_summon(target_player, mid)
+				visible = false
+				panel_closed.emit()
 		)
 		row.add_child(sum_btn)
 	else:

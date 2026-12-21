@@ -91,6 +91,9 @@ var _max_hit_points: int = 100
 var _skill_points: int = 50
 var _max_skill_points: int = 50
 var _allocated_primary_stats: Dictionary = {"str": 0, "agi": 0, "vit": 0, "int": 0, "dex": 0, "luk": 0}
+var _locked_combat_target: Node3D = null
+var _auto_attack_timer: float = 0.0
+var _target_ring: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -273,6 +276,13 @@ func set_visual_yaw_immediate(yaw: float) -> void:
 		_presentation.rotation.y = yaw
 
 
+func face_toward_position(world_position: Vector3) -> void:
+	var flat := world_position - global_position
+	flat.y = 0.0
+	if flat.length_squared() > 0.0001:
+		_target_visual_yaw = atan2(-flat.x, -flat.z)
+
+
 func _on_attack_requested() -> void:
 	if authority_mode != AuthorityMode.LOCAL_PREDICTION or not _device_input_enabled or _is_dead:
 		return
@@ -328,6 +338,7 @@ func _physics_process(delta: float) -> void:
 		return
 	match authority_mode:
 		AuthorityMode.LOCAL_PREDICTION:
+			_update_ragnarok_auto_combat(delta)
 			if _device_input_enabled and _player_input != null:
 				_player_input.sample_input(_input_state, _camera_rig)
 			if _input_state.jump:
@@ -676,6 +687,93 @@ func set_mounted_state(mounted: bool, walk_mult: float = 1.0, sprint_mult: float
 
 func is_mounted() -> bool:
 	return _is_mounted
+
+
+func get_basic_attack_range() -> float:
+	var cid := _character_class.to_lower().strip_edges()
+	if cid in ["mage", "archer", "wizard", "hunter"]:
+		return 11.5
+	return 2.8
+
+
+func lock_combat_target(target: Node3D) -> void:
+	if target == null or not is_instance_valid(target):
+		clear_combat_target()
+		return
+	if target.has_method("is_alive") and not target.is_alive():
+		clear_combat_target()
+		return
+	var is_new := (_locked_combat_target != target)
+	_locked_combat_target = target
+	if is_new:
+		_auto_attack_timer = 0.0
+	_ensure_target_ring()
+	if _target_ring != null:
+		_target_ring.visible = true
+		_target_ring.global_position = target.global_position + Vector3(0.0, 0.06, 0.0)
+
+
+func clear_combat_target() -> void:
+	_locked_combat_target = null
+	_auto_attack_timer = 0.0
+	if _target_ring != null and is_instance_valid(_target_ring):
+		_target_ring.visible = false
+
+
+func get_locked_combat_target() -> Node3D:
+	if _locked_combat_target == null or not is_instance_valid(_locked_combat_target):
+		_locked_combat_target = null
+		return null
+	if _locked_combat_target.has_method("is_alive") and not _locked_combat_target.is_alive():
+		clear_combat_target()
+		return null
+	return _locked_combat_target
+
+
+func _ensure_target_ring() -> void:
+	if _target_ring != null and is_instance_valid(_target_ring):
+		return
+	var parent_world := get_parent() if get_parent() != null else self
+	_target_ring = MeshInstance3D.new()
+	_target_ring.name = "RagnarokTargetRing"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.72
+	torus.outer_radius = 0.92
+	torus.rings = 24
+	torus.ring_segments = 8
+	_target_ring.mesh = torus
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.25, 0.22, 0.9)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.28, 0.18)
+	mat.emission_energy_multiplier = 2.2
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_target_ring.material_override = mat
+	_target_ring.visible = false
+	parent_world.add_child(_target_ring)
+
+
+func _update_ragnarok_auto_combat(delta: float) -> void:
+	_auto_attack_timer = maxf(_auto_attack_timer - delta, 0.0)
+	var target := get_locked_combat_target()
+	if target == null:
+		return
+	if _target_ring != null and is_instance_valid(_target_ring):
+		_target_ring.visible = true
+		_target_ring.global_position = target.global_position + Vector3(0.0, 0.06, 0.0)
+	var flat_delta := Vector2(target.global_position.x - global_position.x, target.global_position.z - global_position.z)
+	var dist := flat_delta.length()
+	var atk_range := get_basic_attack_range()
+	if dist > atk_range:
+		if _player_input != null:
+			_player_input.move_to_world_position(target.global_position)
+	else:
+		if _player_input != null and _player_input.has_method("stop_auto_move"):
+			_player_input.stop_auto_move()
+		face_toward_position(target.global_position)
+		if _auto_attack_timer <= 0.0:
+			_auto_attack_timer = 0.90
+			attack_requested.emit()
 
 
 func try_interact() -> bool:
