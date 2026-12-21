@@ -155,6 +155,18 @@ func (s *Service) ProvisionGMCharacter(ctx context.Context, accountID, charID in
 		}
 	}
 
+	// Idempotently provision GM Legendary Mount: ETHEREAL DRAGON
+	var hasActiveMount int
+	_ = s.DB.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM character_mounts WHERE character_id = $1 AND is_active = TRUE`, charID,
+	).Scan(&hasActiveMount)
+	_, _ = s.DB.ExecContext(ctx,
+		`INSERT INTO character_mounts (account_id, character_id, mount_id, rarity, acquired_via, is_active)
+		 VALUES ($1, $2, 'mount_ethereal_dragon', 'legendary', 'gm_provision', $3)
+		 ON CONFLICT (character_id, mount_id) DO NOTHING`,
+		accountID, charID, hasActiveMount == 0,
+	)
+
 	if n > 0 {
 		afterB, _ := json.Marshal(map[string]any{
 			"character_id": charID, "class_id": classID, "items_count": len(bundle.GrantedLegendaryItems), "pets": bundle.GrantedLegendaryPets,

@@ -18,6 +18,7 @@ import (
 	"chronicles-backend/backend/internal/expansion"
 	"chronicles-backend/backend/internal/inventory"
 	"chronicles-backend/backend/internal/liveops"
+	"chronicles-backend/backend/internal/mounts"
 	"chronicles-backend/backend/internal/professions"
 	"chronicles-backend/backend/internal/progression"
 	"chronicles-backend/backend/internal/raid"
@@ -67,6 +68,7 @@ func main() {
 	expSvc := expansion.NewService(db)
 	compSvc := competitive.NewService(db)
 	raidSvc := raid.NewService(db)
+	mountSvc := mounts.NewService(db)
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
 	charSvc.RegisterRoutes(mux)
@@ -84,6 +86,7 @@ func main() {
 	expSvc.RegisterRoutes(mux)
 	compSvc.RegisterRoutes(mux)
 	raidSvc.RegisterRoutes(mux)
+	mountSvc.RegisterRoutes(mux)
 
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))

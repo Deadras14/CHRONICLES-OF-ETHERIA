@@ -72,6 +72,9 @@ var _dash_timer: float = 0.0
 var _dash_cd_timer: float = 0.0
 var _dash_dir: Vector3 = Vector3.ZERO
 var _blink_cd_timer: float = 0.0
+var _is_mounted: bool = false
+var _mount_speed_mult: float = 1.0
+var _mount_sprint_mult: float = 1.0
 var _tick: int = 0
 var _display_name: String = "Wanderer"
 var _character_level: int = 1
@@ -359,7 +362,7 @@ func _simulate_input(command: PlayerInputState, delta: float) -> void:
 	wish_direction.y = 0.0
 	if wish_direction.length_squared() > 1.0:
 		wish_direction = wish_direction.normalized()
-	var target_speed := run_speed if wants_sprint else walk_speed
+	var target_speed := (run_speed * _mount_sprint_mult) if wants_sprint else (walk_speed * _mount_speed_mult)
 	var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
 	var control_factor := 1.0 if is_on_floor() else air_control
 	var accel_rate := acceleration if wish_direction.length_squared() > 0.0001 else deceleration
@@ -655,6 +658,16 @@ func get_blink_cooldown_remaining() -> float:
 
 func _on_dash_requested() -> void:
 	trigger_dash()
+
+
+func set_mounted_state(mounted: bool, walk_mult: float = 1.0, sprint_mult: float = 1.0) -> void:
+	_is_mounted = mounted
+	_mount_speed_mult = clampf(walk_mult, 1.0, 2.0) if mounted else 1.0
+	_mount_sprint_mult = clampf(sprint_mult, 1.0, 2.2) if mounted else 1.0
+
+
+func is_mounted() -> bool:
+	return _is_mounted
 
 
 func try_interact() -> bool:

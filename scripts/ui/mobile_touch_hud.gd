@@ -303,6 +303,20 @@ func _build_ui() -> void:
 	)
 	act_row.add_child(dash_btn)
 
+	var mnt_btn := Button.new()
+	mnt_btn.text = "MOUNT"
+	mnt_btn.custom_minimum_size = Vector2(72, 48)
+	EtheriaAuthTheme.style_secondary_button(mnt_btn)
+	mnt_btn.pressed.connect(func() -> void:
+		if _player != null and is_instance_valid(_player):
+			var wh := get_tree().get_first_node_in_group("world_hud")
+			if wh != null and wh.has_method("get_mount_manager"):
+				var mm: MountManager = wh.get_mount_manager()
+				if mm != null:
+					mm.toggle_quick_mount(_player)
+	)
+	act_row.add_child(mnt_btn)
+
 	var inter_btn := Button.new()
 	inter_btn.text = "USE (E)"
 	inter_btn.custom_minimum_size = Vector2(72, 48)
