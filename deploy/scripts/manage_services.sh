@@ -19,8 +19,8 @@ is_running() {
 }
 
 start_backend() {
-  if is_running "$BACKEND_PID"; then
-    echo "Backend already running (PID $(cat "$BACKEND_PID")) — duplicate start prevented."
+  if is_running "$BACKEND_PID" || pgrep -f "backend/backend" >/dev/null 2>&1; then
+    echo "Backend already running — duplicate start prevented."
     return 0
   fi
   echo "Starting Chronicles of Etheria backend..."
@@ -36,8 +36,8 @@ start_backend() {
 }
 
 start_gameserver() {
-  if is_running "$GAME_PID"; then
-    echo "Game server already running (PID $(cat "$GAME_PID")) — duplicate start prevented."
+  if is_running "$GAME_PID" || pgrep -f "dedicated_server.tscn" >/dev/null 2>&1; then
+    echo "Game server already running — duplicate start prevented."
     return 0
   fi
   echo "Starting Chronicles of Etheria dedicated headless game server..."

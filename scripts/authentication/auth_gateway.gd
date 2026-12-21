@@ -52,17 +52,23 @@ func _ensure_local_auth_server_running() -> void:
 		return
 	if not base_url.contains("127.0.0.1") and not base_url.contains("localhost"):
 		return
-	var script_path := ProjectSettings.globalize_path("res://start_auth_server.sh")
+	var manage_script := ProjectSettings.globalize_path("res://deploy/scripts/manage_services.sh")
 	var bin_path := ProjectSettings.globalize_path("res://backend/backend")
-	if not FileAccess.file_exists(script_path) or not FileAccess.file_exists(bin_path):
+	var backend_out: Array = []
+	var backend_running := OS.execute("pgrep", ["-f", "backend/backend"], backend_out, false) == 0 and not str(backend_out[0]).strip_edges().is_empty()
+	var gs_out: Array = []
+	var gs_running := OS.execute("pgrep", ["-f", "dedicated_server.tscn"], gs_out, false) == 0 and not str(gs_out[0]).strip_edges().is_empty()
+	if backend_running and gs_running:
 		return
-	var out: Array = []
-	var code := OS.execute("pgrep", ["-f", "backend/backend"], out, false)
-	if code == 0 and not str(out[0]).strip_edges().is_empty():
+
+	if FileAccess.file_exists(manage_script) and FileAccess.file_exists(bin_path):
+		var godot_bin := OS.get_executable_path()
+		OS.create_process("/bin/bash", ["-c", "GODOT_BIN=\"$1\" \"$2\" start", "bash", godot_bin, manage_script], false)
 		return
-	var pid := OS.create_process("/bin/bash", [script_path], false)
-	if pid > 0:
-		_local_server_pid = pid
+
+	var script_path := ProjectSettings.globalize_path("res://start_auth_server.sh")
+	if not backend_running and FileAccess.file_exists(script_path) and FileAccess.file_exists(bin_path):
+		OS.create_process("/bin/bash", [script_path], false)
 
 
 func configure_from_environment() -> void:
